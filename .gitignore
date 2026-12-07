@@ -1,9 +1,9 @@
-# Build output (local and CI)
+# Build output
 /build/
 *.apk
 *.aab
 
-# Secrets: never commit these
+# Secrets
 *.keystore
 *.jks
 *.b64
