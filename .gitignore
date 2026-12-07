@@ -9,10 +9,3 @@
 *.b64
 *.ulf
 *.alf
-
-# Editors / OS
-.idea/
-.vs/
-.vscode/
-.DS_Store
-Thumbs.db
