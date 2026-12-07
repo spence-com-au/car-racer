@@ -1,11 +1,11 @@
 # Build output
-/build/
-*.apk
 *.aab
+*.apk
+/build/
 
 # Secrets
-*.keystore
-*.jks
-*.b64
-*.ulf
 *.alf
+*.b64
+*.jks
+*.keystore
+*.ulf

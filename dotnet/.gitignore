@@ -1,4 +1,4 @@
+*.trx
+TestResults/
 bin/
 obj/
-TestResults/
-*.trx
