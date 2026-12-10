@@ -1,6 +1,5 @@
-# Binary assets
-*.png  binary
-*.ogg  binary
+*.ogg binary
+*.png binary
 
 # Assets the game reads itself (Kenney OBJ models and PNGs, kept byte for byte)
 *.bytes binary
