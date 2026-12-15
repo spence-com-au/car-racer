@@ -19,9 +19,11 @@
   GitHub, which merges the moment the checks pass and the review approves — with nobody looking at it again. That is the
   user's call rather than a default to assume either way, so when they have not said, ask before opening it, and leave
   auto-merge off until they answer.
-- **Delete the branch after the PR merges.** `git branch -d` refuses a squash-merged branch whose tip differs from the
-  squash commit. Check the PR with `gh api repos/{owner}/{repo}/pulls/<n> --jq '{head: .head.ref, merged}'` and reach
-  for `-D` only once it shows `"merged": true`.
+- **Delete the local branch after the PR merges.** GitHub deletes the remote one itself where `delete_branch_on_merge`
+  is on, as `gh api repos/{owner}/{repo} --jq .delete_branch_on_merge` shows, so leave it: a `git push --delete` after
+  that fails, and auto mode refuses it as destructive. `git branch -d` refuses a squash-merged branch whose tip differs
+  from the squash commit. Check the PR with `gh api repos/{owner}/{repo}/pulls/<n> --jq '{head: .head.ref, merged}'` and
+  reach for `-D` only once it shows `"merged": true`.
 - **Show a change to a user interface in screenshots.** A pull request that changes anything a UI draws — a web page, an
   app, a game — carries screenshots of it, so a reviewer can judge it without checking the branch out, and the
   `Check for visuals` check fails one that changes UI files without any. One with no UI to draw, such as a change to
