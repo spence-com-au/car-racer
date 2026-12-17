@@ -1,37 +1,35 @@
 # CLAUDE.md
 
-A LAN-multiplayer arcade kart racer for Android, built with Unity 6.3 LTS and Netcode for
-GameObjects. Read [`docs/design.md`](docs/design.md) before changing behaviour: it records the
-decisions already made (host-as-referee, owner-authoritative cars, sphere physics, items, bots…)
-and the milestone plan. Update it in the same PR when a decision changes.
+A LAN-multiplayer arcade kart racer for Android, built with Unity 6.3 LTS and Netcode for GameObjects. Read
+[`docs/design.md`](docs/design.md) before changing behaviour: it records the decisions already made (host-as-referee,
+owner-authoritative cars, sphere physics, items, bots…) and the milestone plan. Update it in the same PR when a decision
+changes.
 
 ## Pull requests
 
-- **`master` is the default branch.** Branch from `origin/master` and open a PR; don't push to
-  `master`.
-- **Open PRs ready for review, not as drafts.** Claude reviews every non-draft PR into `master` on
-  each push, from the org `Workflows` ruleset's `claude-review.yaml`. A draft gets no review, and
-  the ruleset reviews one marked ready only on its next push.
-- **Keep PRs small enough to review in full** — roughly under 1,500 changed lines and one
-  concern each. The automated reviewer reads only part of a larger PR and won't approve it.
-  Split big work into a stack of PRs, each based on the one before; when a lower one is
-  squash-merged, rebase the rest onto `master` so each diff shows only its own change.
-- **A PR is not done when it is opened.** Watch it: fix failing checks, and address each review
-  finding or reply with why not, then resolve the thread.
+- **`master` is the default branch.** Branch from `origin/master` and open a PR; don't push to `master`.
+- **Open PRs ready for review, not as drafts.** Claude reviews every non-draft PR into `master` on each push, from the
+  org `Workflows` ruleset's `claude-review.yaml`. A draft gets no review, and the ruleset reviews one marked ready only
+  on its next push.
+- **Keep PRs small enough to review in full** — roughly under 1,500 changed lines and one concern each. The automated
+  reviewer reads only part of a larger PR and won't approve it. Split big work into a stack of PRs, each based on the
+  one before; when a lower one is squash-merged, rebase the rest onto `master` so each diff shows only its own change.
+- **A PR is not done when it is opened.** Watch it: fix failing checks, and address each review finding or reply with
+  why not, then resolve the thread.
 - **Ask before enabling squash auto-merge** (`gh pr merge --auto --squash`), as
-  [`.claude/rules/org/pull-request.md`](.claude/rules/org/pull-request.md) says, and don't merge
-  by hand. Auto-merge fires as soon as the rules in force on `master` are met; read them from
-  `gh api repos/{owner}/{repo}/rules/branches/master` rather than assuming a given check or an
-  open thread holds it back.
+  [`.claude/rules/org/pull-request.md`](.claude/rules/org/pull-request.md) says, and don't merge by hand. Auto-merge
+  fires as soon as the rules in force on `master` are met; read them from
+  `gh api repos/{owner}/{repo}/rules/branches/master` rather than assuming a given check or an open thread holds it
+  back.
 
 ## Code layout
 
-- **`Unity/Assets/CarRacer/Core`** — engine-independent logic (`noEngineReferences`). Anything
-  that can be plain C# goes here: protocol, rules, scoring, track geometry, physics formulas, bot
-  decisions. It must have `dotnet test` coverage in `dotnet/CarRacer.Core.Tests`.
+- **`Unity/Assets/CarRacer/Core`** — engine-independent logic (`noEngineReferences`). Anything that can be plain C# goes
+  here: protocol, rules, scoring, track geometry, physics formulas, bot decisions. It must have `dotnet test` coverage
+  in `dotnet/CarRacer.Core.Tests`.
 - **`Unity/Assets/CarRacer/Game`** — thin Unity glue (MonoBehaviours, NGO, UI, platform code).
-- **`Unity/Assets/CarRacer/Editor`** — player settings (`ProjectConfigurator`), build script, Android
-  manifest post-processing. Player settings are applied from code, not hand-edited.
+- **`Unity/Assets/CarRacer/Editor`** — player settings (`ProjectConfigurator`), build script, Android manifest
+  post-processing. Player settings are applied from code, not hand-edited.
 - Core uses its own `Vec3`/`Vec2`; convert with `UnityConversions`.
 - C# 9 (Unity's compiler): no newer language features in `Core`, `Game` or `Editor`.
 
@@ -50,19 +48,19 @@ shellcheck server/*.sh
 docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.7    # workflows
 ```
 
-- **C# style lives in `.editorconfig`**: Allman braces, braces always, `_camelCase` private
-  fields, no unused usings. `dotnet format` and `ruff` fix what they can in place; CI runs them in check mode.
+- **C# style lives in `.editorconfig`**: Allman braces, braces always, `_camelCase` private fields, no unused usings.
+  `dotnet format` and `ruff` fix what they can in place; CI runs them in check mode.
+- **Markdown wraps at 120 characters**, with each paragraph and list item filled to that width. Tables are exempt.
 
-- **Every file under `Unity/Assets` needs a `.meta` file.** Files written outside the editor get
-  one from `tools/generate_unity_meta.py` (deterministic GUIDs); CI fails if any are missing.
-- **Unity code can't be compiled outside CI here.** The `Build` workflow compiles it, runs the
-  EditMode/PlayMode tests and builds a development APK on every PR; treat that check as the
-  compile check for `Game`, `Editor` and Unity tests.
+- **Every file under `Unity/Assets` needs a `.meta` file.** Files written outside the editor get one from
+  `tools/generate_unity_meta.py` (deterministic GUIDs); CI fails if any are missing.
+- **Unity code can't be compiled outside CI here.** The `Build` workflow compiles it, runs the EditMode/PlayMode tests
+  and builds a development APK on every PR; treat that check as the compile check for `Game`, `Editor` and Unity tests.
 - **Bump `DiscoveryConstants.ProtocolVersion`** whenever any network message format changes.
 
 ## Builds and devices
 
-- Development APKs are signed with the committed `Unity/Keystores/debug.keystore` so they
-  install over each other; release APKs are signed with the keystore in GitHub secrets
-  (`release.yaml`, on `v*` tags). Never sign a release with the debug key.
+- Development APKs are signed with the committed `Unity/Keystores/debug.keystore` so they install over each other;
+  release APKs are signed with the keystore in GitHub secrets (`release.yaml`, on `v*` tags). Never sign a release with
+  the debug key.
 - Minimum Android 8.0 (API 26), ARM64. The Pixel 2 XL is the low-end performance baseline.
