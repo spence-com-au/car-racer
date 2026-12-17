@@ -3,8 +3,8 @@
 ## Models
 
 From Kenney's [Car Kit](https://kenney.nl/assets/car-kit), released under
-[CC0 1.0](http://creativecommons.org/publicdomain/zero/1.0/), unchanged except for the
-`.bytes` extension, so Unity treats them as plain data.
+[CC0 1.0](http://creativecommons.org/publicdomain/zero/1.0/), unchanged except for the `.bytes` extension, so Unity
+treats them as plain data.
 
 | File in `Unity/Assets/CarRacer/Resources/Models` | Source |
 | --- | --- |
@@ -12,15 +12,14 @@ From Kenney's [Car Kit](https://kenney.nl/assets/car-kit), released under
 | `race-future.obj.bytes`, `sedan-sports.obj.bytes`, `hatchback-sports.obj.bytes`, `suv-luxury.obj.bytes`, `van.obj.bytes`, `sedan.obj.bytes`, `suv.obj.bytes`, `taxi.obj.bytes`, `truck.obj.bytes`, `delivery.obj.bytes`, `kart-oopi.obj.bytes` | Car Kit: the same names under `Models/OBJ format` |
 | `colormap.png.bytes` | Car Kit: `Models/OBJ format/Textures/colormap.png` |
 
-And from Kenney's [Racing Kit](https://kenney.nl/assets/racing-kit), also CC0, unchanged except
-for the extension: `overhead`, `grandStand`, `treeLarge`, `treeSmall`, `bannerTowerRed` and
-`bannerTowerGreen` (each `.obj.bytes` with its `.mtl.bytes`, from `Models/OBJ format`).
+And from Kenney's [Racing Kit](https://kenney.nl/assets/racing-kit), also CC0, unchanged except for the extension:
+`overhead`, `grandStand`, `treeLarge`, `treeSmall`, `bannerTowerRed` and `bannerTowerGreen` (each `.obj.bytes` with its
+`.mtl.bytes`, from `Models/OBJ format`).
 
 ## Sound effects
 
-From [Kenney](https://www.kenney.nl), released under
-[CC0 1.0](http://creativecommons.org/publicdomain/zero/1.0/). They were converted to mono
-22 kHz Ogg Vorbis, and some were trimmed and faded.
+From [Kenney](https://www.kenney.nl), released under [CC0 1.0](http://creativecommons.org/publicdomain/zero/1.0/). They
+were converted to mono 22 kHz Ogg Vorbis, and some were trimmed and faded.
 
 | File in `Unity/Assets/CarRacer/Resources/Audio` | Source |
 | --- | --- |
@@ -40,8 +39,8 @@ The engine note is synthesised in code (`Core/Audio/SoundRules.cs`, `EngineTone`
 
 ## Music
 
-All [CC0 1.0](http://creativecommons.org/publicdomain/zero/1.0/) from OpenGameArt. Each was
-re-encoded to 32 kHz stereo Ogg Vorbis.
+All [CC0 1.0](http://creativecommons.org/publicdomain/zero/1.0/) from OpenGameArt. Each was re-encoded to 32 kHz stereo
+Ogg Vorbis.
 
 | File in `Unity/Assets/CarRacer/Resources/Music` | Plays | Track and author |
 | --- | --- | --- |

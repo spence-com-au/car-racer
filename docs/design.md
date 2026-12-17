@@ -1,11 +1,10 @@
 # Car Racer: design
 
-An arcade, bump-heavy 3D kart racer for Android. 2 to 6 friends in the same room race on their
-own phones over the local Wi-Fi network. One phone hosts; there's no internet server.
+An arcade, bump-heavy 3D kart racer for Android. 2 to 6 friends in the same room race on their own phones over the local
+Wi-Fi network. One phone hosts; there's no internet server.
 
-This document records the decisions made during the initial design interview. Each section
-gives the decision and the main reason for it. When the design changes, update this file in the
-same PR.
+This document records the decisions made during the initial design interview. Each section gives the decision and the
+main reason for it. When the design changes, update this file in the same PR.
 
 ---
 
@@ -21,8 +20,8 @@ same PR.
 
 ### 1.1 LAN discovery
 
-The game uses its own UDP announcement, not Android NsdManager/mDNS. NsdManager has a history of
-bugs and differs between phone makers, and it can't be tested on desktop.
+The game uses its own UDP announcement, not Android NsdManager/mDNS. NsdManager has a history of bugs and differs
+between phone makers, and it can't be tested on desktop.
 
 - While a session exists, the host sends a `DiscoveryAnnouncement` **once a second** to:
   - multicast group **`239.255.42.99:47777`** (TTL 1),
@@ -30,24 +29,23 @@ bugs and differs between phone makers, and it can't be tested on desktop.
   - each interface's **subnet broadcast** (best effort; interface enumeration is restricted on some Android versions).
 
   Some access points drop multicast but pass broadcast, so the host sends both.
-- Announcement payload: magic `CRCR`, **protocol version**, random **session id**, host name (≤24 chars),
-  game port (default **47778**), player count, max players, state (lobby / in event).
-- Guests listen on 47777 and list hosts keyed by *(address, session id)*, so duplicates from
-  multicast and broadcast merge. A host disappears after **3 s** without an announcement.
-- If the protocol version doesn't match, the host is listed as **"Update this app to join"**
-  (the host is newer) or **"Host needs updating"** (the host is older) and can't be joined.
-  **Bump `DiscoveryConstants.ProtocolVersion` whenever any network message changes.**
-- Android: the app holds a **`WifiManager.MulticastLock`** only while the lobby or join screen is
-  open, and declares `CHANGE_WIFI_MULTICAST_STATE` (added by `AndroidManifestPostProcessor`).
-- Fallback for networks with client isolation: **join by IP**, or scan a **QR code** on the host
-  screen that contains `ip:port`. Join by IP is in (`HostAddress`): the host's lobby lists its
-  IPv4 addresses, and a guest types one as `ip` or `ip:port`, with the port defaulting to 47778.
-  The QR code is in too (`QrCode`, `JoinLink`). The host's lobby shows a QR code of
-  `carracer://join?host=<first address>&port=<port>` beside the addresses. A guest scans it with
-  the phone's own camera app, which opens the link. The game's Android intent filter (added by
-  `AndroidManifestPostProcessor`) launches or switches to the game, which joins straight away;
-  on a first launch it asks for a name first. The game itself needs no QR scanner. The encoder
-  is byte mode, versions 1–10, and is checked module for module against python-qrcode.
+- Announcement payload: magic `CRCR`, **protocol version**, random **session id**, host name (≤24 chars), game port
+  (default **47778**), player count, max players, state (lobby / in event).
+- Guests listen on 47777 and list hosts keyed by *(address, session id)*, so duplicates from multicast and broadcast
+  merge. A host disappears after **3 s** without an announcement.
+- If the protocol version doesn't match, the host is listed as **"Update this app to join"** (the host is newer) or
+  **"Host needs updating"** (the host is older) and can't be joined. **Bump `DiscoveryConstants.ProtocolVersion`
+  whenever any network message changes.**
+- Android: the app holds a **`WifiManager.MulticastLock`** only while the lobby or join screen is open, and declares
+  `CHANGE_WIFI_MULTICAST_STATE` (added by `AndroidManifestPostProcessor`).
+- Fallback for networks with client isolation: **join by IP**, or scan a **QR code** on the host screen that contains
+  `ip:port`. Join by IP is in (`HostAddress`): the host's lobby lists its IPv4 addresses, and a guest types one as `ip`
+  or `ip:port`, with the port defaulting to 47778. The QR code is in too (`QrCode`, `JoinLink`). The host's lobby shows
+  a QR code of `carracer://join?host=<first address>&port=<port>` beside the addresses. A guest scans it with the
+  phone's own camera app, which opens the link. The game's Android intent filter (added by
+  `AndroidManifestPostProcessor`) launches or switches to the game, which joins straight away; on a first launch it asks
+  for a name first. The game itself needs no QR scanner. The encoder is byte mode, versions 1–10, and is checked module
+  for module against python-qrcode.
 
 Implemented in `Core/Discovery`.
 
@@ -55,152 +53,134 @@ Implemented in `Core/Discovery`.
 
 **Each phone controls its own car, and the host is the referee.**
 
-- **Owner-authoritative cars.** Each phone simulates its own car locally with no input lag, and
-  sends `CarStateMessage` (position, velocity, heading, flags, sequence, timestamp; 43 bytes) at
-  **30 Hz**. Bots are owned and simulated by the host.
-- **Host-authoritative race state.** The host decides countdown and start time, checkpoint and
-  lap validation, finish order, results, item boxes, item rolls, item hits and championship points.
-- **Remote cars are shown where they are probably *now*.** `RemoteCarPredictor` extrapolates
-  from the last state by velocity × (age + one-way latency), capped at 250 ms, and smooths out
-  corrections over about 80 ms. Errors over 5 m snap. Being close to the truth matters more than
-  smoothness here, because collisions are resolved against this position.
-- **Race start sync:** the host sends `RaceCountdownMessage` with a start time in its own clock;
-  each phone converts it using its estimated clock offset, so "GO" lands at the same moment everywhere.
+- **Owner-authoritative cars.** Each phone simulates its own car locally with no input lag, and sends `CarStateMessage`
+  (position, velocity, heading, flags, sequence, timestamp; 43 bytes) at **30 Hz**. Bots are owned and simulated by the
+  host.
+- **Host-authoritative race state.** The host decides countdown and start time, checkpoint and lap validation, finish
+  order, results, item boxes, item rolls, item hits and championship points.
+- **Remote cars are shown where they are probably *now*.** `RemoteCarPredictor` extrapolates from the last state by
+  velocity × (age + one-way latency), capped at 250 ms, and smooths out corrections over about 80 ms. Errors over 5 m
+  snap. Being close to the truth matters more than smoothness here, because collisions are resolved against this
+  position.
+- **Race start sync:** the host sends `RaceCountdownMessage` with a start time in its own clock; each phone converts it
+  using its estimated clock offset, so "GO" lands at the same moment everywhere.
 
 ### 2.1 Session protocol
 
-NGO and Unity Transport carry the connection, but the game's own messages (`Core/Net`, framed by
-`MessageCodec`) travel as NGO custom messages rather than as NetworkVariables or RPCs. The
-formats stay engine-independent and testable, and nothing needs NGO prefab registration.
-NGO only lets guests talk to the host, so the host relays car states between guests. `HostSession`
-and `GuestSession` (`Core/Session`) implement the protocol below against a small
+NGO and Unity Transport carry the connection, but the game's own messages (`Core/Net`, framed by `MessageCodec`) travel
+as NGO custom messages rather than as NetworkVariables or RPCs. The formats stay engine-independent and testable, and
+nothing needs NGO prefab registration. NGO only lets guests talk to the host, so the host relays car states between
+guests. `HostSession` and `GuestSession` (`Core/Session`) implement the protocol below against a small
 `ISessionTransport` interface, so it is unit tested without NGO.
 
-1. **Join:** the guest connects and sends `JoinRequest` (protocol version, name). The host
-   replies with `JoinReply`: accepted with a player id, or refused because the session is full,
-   the version doesn't match, or an event is in progress. A refused guest is then disconnected.
-2. **Roster:** the host keeps a `LobbyRoster` (lowest free player id and colour, and Ready flags)
-   and sends the whole `Roster` to everyone whenever it changes. Guests send `SetReady`.
-3. **Clock:** each guest sends `ClockPing` about once a second, and the host answers with
-   `ClockPong`. `ClockSync` takes the offset from the fastest of the last 16 samples (NTP-style),
-   which converts the host's countdown start time. Half that round trip is the one-way latency
-   that `RemoteCarPredictor` uses.
+1. **Join:** the guest connects and sends `JoinRequest` (protocol version, name). The host replies with `JoinReply`:
+   accepted with a player id, or refused because the session is full, the version doesn't match, or an event is in
+   progress. A refused guest is then disconnected.
+2. **Roster:** the host keeps a `LobbyRoster` (lowest free player id and colour, and Ready flags) and sends the whole
+   `Roster` to everyone whenever it changes. Guests send `SetReady`.
+3. **Clock:** each guest sends `ClockPing` about once a second, and the host answers with `ClockPong`. `ClockSync` takes
+   the offset from the fastest of the last 16 samples (NTP-style), which converts the host's countdown start time. Half
+   that round trip is the one-way latency that `RemoteCarPredictor` uses.
 
 ### 2.2 Car-to-car contact (central to the game)
 
-Contact must feel instant and fair for both drivers, even though no single machine sees both
-cars exactly.
+Contact must feel instant and fair for both drivers, even though no single machine sees both cars exactly.
 
-1. Remote cars are shown at their predicted positions **with no PhysX collider**, so they never
-   act as immovable walls. Each physics step, `BumpMonitor` checks this phone's car against them,
-   using a 1 m contact radius per car (a little larger than the 0.6 m physics sphere).
+1. Remote cars are shown at their predicted positions **with no PhysX collider**, so they never act as immovable walls.
+   Each physics step, `BumpMonitor` checks this phone's car against them, using a 1 m contact radius per car (a little
+   larger than the 0.6 m physics sphere).
 2. When a phone detects contact between **its own car** and a remote car, it calls
-   `BumpResolver.ComputeSelfImpulse(self, other)` and applies the result **only to its own car**.
-   The formula is antisymmetric on the ground plane, so the other phone computes the equal and
-   opposite push for its car from its own view. In the common case no message is needed.
-   - Impulse = (1 + restitution) × approach speed ÷ (1/m₁ + 1/m₂) × exaggeration (arcade),
-     clamped to [min, max] × reduced mass, plus a small equal upward "pop".
-3. **Fallback:** if A detects contact that B might miss because of timing, A sends `HitMessage`
-   with the impulse for B. B applies it unless it already handled contact with A in the last
-   **100 ms** (`HitDeduplicator`), so contacts are neither missed nor doubled. B clamps the
-   impulse to the same max × reduced mass (and matching pop), drops a non-finite one, ignores
-   one from a car it last saw more than **8 m** away (`BumpMonitor.FallbackReach`), and takes
-   at most one from the same car every **1.5 s** (`BumpMonitor.FallbackCooldownMs`), by when
-   the hardest bump has worn off. So a modified phone can't fling other cars off the map, from
-   afar or by bumping over and over. The cost is a second contact with the same car within
-   1.5 s that B also missed, which only A's car then feels.
-4. Feel helpers that hide small disagreements: slightly larger car-to-car colliders, a short
-   wobble or spin-out, crunch sound scaled by impact, screen shake, and haptics.
+   `BumpResolver.ComputeSelfImpulse(self, other)` and applies the result **only to its own car**. The formula is
+   antisymmetric on the ground plane, so the other phone computes the equal and opposite push for its car from its own
+   view. In the common case no message is needed.
+   - Impulse = (1 + restitution) × approach speed ÷ (1/m₁ + 1/m₂) × exaggeration (arcade), clamped to [min, max] ×
+     reduced mass, plus a small equal upward "pop".
+3. **Fallback:** if A detects contact that B might miss because of timing, A sends `HitMessage` with the impulse for B.
+   B applies it unless it already handled contact with A in the last **100 ms** (`HitDeduplicator`), so contacts are
+   neither missed nor doubled. B clamps the impulse to the same max × reduced mass (and matching pop), drops a
+   non-finite one, ignores one from a car it last saw more than **8 m** away (`BumpMonitor.FallbackReach`), and takes at
+   most one from the same car every **1.5 s** (`BumpMonitor.FallbackCooldownMs`), by when the hardest bump has worn off.
+   So a modified phone can't fling other cars off the map, from afar or by bumping over and over. The cost is a second
+   contact with the same car within 1.5 s that B also missed, which only A's car then feels.
+4. Feel helpers that hide small disagreements: slightly larger car-to-car colliders, a short wobble or spin-out, crunch
+   sound scaled by impact, screen shake, and haptics.
 
-Accepted trade-off: after a hard hit the two phones may briefly disagree by a fraction of a
-metre, then converge within a few frames.
+Accepted trade-off: after a hard hit the two phones may briefly disagree by a fraction of a metre, then converge within
+a few frames.
 
 ### 2.3 Dedicated host on a server
 
-The host can also run on a Linux machine on the same network instead of a phone, so no phone
-pays the cost of hosting. It is the same session protocol with one difference: the host has no
-player of its own (`HostSession.Dedicated`, `HostPlayerId` is `NoPlayer`).
+The host can also run on a Linux machine on the same network instead of a phone, so no phone pays the cost of hosting.
+It is the same session protocol with one difference: the host has no player of its own (`HostSession.Dedicated`,
+`HostPlayerId` is `NoPlayer`).
 
-- **Room leader.** Someone still has to pick the track and press Start. The **first guest in
-  leads**; when they leave, the guest who has been there longest takes over. A leader whose app
-  is away (a bot driving their car, §12) hands over until they're back. The host works this out
-  from the order guests joined (player ids are reused, so they can't say it) and sends it in the
-  roster (`RosterMessage.LeaderId`). On a phone host the leader is always the host's own player.
-- **Settings live on the host.** The next event's settings (`LobbySettings`: mode, laps, track,
-  rules, bot fill and difficulty, single event or cup, reverse grid) are kept by `HostSession` and
-  sent to every phone (`LobbySettingsMessage`), on every change and to each guest as it joins,
-  along with the cup saved on the host so the leader can resume it. Values from a phone are
-  brought back into range first.
-- **Commands.** The leader's phone shows the host's lobby and results buttons; each sends a
-  `LobbyCommandMessage` (change settings, start, resume the saved cup, pause or unpause the cup,
-  next event, leave the cup, back to the lobby). The host ignores commands from anyone else. A
-  phone host's own buttons go through the same path (`HostSession.RunCommand`).
-- **Starting.** The leader may start once everyone else is ready (`LobbyRoster.ReadyToStart`);
-  pressing Start counts as the leader's own Ready, and a leader alone can start a practice race.
-- **In the game.** `HostLobbyRules` (Core) is the host's side of the lobby on a phone host and a
-  server alike: it carries out commands and runs the cup with its auto-save. `HostLobby` wires it
-  to the session and keeps the settings and the save between sessions. The lobby and results
-  screens read the settings from the session and send commands, so the leader's phone shows the
-  same settings and buttons as a phone host's, and its row in the lobby list says "runs the
+- **Room leader.** Someone still has to pick the track and press Start. The **first guest in leads**; when they leave,
+  the guest who has been there longest takes over. A leader whose app is away (a bot driving their car, §12) hands over
+  until they're back. The host works this out from the order guests joined (player ids are reused, so they can't say it)
+  and sends it in the roster (`RosterMessage.LeaderId`). On a phone host the leader is always the host's own player.
+- **Settings live on the host.** The next event's settings (`LobbySettings`: mode, laps, track, rules, bot fill and
+  difficulty, single event or cup, reverse grid) are kept by `HostSession` and sent to every phone
+  (`LobbySettingsMessage`), on every change and to each guest as it joins, along with the cup saved on the host so the
+  leader can resume it. Values from a phone are brought back into range first.
+- **Commands.** The leader's phone shows the host's lobby and results buttons; each sends a `LobbyCommandMessage`
+  (change settings, start, resume the saved cup, pause or unpause the cup, next event, leave the cup, back to the
+  lobby). The host ignores commands from anyone else. A phone host's own buttons go through the same path
+  (`HostSession.RunCommand`).
+- **Starting.** The leader may start once everyone else is ready (`LobbyRoster.ReadyToStart`); pressing Start counts as
+  the leader's own Ready, and a leader alone can start a practice race.
+- **In the game.** `HostLobbyRules` (Core) is the host's side of the lobby on a phone host and a server alike: it
+  carries out commands and runs the cup with its auto-save. `HostLobby` wires it to the session and keeps the settings
+  and the save between sessions. The lobby and results screens read the settings from the session and send commands, so
+  the leader's phone shows the same settings and buttons as a phone host's, and its row in the lobby list says "runs the
   room". Everyone else sees what's next ("Next: Race, 3 laps, Canyon. Rules: no damage").
-- **Server mode.** Launched with `-server` (the Linux server build always is), the game skips the
-  menus and hosts (`DedicatedServer`): the track screen is built without a car, camera, controls,
-  HUD or overlay, but with every track, arena and car, which the host needs for bots, item hits
-  and standings. It runs at 60 Hz, takes `-port` and `-name` (the name phones list it under), logs
-  who joins, leaves and leads and each event's start and finish, and exits if hosting fails.
-  If every player leaves mid-event, their cars carry on as bots; once the results are in, the
-  server goes back to the lobby by itself (leaving a cup, which keeps its save), so new guests can
-  join again.
+- **Server mode.** Launched with `-server` (the Linux server build always is), the game skips the menus and hosts
+  (`DedicatedServer`): the track screen is built without a car, camera, controls, HUD or overlay, but with every track,
+  arena and car, which the host needs for bots, item hits and standings. It runs at 60 Hz, takes `-port` and `-name`
+  (the name phones list it under), logs who joins, leaves and leads and each event's start and finish, and exits if
+  hosting fails. If every player leaves mid-event, their cars carry on as bots; once the results are in, the server goes
+  back to the lobby by itself (leaving a cup, which keeps its save), so new guests can join again.
 
 ### 2.4 TV viewer (Chromecast)
 
-A Linux server (§2.3) can show the room's event live on a television through a Chromecast, so
-people waiting their turn, or just watching, can follow it.
+A Linux server (§2.3) can show the room's event live on a television through a Chromecast, so people waiting their turn,
+or just watching, can follow it.
 
-- **What it shows** (`ViewerScene`, `ViewerRenderer`, `Core/Viewer`): a 2D broadcast view, drawn
-  on the server in software because it runs with `-nographics`. In the lobby: a QR code to join
-  (the same `carracer://join` link a phone host shows), who's in and what's next. In an event: a
-  top-down map of the track or arena (bridges drawn over the road they cross, Sumo's platform
-  shrinking, Monster Jam's ramps) with every car as a dot numbered with its place, the standings
-  beside it (laps, lives or points), the race clock or time left, and a big 3-2-1-GO. Then the
-  results. Frames are 1280×720 with a 5×7 pixel font (with descenders) scaled up, in the car
-  colours the phones use (`CarPalette`).
-- **How it gets there:** frames go to `ffmpeg`, which makes a live HLS stream (H.264, 25 fps,
-  1 s segments, 3–5 s behind) served over HTTP on **47780/tcp**. The server finds Chromecasts
-  with mDNS and speaks the Cast v2 protocol to them itself, launching Google's **Default Media
-  Receiver** on the stream, so there's no Cast app to register. (A custom receiver drawing the
-  scene on the TV itself, smoother and with less delay, may come later; the scene stays free of
-  drawing details so it could be sent as data instead.)
-- **Who casts:** the room leader, with a **Cast to TV** button in the lobby that lists the
-  Chromecasts the server found and has Stop casting. A leader's tap takes over the TV even if
-  something else is on it. `-cast <name>` gives the server a TV to cast to by itself; it, and a
-  TV the leader picked, are cast to again at each countdown, but only while the TV is idle, so it
-  never takes over something someone else is watching. Everyone else's lobby says "On TV: …".
-  Only a server with `ffmpeg` offers it; phone hosts never do. The server tells every phone
-  whether it can cast, the TVs it found (up to eight, by name) and how the cast is going
-  and whether the TV plays the music (`TvStatusMessage`, on change and to each guest as it
-  joins); the leader's pick, Stop, or TV music on or off goes back as a `CastCommandMessage`,
-  which the host ignores from anyone else (protocol 26). The
-  button reads "Cast to TV", "Casting to Den...", "On TV: Den", "TV busy: Den" or "Can't reach
-  Den" (`TvText`); with one TV found and nothing cast, a tap casts straight to it
-  (`TvCastPanel`).
-- **Music:** optional (off by default; "TV music: on/off" in the leader's cast menu, or
-  `-tv-music`). The TV plays the tune the phones would (`MusicChoice`), and while a TV is playing
-  it every phone's own music fades out (`MusicDirector`). The build copies the tunes as files
-  into a `Music` folder beside the server; `MusicFeed` decodes the wanted one with its own ffmpeg,
-  looping, and crossfades into a new tune, the two overlapping for the phones' 0.6 s fade (the phones fade out first, then start the new one), at 80% of full scale. The sound reaches the
-  stream's ffmpeg as raw PCM over a loopback TCP connection, paced by the clock like the frames;
-  with the music off, or a tune missing, it is silence. No sound effects go to the TV; they
-  would land seconds after the phones'.
-- **On the server** (`TvViewer`, `ViewerStream`, `ViewerHttpServer`, `TvCastPlan`): Chromecasts
-  are looked for all along (an mDNS query from a port of its own every 10 s, so it never competes
-  with avahi for 5353), but ffmpeg and the HTTP server only run while a TV is wanted. Frames are
-  drawn on a background thread and piped raw to ffmpeg (H.264 at 2.5 Mbit/s, keyframes every
-  second, silent AAC); a frame that can't be drawn in time is repeated, so the stream keeps time.
-  The stream URL uses the address the TV was reached from. The HTTP server only serves bare file
-  names from the stream's folder, with the CORS headers the TV's player needs.
-- **Getting ffmpeg:** it is in the Docker image; with the tarball it is installed separately
-  (`-ffmpeg <path>` for a non-standard place). Without it the server logs why and offers no casting.
+- **What it shows** (`ViewerScene`, `ViewerRenderer`, `Core/Viewer`): a 2D broadcast view, drawn on the server in
+  software because it runs with `-nographics`. In the lobby: a QR code to join (the same `carracer://join` link a phone
+  host shows), who's in and what's next. In an event: a top-down map of the track or arena (bridges drawn over the road
+  they cross, Sumo's platform shrinking, Monster Jam's ramps) with every car as a dot numbered with its place, the
+  standings beside it (laps, lives or points), the race clock or time left, and a big 3-2-1-GO. Then the results. Frames
+  are 1280×720 with a 5×7 pixel font (with descenders) scaled up, in the car colours the phones use (`CarPalette`).
+- **How it gets there:** frames go to `ffmpeg`, which makes a live HLS stream (H.264, 25 fps, 1 s segments, 3–5 s
+  behind) served over HTTP on **47780/tcp**. The server finds Chromecasts with mDNS and speaks the Cast v2 protocol to
+  them itself, launching Google's **Default Media Receiver** on the stream, so there's no Cast app to register. (A
+  custom receiver drawing the scene on the TV itself, smoother and with less delay, may come later; the scene stays free
+  of drawing details so it could be sent as data instead.)
+- **Who casts:** the room leader, with a **Cast to TV** button in the lobby that lists the Chromecasts the server found
+  and has Stop casting. A leader's tap takes over the TV even if something else is on it. `-cast <name>` gives the
+  server a TV to cast to by itself; it, and a TV the leader picked, are cast to again at each countdown, but only while
+  the TV is idle, so it never takes over something someone else is watching. Everyone else's lobby says "On TV: …". Only
+  a server with `ffmpeg` offers it; phone hosts never do. The server tells every phone whether it can cast, the TVs it
+  found (up to eight, by name) and how the cast is going and whether the TV plays the music (`TvStatusMessage`, on
+  change and to each guest as it joins); the leader's pick, Stop, or TV music on or off goes back as a
+  `CastCommandMessage`, which the host ignores from anyone else (protocol 26). The button reads "Cast to TV", "Casting
+  to Den...", "On TV: Den", "TV busy: Den" or "Can't reach Den" (`TvText`); with one TV found and nothing cast, a tap
+  casts straight to it (`TvCastPanel`).
+- **Music:** optional (off by default; "TV music: on/off" in the leader's cast menu, or `-tv-music`). The TV plays the
+  tune the phones would (`MusicChoice`), and while a TV is playing it every phone's own music fades out
+  (`MusicDirector`). The build copies the tunes as files into a `Music` folder beside the server; `MusicFeed` decodes
+  the wanted one with its own ffmpeg, looping, and crossfades into a new tune, the two overlapping for the phones' 0.6 s
+  fade (the phones fade out first, then start the new one), at 80% of full scale. The sound reaches the stream's ffmpeg
+  as raw PCM over a loopback TCP connection, paced by the clock like the frames; with the music off, or a tune missing,
+  it is silence. No sound effects go to the TV; they would land seconds after the phones'.
+- **On the server** (`TvViewer`, `ViewerStream`, `ViewerHttpServer`, `TvCastPlan`): Chromecasts are looked for all along
+  (an mDNS query from a port of its own every 10 s, so it never competes with avahi for 5353), but ffmpeg and the HTTP
+  server only run while a TV is wanted. Frames are drawn on a background thread and piped raw to ffmpeg (H.264 at 2.5
+  Mbit/s, keyframes every second, silent AAC); a frame that can't be drawn in time is repeated, so the stream keeps
+  time. The stream URL uses the address the TV was reached from. The HTTP server only serves bare file names from the
+  stream's folder, with the CORS headers the TV's player needs.
+- **Getting ffmpeg:** it is in the Docker image; with the tarball it is installed separately (`-ffmpeg <path>` for a
+  non-standard place). Without it the server logs why and offers no casting.
 
 ## 3. Engine and tech stack
 
@@ -228,60 +208,53 @@ dotnet/                        builds Core outside Unity for `dotnet test`
 tools/generate_unity_meta.py   deterministic .meta files for files written outside the editor
 ```
 
-**Rule:** anything that can be plain C# goes in `Core` and gets `dotnet test` coverage. That
-covers protocol, rules, scoring, track geometry, bot decisions and physics formulas. `Game`
-stays a thin layer of Unity glue. Core has its own `Vec3`/`Vec2`; `UnityConversions` bridges them.
+**Rule:** anything that can be plain C# goes in `Core` and gets `dotnet test` coverage. That covers protocol, rules,
+scoring, track geometry, bot decisions and physics formulas. `Game` stays a thin layer of Unity glue. Core has its own
+`Vec3`/`Vec2`; `UnityConversions` bridges them.
 
 Player settings live in code (`ProjectConfigurator`), not hand-edited in `ProjectSettings/`.
 
-**UI** (`Game/Ui`): each screen makes a `UiRoot` layer, a UI Toolkit document on one shared
-panel that is scaled so the screen is 720 reference pixels tall (`UiMetrics`), with the built-in
-font set on the root so text renders without a theme. Its `Safe` container keeps clear of notches;
-containers never take touches, so only real controls block the game. `UiKit` makes elements in the
-house style (dark panels, 64-pixel buttons that darken as a finger lands, a yellow accent) with
-font sizes from the large-text option; a layer raises `Restyle` when that option changes so its
-screen rebuilds. The menus (`MainMenu`) build each page as an element tree, rebuilt when something
-on it changes; the session screens (`SessionOverlay`, `CupPanel`) rebuild the lobby and results only
-when a signature of what they show changes, and update the race status, countdown and item slot
-text every frame. The driving HUD (`RaceHud`) draws its shapes (touch buttons, mini-map, drift
-meter, edge arrows) with the vector painter on one full-screen element repainted every frame, with
-labels for its text and the top bar's buttons. Nothing uses IMGUI any more. Each new screen fades in from
-black (`ScreenFader`, `ScreenFade`): covered for 0.05 s while it is built, then an eased 0.3 s fade,
-moved on by at most a 30 fps frame at a time so a slow first frame can't skip it. The cover never
-takes touches, and it sits under the performance readout.
+**UI** (`Game/Ui`): each screen makes a `UiRoot` layer, a UI Toolkit document on one shared panel that is scaled so the
+screen is 720 reference pixels tall (`UiMetrics`), with the built-in font set on the root so text renders without a
+theme. Its `Safe` container keeps clear of notches; containers never take touches, so only real controls block the game.
+`UiKit` makes elements in the house style (dark panels, 64-pixel buttons that darken as a finger lands, a yellow accent)
+with font sizes from the large-text option; a layer raises `Restyle` when that option changes so its screen rebuilds.
+The menus (`MainMenu`) build each page as an element tree, rebuilt when something on it changes; the session screens
+(`SessionOverlay`, `CupPanel`) rebuild the lobby and results only when a signature of what they show changes, and update
+the race status, countdown and item slot text every frame. The driving HUD (`RaceHud`) draws its shapes (touch buttons,
+mini-map, drift meter, edge arrows) with the vector painter on one full-screen element repainted every frame, with
+labels for its text and the top bar's buttons. Nothing uses IMGUI any more. Each new screen fades in from black
+(`ScreenFader`, `ScreenFade`): covered for 0.05 s while it is built, then an eased 0.3 s fade, moved on by at most a 30
+fps frame at a time so a slow first frame can't skip it. The cover never takes touches, and it sits under the
+performance readout.
 
 ## 4. Driving model
 
-- **Sphere-based arcade car** (Mario Kart style). The physics body is a single rolling sphere
-  rigidbody. The visible car follows it, steers by turning its heading, and tilts and leans for
-  show. It almost never flips or snags, behaves the same at 30 and 60 fps, and gives simple,
-  predictable collisions.
+- **Sphere-based arcade car** (Mario Kart style). The physics body is a single rolling sphere rigidbody. The visible car
+  follows it, steers by turning its heading, and tilts and leans for show. It almost never flips or snags, behaves the
+  same at 30 and 60 fps, and gives simple, predictable collisions.
 - **Fixed 50 Hz physics on every device.** A 30 fps phone drives identically to a 120 Hz one.
 - **Drift and boost:** hold drift through a corner to charge, release for a boost (charge meter on the HUD).
-- **Car stats** (`CarStats`): each garage body has a 1–5 rating for top speed, steering and
-  acceleration, and every body's three add up to 9, so each trades one strength for another and
-  none is better overall. A 3 is the base tuning; each step either side changes top speed by 4%,
-  turn rate by 7% and acceleration by 10%, so the extremes are about ±8% top speed, ±14% turn rate
-  and ±20% acceleration. Mass, grip, drifting and boosts are the same for every car. The ratings are
-  applied where the car is simulated (its owner's phone, or the host for a bot), including when a
-  car changes body in the lobby, and shown as bars in the garage and the lobby's car picker.
-- **Damage** (`CarDamage`, races and practice; off in the lobby and the arenas, which have their own
-  rules): a 0–100% meter kept where the car is simulated (its owner's phone, or the host for a bot).
-  - **What damages a car:** a bump with another car does 2–12% by how hard it was (the same
-    range `BumpSettings` uses), whether `BumpMonitor` resolved it or the physics engine did (on the
-    host, its car and the bots); a wall hit does 3–20% by the speed straight into the wall, from
-    6 m/s up to 26 m/s, so scraping along a wall is free; an item hit that lands does 25% (a
-    Shield's soak costs nothing).
-  - **What damage does:** it takes away up to 15% of top speed and acceleration (`CarModel.Step`'s
-    performance factor; boosts still add their full speed). At 100% the car is **wrecked**: it gets
-    no input and slides to a stop, with "Wrecked! n" on its phone, a bang, and heavy smoke, then
-    after 2 s it is mended where it stands, so a wreck costs time, not position. Nothing more lands
-    on a wreck, and a wreck can't use its item (it keeps it for later).
-  - **Mending:** after 3 s without a hit, damage mends at 5% a second. A race start or a
-    respawn mends it.
-  - **Showing it:** the top bar shows "Damage n%". Every phone sees smoke from damaged cars (light
-    from 33%, heavy from 67% or while wrecked), carried in the car state's spare flag bits
-    (`DamageFlags`: `Wrecked`, `SmokeLight`, `SmokeHeavy`), so the message keeps its size.
+- **Car stats** (`CarStats`): each garage body has a 1–5 rating for top speed, steering and acceleration, and every
+  body's three add up to 9, so each trades one strength for another and none is better overall. A 3 is the base tuning;
+  each step either side changes top speed by 4%, turn rate by 7% and acceleration by 10%, so the extremes are about ±8%
+  top speed, ±14% turn rate and ±20% acceleration. Mass, grip, drifting and boosts are the same for every car. The
+  ratings are applied where the car is simulated (its owner's phone, or the host for a bot), including when a car
+  changes body in the lobby, and shown as bars in the garage and the lobby's car picker.
+- **Damage** (`CarDamage`, races and practice; off in the lobby and the arenas, which have their own rules): a 0–100%
+  meter kept where the car is simulated (its owner's phone, or the host for a bot).
+  - **What damages a car:** a bump with another car does 2–12% by how hard it was (the same range `BumpSettings` uses),
+    whether `BumpMonitor` resolved it or the physics engine did (on the host, its car and the bots); a wall hit does
+    3–20% by the speed straight into the wall, from 6 m/s up to 26 m/s, so scraping along a wall is free; an item hit
+    that lands does 25% (a Shield's soak costs nothing).
+  - **What damage does:** it takes away up to 15% of top speed and acceleration (`CarModel.Step`'s performance factor;
+    boosts still add their full speed). At 100% the car is **wrecked**: it gets no input and slides to a stop, with
+    "Wrecked! n" on its phone, a bang, and heavy smoke, then after 2 s it is mended where it stands, so a wreck costs
+    time, not position. Nothing more lands on a wreck, and a wreck can't use its item (it keeps it for later).
+  - **Mending:** after 3 s without a hit, damage mends at 5% a second. A race start or a respawn mends it.
+  - **Showing it:** the top bar shows "Damage n%". Every phone sees smoke from damaged cars (light from 33%, heavy from
+    67% or while wrecked), carried in the car state's spare flag bits (`DamageFlags`: `Wrecked`, `SmokeLight`,
+    `SmokeHeavy`), so the message keeps its size.
 
   | Body | Top speed | Steering | Acceleration |
   |---|---|---|---|
@@ -301,67 +274,62 @@ takes touches, and it sits under the performance readout.
 ## 5. Controls
 
 - **Landscape only**, safe-area aware.
-- **Left half of the screen: analog steering** (the right half, left-handed; see Accessibility). Touch anywhere and drag left or right; the
-  centre is wherever the thumb first lands.
+- **Left half of the screen: analog steering** (the right half, left-handed; see Accessibility). Touch anywhere and drag
+  left or right; the centre is wherever the thumb first lands.
 - **Right half:** large **Drift** and **Brake/Reverse** buttons; item use is also on the right.
 - **Auto-accelerate on by default** (settings toggle).
-- **Tilt steering** is optional in settings (off by default; `TiltSteering`): turn the phone like a
-  steering wheel, full lock at 30°, with 3° of dead zone, and straight ahead while the phone lies
-  flat. It reads gravity in screen axes, so either landscape way round works, and it is one more
-  device: the strongest steer wins, so the left thumb can still correct it.
-- **Gamepad support** through the Input System: left stick steers, A or the right trigger
-  accelerates, B or the left trigger brakes, either shoulder drifts, Y or X uses the item, and
-  clicking the left stick looks back. The keyboard (arrows/WASD, Space to drift, E to use the
-  item, Q to look back) works too, for testing in the editor.
-  All devices work at once; the strongest steer wins and braking overrides accelerating
-  (`DriverInput`).
-- With auto-accelerate off, a **Gas** button joins Drift and Brake on the right. A steering thumb
-  keeps steering until it lifts. Any other finger presses whichever button it is over (the nearest,
-  where reaches overlap), so a thumb can rock from Brake to Gas; over empty screen it keeps its last
-  button, so slipping off doesn't let go (`TouchControls`).
-- In a race an **Item** button, labelled with the item held, sits above Brake. Only a finger that
-  lands on it uses the item, once per tap; a finger sliding across it never does.
-- On a track a **Look back** button sits in the top-left corner, below the HUD's text. Like Item,
-  only a finger that lands on it presses it, and it holds until that finger lifts.
-- **How to drive:** the first time on the track, a panel of tips (`DrivingTips`) explains steering,
-  braking (or Gas), drifting for a boost, items, Look back and bumping, worded for this phone's
-  setup: which side steers, tilt and auto-accelerate. It stays until "Got it", sits over the lobby,
-  and doesn't stop the car being driven underneath. Settings → "Driving tips" brings it back.
-- **Haptics** on hits, boosts and item impacts (`HapticPatterns`): a bump's pulse grows with how hard
-  it was (20–70 ms), a boost's with its tier, and pulses closer than 80 ms are dropped so a
-  scrape doesn't buzz. They can be turned off, and the choice is remembered.
+- **Tilt steering** is optional in settings (off by default; `TiltSteering`): turn the phone like a steering wheel, full
+  lock at 30°, with 3° of dead zone, and straight ahead while the phone lies flat. It reads gravity in screen axes, so
+  either landscape way round works, and it is one more device: the strongest steer wins, so the left thumb can still
+  correct it.
+- **Gamepad support** through the Input System: left stick steers, A or the right trigger accelerates, B or the left
+  trigger brakes, either shoulder drifts, Y or X uses the item, and clicking the left stick looks back. The keyboard
+  (arrows/WASD, Space to drift, E to use the item, Q to look back) works too, for testing in the editor. All devices
+  work at once; the strongest steer wins and braking overrides accelerating (`DriverInput`).
+- With auto-accelerate off, a **Gas** button joins Drift and Brake on the right. A steering thumb keeps steering until
+  it lifts. Any other finger presses whichever button it is over (the nearest, where reaches overlap), so a thumb can
+  rock from Brake to Gas; over empty screen it keeps its last button, so slipping off doesn't let go (`TouchControls`).
+- In a race an **Item** button, labelled with the item held, sits above Brake. Only a finger that lands on it uses the
+  item, once per tap; a finger sliding across it never does.
+- On a track a **Look back** button sits in the top-left corner, below the HUD's text. Like Item, only a finger that
+  lands on it presses it, and it holds until that finger lifts.
+- **How to drive:** the first time on the track, a panel of tips (`DrivingTips`) explains steering, braking (or Gas),
+  drifting for a boost, items, Look back and bumping, worded for this phone's setup: which side steers, tilt and
+  auto-accelerate. It stays until "Got it", sits over the lobby, and doesn't stop the car being driven underneath.
+  Settings → "Driving tips" brings it back.
+- **Haptics** on hits, boosts and item impacts (`HapticPatterns`): a bump's pulse grows with how hard it was (20–70 ms),
+  a boost's with its tier, and pulses closer than 80 ms are dropped so a scrape doesn't buzz. They can be turned off,
+  and the choice is remembered.
 - **Accessibility** (Settings → Accessibility, `Accessibility`; each applies at once and is remembered):
-  - **Left-handed controls:** the whole layout mirrors: buttons on the left, the right half
-    steers, and Look back in the top-right corner. The HUD's mini-map, position and lap move to
-    the top left to make room.
-  - **Large controls:** buttons up to 25% bigger (`TouchControlLayout.LargeButtonScale`), as far
-    as Brake and Item still fit one above the other; on a phone held sideways that is about 15–20%.
+  - **Left-handed controls:** the whole layout mirrors: buttons on the left, the right half steers, and Look back in the
+    top-right corner. The HUD's mini-map, position and lap move to the top left to make room.
+  - **Large controls:** buttons up to 25% bigger (`TouchControlLayout.LargeButtonScale`), as far as Brake and Item still
+    fit one above the other; on a phone held sideways that is about 15–20%.
   - **Large text:** menu, lobby and HUD text 20% bigger.
   - **Reduced motion:** see §6.
 
 ## 6. Camera and HUD
 
 - **Races:** chase camera that rises and widens its field of view with speed.
-  - **Edge-of-screen indicators** for nearby cars behind or beside you (`HudIndicators`): a
-    coloured arrow at the screen's edge, pointing at each car within 25 m that is more than 50°
-    off straight ahead, growing to full size at 4 m. Hidden in arenas, whose camera shows everyone.
-  - An **incoming-missile warning**: a flashing "Missile!" and a red arrow towards it while a
-    Missile chasing you is within 80 m. The host's projectile updates say whom each Missile chases.
-  - A **rear-view glance**: while Look back is held, the camera cuts to the chase framing turned
-    round, in front of the car looking back past it (`ChaseCameraRig.RearView`), and cuts back on
-    release. The edge arrows follow the way the camera faces.
-- **Arenas:** high angled overhead camera following your car, so everyone is visible
-  (`OverheadCameraRig`: 30 m up and 20 m back, never turning, its focus pulled a third of the way
-  towards the arena's centre). The arena HUD shows your lives (Battle) or your place once out,
-  how many are left, and Battle's clock; the track's mini-map and "Wrong way!" are hidden.
-- HUD: position (2nd/6), lap (2/3), item slot (top centre), mini-map with coloured dots, drift
-  charge meter, countdown, "Wrong way!" (`WrongWayDetector`: sustained reverse for 1 s, with hysteresis).
-- **Nothing is told by colour alone:** the drift meter names its tier ("DRIFT", "BOOST 1–3")
-  as well as colouring it, and your mini-map dot has a white ring.
-- **Reduced motion** (accessibility): the chase camera keeps its resting distance, height and
-  field of view at every speed (`ChaseCameraSettings.WithReducedMotion`), the car body doesn't
-  lean in turns (the drift swing stays, as it shows the slide), and the Missile warning stays up
-  instead of flashing.
+  - **Edge-of-screen indicators** for nearby cars behind or beside you (`HudIndicators`): a coloured arrow at the
+    screen's edge, pointing at each car within 25 m that is more than 50° off straight ahead, growing to full size at 4
+    m. Hidden in arenas, whose camera shows everyone.
+  - An **incoming-missile warning**: a flashing "Missile!" and a red arrow towards it while a Missile chasing you is
+    within 80 m. The host's projectile updates say whom each Missile chases.
+  - A **rear-view glance**: while Look back is held, the camera cuts to the chase framing turned round, in front of the
+    car looking back past it (`ChaseCameraRig.RearView`), and cuts back on release. The edge arrows follow the way the
+    camera faces.
+- **Arenas:** high angled overhead camera following your car, so everyone is visible (`OverheadCameraRig`: 30 m up and
+  20 m back, never turning, its focus pulled a third of the way towards the arena's centre). The arena HUD shows your
+  lives (Battle) or your place once out, how many are left, and Battle's clock; the track's mini-map and "Wrong way!"
+  are hidden.
+- HUD: position (2nd/6), lap (2/3), item slot (top centre), mini-map with coloured dots, drift charge meter, countdown,
+  "Wrong way!" (`WrongWayDetector`: sustained reverse for 1 s, with hysteresis).
+- **Nothing is told by colour alone:** the drift meter names its tier ("DRIFT", "BOOST 1–3") as well as colouring it,
+  and your mini-map dot has a white ring.
+- **Reduced motion** (accessibility): the chase camera keeps its resting distance, height and field of view at every
+  speed (`ChaseCameraSettings.WithReducedMotion`), the car body doesn't lean in turns (the drift swing stays, as it
+  shows the slide), and the Missile warning stays up instead of flashing.
 
 ## 7. Game modes
 
@@ -376,90 +344,77 @@ takes touches, and it sits under the performance readout.
 
 ### 7.0 Arena rules (`SumoRules`, `BattleRules`, `MonsterRules`, `EliminationTracker`, `StuntTracker`, host side)
 
-- **Sumo:** a circular platform, 30 m in radius at the start, holds its size for 20 s, then
-  shrinks steadily to a 10 m radius over 90 s and stays there. A car is out once its centre is past the edge or it
-  has dropped 3 m below the platform. The last car on it wins.
-- **Battle:** a walled bowl 35 m in radius. Everyone starts with 3 lives; each item hit that
-  lands (a Shield still soaks one up) costs a life, and bumps cost nothing. The last car with
-  lives left wins; after 3 minutes the most lives wins. Twelve item boxes: eight halfway out and
-  four round the centre.
-- **Monster Jam:** a walled dirt stadium 45 m in radius with four kicker ramps round a ring
-  halfway out, each facing along it, and a spine (two ramps back to back) in the middle
-  (`ArenaLayout.MonsterRamps`). Every car becomes a monster truck: its own body raised on wheels
-  2.2 times the size (`MonsterTruck`, built from the same model, so the paint still works), with
-  big-air handling (gravity eased by 4 m/s² in the air) and heavy hits (bumps 2.4 times as
-  dramatic as cars'). Scoring: a jump of 0.4 s or more scores 1 point per 0.1 s in the air (up
-  to 6 s), and a crush scores 25: coming down on a truck from 0.6 m or more above it, or meeting it at a
-  closing speed of 9 m/s or more while doing more of the closing (`MonsterRules.IsCrush`, so of
-  the two phones that see a touch, only one counts it). The
-  most points after 2 minutes wins; ties keep the order players joined. No items.
-  - **Who scores:** each phone times its own truck's jumps and spots its own crushes, as it
-    reports its own checkpoints, and sends them (`StuntMessage`); the host keeps the score
-    (`StuntTracker`) and only believes what fits: no more air than time has passed since that
-    player's last landing, give or take 0.5 s for reports crossing the network unevenly (air taken
-    from that slack comes out of the next jump's time, so it never adds up), a crush only on a
-    truck the host sees within 6 m, and not the same truck by the same attacker again within
-    1.5 s. Bots' stunts come from the host directly.
+- **Sumo:** a circular platform, 30 m in radius at the start, holds its size for 20 s, then shrinks steadily to a 10 m
+  radius over 90 s and stays there. A car is out once its centre is past the edge or it has dropped 3 m below the
+  platform. The last car on it wins.
+- **Battle:** a walled bowl 35 m in radius. Everyone starts with 3 lives; each item hit that lands (a Shield still soaks
+  one up) costs a life, and bumps cost nothing. The last car with lives left wins; after 3 minutes the most lives wins.
+  Twelve item boxes: eight halfway out and four round the centre.
+- **Monster Jam:** a walled dirt stadium 45 m in radius with four kicker ramps round a ring halfway out, each facing
+  along it, and a spine (two ramps back to back) in the middle (`ArenaLayout.MonsterRamps`). Every car becomes a monster
+  truck: its own body raised on wheels 2.2 times the size (`MonsterTruck`, built from the same model, so the paint still
+  works), with big-air handling (gravity eased by 4 m/s² in the air) and heavy hits (bumps 2.4 times as dramatic as
+  cars'). Scoring: a jump of 0.4 s or more scores 1 point per 0.1 s in the air (up to 6 s), and a crush scores 25:
+  coming down on a truck from 0.6 m or more above it, or meeting it at a closing speed of 9 m/s or more while doing more
+  of the closing (`MonsterRules.IsCrush`, so of the two phones that see a touch, only one counts it). The most points
+  after 2 minutes wins; ties keep the order players joined. No items.
+  - **Who scores:** each phone times its own truck's jumps and spots its own crushes, as it reports its own checkpoints,
+    and sends them (`StuntMessage`); the host keeps the score (`StuntTracker`) and only believes what fits: no more air
+    than time has passed since that player's last landing, give or take 0.5 s for reports crossing the network unevenly
+    (air taken from that slack comes out of the next jump's time, so it never adds up), a crush only on a truck the host
+    sees within 6 m, and not the same truck by the same attacker again within 1.5 s. Bots' stunts come from the host
+    directly.
   - **Standings and results** carry each player's points (`Points`, protocol 25).
-  - **Bots** (`MonsterBotDriver`) work round the ramps in turn, lining up behind each and
-    launching off it flat out, ram any rival right in front of them, and turn back from the wall.
-  - **In the game:** the lobby offers it as a fourth mode ("Monster Jam"). The stadium sits south-east
-    of the track scene (`ArenaVenues`: dirt floor, a 3 m wall, wedge ramps with colliders). From the
-    countdown to the results every car is drawn as a truck (`CarBodies` builds and shares a truck
-    mesh per body) and goes back to a car in the lobby. The phone's own truck and the host's bots
-    get the truck handling (`CarController.MonsterTruck`), report landings (`Landed`) and touches
-    (`TouchedCar` for physics cars, the bump monitor for remote ones), and the trucks' bumps use
-    the heavier exaggeration. The chase camera stays on, to see the jumps; the mini-map and
-    wrong-way warning are hidden. The HUD shows place, points and the time left, a scored stunt
-    pops up ("Big air! +12", "Crush! +25"), and the results show points.
-- **Placings:** survivors first (most lives first), then everyone else in reverse order of going
-  out, each with the time they lasted. An event with one player lasts until they are out.
+  - **Bots** (`MonsterBotDriver`) work round the ramps in turn, lining up behind each and launching off it flat out, ram
+    any rival right in front of them, and turn back from the wall.
+  - **In the game:** the lobby offers it as a fourth mode ("Monster Jam"). The stadium sits south-east of the track
+    scene (`ArenaVenues`: dirt floor, a 3 m wall, wedge ramps with colliders). From the countdown to the results every
+    car is drawn as a truck (`CarBodies` builds and shares a truck mesh per body) and goes back to a car in the lobby.
+    The phone's own truck and the host's bots get the truck handling (`CarController.MonsterTruck`), report landings
+    (`Landed`) and touches (`TouchedCar` for physics cars, the bump monitor for remote ones), and the trucks' bumps use
+    the heavier exaggeration. The chase camera stays on, to see the jumps; the mini-map and wrong-way warning are
+    hidden. The HUD shows place, points and the time left, a scored stunt pops up ("Big air! +12", "Crush! +25"), and
+    the results show points.
+- **Placings:** survivors first (most lives first), then everyone else in reverse order of going out, each with the time
+  they lasted. An event with one player lasts until they are out.
 - **Start:** cars start evenly round a circle at 70% of the arena's radius, facing the centre.
-- **Referee** (`HostRace` in Sumo or Battle mode): the countdown carries the mode. In Sumo the host
-  checks every car it can see against the platform each tick; in Battle the game reports each
-  spin-out (`ReportSpinOut`), which costs a life, so a hit the Shield soaks up costs nothing.
-  Standings reuse the race message: `LapsCompleted` carries lives and `FinishPosition` a place
-  once out. Results carry how long each player lasted as the race time.
-- **Venues** (`ArenaLayout`, `ArenaVenues`): the Sumo and Battle arenas sit in the track scene,
-  far enough off either end of it that nothing overlaps: the Sumo platform floats 40 m up, with a
-  catch floor 30 m below it for the cars that fall off, and the Battle bowl sits at ground level.
-  The Battle item boxes share the track's box list; each event only reaches its own. Every phone
-  sizes the shrinking platform from the shared start time. The host picks the mode in the lobby
-  (remembered).
-  Out players lose their controls; the host reports spin-outs for its own car, for guests (the
+- **Referee** (`HostRace` in Sumo or Battle mode): the countdown carries the mode. In Sumo the host checks every car it
+  can see against the platform each tick; in Battle the game reports each spin-out (`ReportSpinOut`), which costs a
+  life, so a hit the Shield soaks up costs nothing. Standings reuse the race message: `LapsCompleted` carries lives and
+  `FinishPosition` a place once out. Results carry how long each player lasted as the race time.
+- **Venues** (`ArenaLayout`, `ArenaVenues`): the Sumo and Battle arenas sit in the track scene, far enough off either
+  end of it that nothing overlaps: the Sumo platform floats 40 m up, with a catch floor 30 m below it for the cars that
+  fall off, and the Battle bowl sits at ground level. The Battle item boxes share the track's box list; each event only
+  reaches its own. Every phone sizes the shrinking platform from the shared start time. The host picks the mode in the
+  lobby (remembered). Out players lose their controls; the host reports spin-outs for its own car, for guests (the
   rising edge of their `SpunOut` flag) and for bots, which an `ArenaBotDriver` drives in arenas.
 
 ### 7.1 Race rules (`RaceTracker`, host side)
 
-- Checkpoints are evenly spaced; **checkpoint 0 is the start/finish line** and the **grid sits
-  behind it**.
-- A car must cross 0, then 1…N-1, then 0 again to complete a lap. Reports must arrive **strictly
-  in order**; anything else is ignored, which stops shortcuts, reversing over the line and
-  duplicate triggers. Guests run the same rule locally and only report the expected next checkpoint.
-- Standings = finished racers by finishing position, then checkpoints passed + fraction towards
-  the next checkpoint (from track geometry).
+- Checkpoints are evenly spaced; **checkpoint 0 is the start/finish line** and the **grid sits behind it**.
+- A car must cross 0, then 1…N-1, then 0 again to complete a lap. Reports must arrive **strictly in order**; anything
+  else is ignored, which stops shortcuts, reversing over the line and duplicate triggers. Guests run the same rule
+  locally and only report the expected next checkpoint.
+- Standings = finished racers by finishing position, then checkpoints passed + fraction towards the next checkpoint
+  (from track geometry).
 
 ### 7.2 Race flow (`HostRace`, `GuestRace`, `CheckpointDetector`)
 
-1. **Start:** the host taps Start. `RaceCountdown` gives a start time 3.5 s ahead in the host's
-   clock: 0.5 s for the message to arrive, then the 3-2-1. Each guest converts it with
-   `ClockSync`. Joining closes until the lobby reopens.
-2. **Racing:** each phone's `CheckpointDetector` watches its own car cross the next gate (forwards,
-   between the road edges plus 2 m) and reports it. The host's `RaceTracker` validates the order.
-   A guest's race time is capped at the time that has actually passed on the host. The host
-   broadcasts standings (order, laps, finish positions) twice a second, and announces each
-   finisher.
-3. **End:** when everyone has finished, or **30 s after the winner**, the host places the rest by
-   race order as DNF and sends `RaceResults`.
-4. **Rematch:** the host returns everyone to the same lobby (`ReturnToLobby`). Ready is cleared and
-   joining reopens.
+1. **Start:** the host taps Start. `RaceCountdown` gives a start time 3.5 s ahead in the host's clock: 0.5 s for the
+   message to arrive, then the 3-2-1. Each guest converts it with `ClockSync`. Joining closes until the lobby reopens.
+2. **Racing:** each phone's `CheckpointDetector` watches its own car cross the next gate (forwards, between the road
+   edges plus 2 m) and reports it. The host's `RaceTracker` validates the order. A guest's race time is capped at the
+   time that has actually passed on the host. The host broadcasts standings (order, laps, finish positions) twice a
+   second, and announces each finisher.
+3. **End:** when everyone has finished, or **30 s after the winner**, the host places the rest by race order as DNF and
+   sends `RaceResults`.
+4. **Rematch:** the host returns everyone to the same lobby (`ReturnToLobby`). Ready is cleared and joining reopens.
 
 ## 8. Items
 
-Nine items: **Boost**, **Shield**, **Shockwave** (radial bump), **Homing missile**,
-**Oil slick / mine** (dropped hazard), **Bouncing bomb** (lobbed projectile), **Lightning** (strikes
-every car ahead), **Fake box** (a hazard that looks like an item box) and **Seeker** (hunts the
-leader).
+Nine items: **Boost**, **Shield**, **Shockwave** (radial bump), **Homing missile**, **Oil slick / mine** (dropped
+hazard), **Bouncing bomb** (lobbed projectile), **Lightning** (strikes every car ahead), **Fake box** (a hazard that
+looks like an item box) and **Seeker** (hunts the leader).
 
 | Who | Responsibility |
 |---|---|
@@ -468,162 +423,145 @@ leader).
 | Victim phone | Applies spin-out and knock-back when the host's hit arrives (`HitMessage` with `IsItemHit`), through the same force path as bumps. |
 | Self-only items | Boost and Shield apply **locally at once**; the host is told afterwards. |
 
-- **Messages** (`HostItems`, `GuestItems`): the owner sends `ItemBoxClaim` and hides the box at once;
-  the host answers everyone with `ItemBoxTaken` (who, which item, respawn time in the host's clock).
-  The owner sends `ItemUsed` and shows the effect at once; the host checks the player held that
-  item, stamps the time and relays it to everyone. A claim the host never answers stops blocking
-  new claims after 1 s. A new race puts every box back and empties every slot.
-- **Boost** adds 12 m/s of top speed for 1.8 s, a little more than a top-tier drift boost, through
-  the same path (`CarModel.Boost`). **Shield** lasts 8 s and soaks up the first item hit (`Shield`);
-  other phones see it from the `Shielded` car-state flag, as a cyan ring.
-- **Item hits** (`ItemEffects`, decided in `HostItems`): a **Shockwave** hits every other car within
-  9 m, pushing it 14 m/s straight away. An **Oil slick** lands 3 m behind its dropper, is harmless
-  for 0.5 s, lasts 20 s and catches the first car on it (its dropper too), then is gone. The host
-  tells everyone with `HazardGone`, and slicks that time out are removed everywhere without a
-  message. Each relayed `ItemUsed` carries a host-assigned effect id for this. A hit reaches its
-  victim as a `HitMessage` with `IsItemHit`: a raised Shield soaks it up, otherwise the car takes
-  the push plus a small pop and **spins out** for 1 s (no control; it turns 1.5 times a second and
-  its slide dies away; `CarModel.SpinOut`).
-- **Lightning** strikes every car ahead of its user in the latest standings at once, wherever they
-  are, leaving alone any that have finished (or are out of an arena): each gets the pop and the
-  spin-out (a Shield still blocks it). The leader's Lightning strikes nobody. Every phone hears it at full volume, as it reaches everyone ahead.
-- **Fake box** drops behind like an Oil slick (3 m back, harmless for 0.5 s, gone after 20 s or once
-  it catches a car, its dropper included) but is drawn as a spinning item box, a shade more orange
-  than the real ones, and catches a car at a real box's reach (1.6 m). It goes off with twice the
-  pop of oil, then the spin-out. Both are hazards in `HazardField` (`ItemEffects.IsDropped`).
-- **Seeker** chases the leader among the cars still racing (the leader's own goes for the next car):
-  55 m/s, turning at up to 360°/s, for up to 9 s, flying past every other car. On reaching its
-  target it blows up, hitting every car within 5 m of the target but its owner's, 12 m/s away from
-  the blast. Its target gets the same "Missile!" warning and arrow as for a Missile.
-- **Missiles and Bombs** (`ProjectileRules`) are simulated only by the host, which sends their
-  positions 20 times a second (`Projectiles`) and says when each is gone and where it ended
-  (`HazardGone`), so guests show the bang even when it ends before any position update. A
-  **Missile** starts 2.5 m ahead and flies at 40 m/s at its launch height, turning at up to 220°/s
-  towards the car one place ahead in the standings (straight on if fired by the leader). It hits
-  the first car it reaches, pushing it 10 m/s along its flight, or runs out after 5 s. A **Bomb** is
-  lobbed forwards (14 m/s on top of the car's speed, 9 m/s up), bounces on the ground it was thrown
-  from, and goes off when it meets a car (its thrower only after 0.5 s) or after 2.5 s, hitting
-  everyone within 6 m, the thrower included. Both fly over walls for now; following the track comes
-  with the art.
-- **One item slot.** A player holding an item drives through boxes without taking them, leaving them
-  for others (`ItemSlots`).
-- **Boxes** (`ItemBoxField`): rows from the track definition, four across the road. A car's owner
-  notices it has touched a box (centres within 1.6 m) and claims it; the host grants the first
-  claim on a box that is still up and tells everyone. A taken box comes back after 3 s.
-- **Catch-up rolls** (`ItemRoll`): the odds are interpolated between a leader's table (mostly
-  Shield, Oil slick and Fake box; never a Missile, Lightning or Seeker) and last place's (mostly
-  Boost, Missile and Shockwave, with a rare Lightning or Seeker; never Oil or a Fake box) by how far
-  back the player is. A lone racer rolls from the mid-pack odds, where every item can turn up.
+- **Messages** (`HostItems`, `GuestItems`): the owner sends `ItemBoxClaim` and hides the box at once; the host answers
+  everyone with `ItemBoxTaken` (who, which item, respawn time in the host's clock). The owner sends `ItemUsed` and shows
+  the effect at once; the host checks the player held that item, stamps the time and relays it to everyone. A claim the
+  host never answers stops blocking new claims after 1 s. A new race puts every box back and empties every slot.
+- **Boost** adds 12 m/s of top speed for 1.8 s, a little more than a top-tier drift boost, through the same path
+  (`CarModel.Boost`). **Shield** lasts 8 s and soaks up the first item hit (`Shield`); other phones see it from the
+  `Shielded` car-state flag, as a cyan ring.
+- **Item hits** (`ItemEffects`, decided in `HostItems`): a **Shockwave** hits every other car within 9 m, pushing it 14
+  m/s straight away. An **Oil slick** lands 3 m behind its dropper, is harmless for 0.5 s, lasts 20 s and catches the
+  first car on it (its dropper too), then is gone. The host tells everyone with `HazardGone`, and slicks that time out
+  are removed everywhere without a message. Each relayed `ItemUsed` carries a host-assigned effect id for this. A hit
+  reaches its victim as a `HitMessage` with `IsItemHit`: a raised Shield soaks it up, otherwise the car takes the push
+  plus a small pop and **spins out** for 1 s (no control; it turns 1.5 times a second and its slide dies away;
+  `CarModel.SpinOut`).
+- **Lightning** strikes every car ahead of its user in the latest standings at once, wherever they are, leaving alone
+  any that have finished (or are out of an arena): each gets the pop and the spin-out (a Shield still blocks it). The
+  leader's Lightning strikes nobody. Every phone hears it at full volume, as it reaches everyone ahead.
+- **Fake box** drops behind like an Oil slick (3 m back, harmless for 0.5 s, gone after 20 s or once it catches a car,
+  its dropper included) but is drawn as a spinning item box, a shade more orange than the real ones, and catches a car
+  at a real box's reach (1.6 m). It goes off with twice the pop of oil, then the spin-out. Both are hazards in
+  `HazardField` (`ItemEffects.IsDropped`).
+- **Seeker** chases the leader among the cars still racing (the leader's own goes for the next car): 55 m/s, turning at
+  up to 360°/s, for up to 9 s, flying past every other car. On reaching its target it blows up, hitting every car within
+  5 m of the target but its owner's, 12 m/s away from the blast. Its target gets the same "Missile!" warning and arrow
+  as for a Missile.
+- **Missiles and Bombs** (`ProjectileRules`) are simulated only by the host, which sends their positions 20 times a
+  second (`Projectiles`) and says when each is gone and where it ended (`HazardGone`), so guests show the bang even when
+  it ends before any position update. A **Missile** starts 2.5 m ahead and flies at 40 m/s at its launch height, turning
+  at up to 220°/s towards the car one place ahead in the standings (straight on if fired by the leader). It hits the
+  first car it reaches, pushing it 10 m/s along its flight, or runs out after 5 s. A **Bomb** is lobbed forwards (14 m/s
+  on top of the car's speed, 9 m/s up), bounces on the ground it was thrown from, and goes off when it meets a car (its
+  thrower only after 0.5 s) or after 2.5 s, hitting everyone within 6 m, the thrower included. Both fly over walls for
+  now; following the track comes with the art.
+- **One item slot.** A player holding an item drives through boxes without taking them, leaving them for others
+  (`ItemSlots`).
+- **Boxes** (`ItemBoxField`): rows from the track definition, four across the road. A car's owner notices it has touched
+  a box (centres within 1.6 m) and claims it; the host grants the first claim on a box that is still up and tells
+  everyone. A taken box comes back after 3 s.
+- **Catch-up rolls** (`ItemRoll`): the odds are interpolated between a leader's table (mostly Shield, Oil slick and Fake
+  box; never a Missile, Lightning or Seeker) and last place's (mostly Boost, Missile and Shockwave, with a rare
+  Lightning or Seeker; never Oil or a Fake box) by how far back the player is. A lone racer rolls from the mid-pack
+  odds, where every item can turn up.
 
 ## 9. Bots
 
 - The host chooses bot fill (**off / up to 4 / up to 6**) and **difficulty** in the lobby.
-- Bots run **on the host** as host-owned cars, using the same network path, bumping and items as
-  players.
-- **In the roster** (`LobbyRoster.AddBot`, `HostSession.AddBotsForEvent`): when the host starts a
-  race, bots are added until there are as many cars as the bot fill (never past a full session), so
-  a bot never takes a place a friend could join into. They get the next free id and colour and a
-  name (Turbo, Sprocket, Nitro…), are always ready, and are marked `IsBot` in the roster so every
-  phone shows "(bot)". They leave again when the lobby reopens. The host reports their checkpoints
-  (`HostRace.ReportBotCheckpoint`) and claims and uses their items (`HostItems.*ForBot`), and an
-  item hit aimed at a bot stays on the host (`HostSession.BotHitReceived`).
-- **On the track** (`BotCars`, host only): each bot gets a real car, with physics and walls like
-  anyone's (no haptics), driven by its `BotDriver`. The host lines it up on its grid slot and holds
-  it through the countdown, reports its checkpoints, picks up and uses its items, bumps it off other
-  phones' cars with a `BumpMonitor` per bot (the host's own car and other bots collide physically),
-  applies item hits through its own `Shield`, and sends its state at 30 Hz with `BotControlled`.
-  Other phones see bots as ordinary remote cars. The lobby's **Bots** button cycles off / fill to 4
-  / fill to 6, with Easy / Normal / Hard beside it; both are remembered.
-- Behaviour: follow the racing line generated from track data, avoid walls, ram nearby
-  rivals, use items opportunistically. In arenas, chase opponents and avoid edges.
-- **Arena driving** (`ArenaBotDriver`): a bot hunts the nearest rival (in Sumo it aims 1.5 m past
-  them on the side away from the centre, so the hit pushes them out) or, alone, circles the
-  middle. Within 3 m plus 0.5 s of travel of the edge it turns for the centre, lifting off if
-  heading outwards.
-  Its top speed is capped at 0.6 m/s per metre of arena radius, so it slows as the platform shrinks.
+- Bots run **on the host** as host-owned cars, using the same network path, bumping and items as players.
+- **In the roster** (`LobbyRoster.AddBot`, `HostSession.AddBotsForEvent`): when the host starts a race, bots are added
+  until there are as many cars as the bot fill (never past a full session), so a bot never takes a place a friend could
+  join into. They get the next free id and colour and a name (Turbo, Sprocket, Nitro…), are always ready, and are marked
+  `IsBot` in the roster so every phone shows "(bot)". They leave again when the lobby reopens. The host reports their
+  checkpoints (`HostRace.ReportBotCheckpoint`) and claims and uses their items (`HostItems.*ForBot`), and an item hit
+  aimed at a bot stays on the host (`HostSession.BotHitReceived`).
+- **On the track** (`BotCars`, host only): each bot gets a real car, with physics and walls like anyone's (no haptics),
+  driven by its `BotDriver`. The host lines it up on its grid slot and holds it through the countdown, reports its
+  checkpoints, picks up and uses its items, bumps it off other phones' cars with a `BumpMonitor` per bot (the host's own
+  car and other bots collide physically), applies item hits through its own `Shield`, and sends its state at 30 Hz with
+  `BotControlled`. Other phones see bots as ordinary remote cars. The lobby's **Bots** button cycles off / fill to 4 /
+  fill to 6, with Easy / Normal / Hard beside it; both are remembered.
+- Behaviour: follow the racing line generated from track data, avoid walls, ram nearby rivals, use items
+  opportunistically. In arenas, chase opponents and avoid edges.
+- **Arena driving** (`ArenaBotDriver`): a bot hunts the nearest rival (in Sumo it aims 1.5 m past them on the side away
+  from the centre, so the hit pushes them out) or, alone, circles the middle. Within 3 m plus 0.5 s of travel of the
+  edge it turns for the centre, lifting off if heading outwards. Its top speed is capped at 0.6 m/s per metre of arena
+  radius, so it slows as the platform shrinks.
 - Difficulty scales top speed, line accuracy and item timing, with optional catch-up.
 - A guest who disconnects mid-race is **taken over by a bot** (shown as "(bot)").
-- **Driving** (`BotDriver`): a bot chases a point on the track 6 m plus 0.45 s of travel ahead,
-  wandering a little either side of the centre line (its seed varies the wander, so bots don't
-  share a line). It judges the bend over the next 10 m plus 1.2 s of travel and slows to keep its
-  cornering under its skill's sideways acceleration. A rival within 10 m and about 35° of straight
-  ahead gets rammed. Bots make the same `CarInput` a player's controls do, so their cars use the
-  same model and physics.
-- **Difficulty** (`BotSkill`): Easy drives at 82% of top speed, corners at up to 10 m/s², wanders
-  2 m and waits 2.5 s before using an item; Normal 92%, 13 m/s², 1.2 m, 1.2 s; Hard 100%, 16 m/s²,
-  0.5 m, 0.4 s. On the sample oval that is about 18.7, 16.8 and 15.6 s a lap.
-- **Items** (`BotItems`): Boost on a straight, Shield straight away, Shockwave with a rival within
-  7 m, Missile when there is a car ahead within 60 m, Oil with a rival behind within 20 m, Bomb
-  with a rival ahead within 25 m, Fake box like Oil, Lightning and Seeker whenever a car still
-  racing is ahead in the standings. Anything held for 10 s is used anyway.
+- **Driving** (`BotDriver`): a bot chases a point on the track 6 m plus 0.45 s of travel ahead, wandering a little
+  either side of the centre line (its seed varies the wander, so bots don't share a line). It judges the bend over the
+  next 10 m plus 1.2 s of travel and slows to keep its cornering under its skill's sideways acceleration. A rival within
+  10 m and about 35° of straight ahead gets rammed. Bots make the same `CarInput` a player's controls do, so their cars
+  use the same model and physics.
+- **Difficulty** (`BotSkill`): Easy drives at 82% of top speed, corners at up to 10 m/s², wanders 2 m and waits 2.5 s
+  before using an item; Normal 92%, 13 m/s², 1.2 m, 1.2 s; Hard 100%, 16 m/s², 0.5 m, 0.4 s. On the sample oval that is
+  about 18.7, 16.8 and 15.6 s a lap.
+- **Items** (`BotItems`): Boost on a straight, Shield straight away, Shockwave with a rival within 7 m, Missile when
+  there is a car ahead within 60 m, Oil with a rival behind within 20 m, Bomb with a rival ahead within 25 m, Fake box
+  like Oil, Lightning and Seeker whenever a car still racing is ahead in the standings. Anything held for 10 s is used
+  anyway.
 
 ## 10. Championship (`Championship`)
 
 - Cups: **Grand Prix** (a race on every track: 8) and **Mixed Cup** (the same 8 races + Sumo + Battle), or custom.
-- Points for 1st to 6th: **10 / 8 / 6 / 4 / 2 / 1**, the same for races and arenas. Arena order is
-  last car standing first, then reverse elimination order.
+- Points for 1st to 6th: **10 / 8 / 6 / 4 / 2 / 1**, the same for races and arenas. Arena order is last car standing
+  first, then reverse elimination order.
 - **Reverse grid** (leader starts last) is on by default as a host toggle.
 - Tiebreaks: most wins, then best finish in the latest event, then name.
-- Between events: a standings screen and a 10 s auto-advance that the host can pause.
-  Built (`CupPanel`): the host's lobby cycles **Event: single / Grand Prix / Mixed Cup**, with a
-  reverse-grid toggle and **Resume** for a saved cup (both remembered; the save lives in
-  PlayerPrefs). The results screen shows the cup table beside the results with the countdown;
-  the host gets Pause/Resume, Next event and Leave cup (which keeps the save), and Back to lobby
-  once the cup is won. Cars start on their grid order's slot.
-- The host **auto-saves after every event**; a dead session can be **resumed**, and players
-  reclaim their points by name (ignoring case and spaces at the ends). Names are unique within a
-  lobby (`LobbyRoster` numbers a taken name, "Sam 2", and bots skip names people have); device ids
-  aren't needed on a LAN of friends.
-- **Flow** (`Cups`, `CupRun`, host side): Grand Prix is every track in catalog order; Mixed Cup adds
-  Sumo then Battle. After each event `CupRun` scores the results, sends everyone a
-  `CupStandingsMessage` (the table and when the next event starts) and saves. The next event
-  starts 10 s later straight from the results screen, unless the host pauses; the host can also
-  skip the wait. The countdown carries the grid order (pole first, protocol 11) from the table,
-  reversed with reverse grid, so newcomers start at the front with reverse grid and at the back
-  without.
+- Between events: a standings screen and a 10 s auto-advance that the host can pause. Built (`CupPanel`): the host's
+  lobby cycles **Event: single / Grand Prix / Mixed Cup**, with a reverse-grid toggle and **Resume** for a saved cup
+  (both remembered; the save lives in PlayerPrefs). The results screen shows the cup table beside the results with the
+  countdown; the host gets Pause/Resume, Next event and Leave cup (which keeps the save), and Back to lobby once the cup
+  is won. Cars start on their grid order's slot.
+- The host **auto-saves after every event**; a dead session can be **resumed**, and players reclaim their points by name
+  (ignoring case and spaces at the ends). Names are unique within a lobby (`LobbyRoster` numbers a taken name, "Sam 2",
+  and bots skip names people have); device ids aren't needed on a LAN of friends.
+- **Flow** (`Cups`, `CupRun`, host side): Grand Prix is every track in catalog order; Mixed Cup adds Sumo then Battle.
+  After each event `CupRun` scores the results, sends everyone a `CupStandingsMessage` (the table and when the next
+  event starts) and saves. The next event starts 10 s later straight from the results screen, unless the host pauses;
+  the host can also skip the wait. The countdown carries the grid order (pole first, protocol 11) from the table,
+  reversed with reverse grid, so newcomers start at the front with reverse grid and at the back without.
 
 ## 11. Lobby and identity
 
 1. First launch: choose a display name (stored on the device; no accounts).
-2. Menu: **Host Game**, **Join Game** (discovered list + join by IP/QR), **Practice**, **Garage**,
-   **Settings**. Built (`MainMenu`): name entry on first launch, Host, Join (game cards + join by
-   IP) and Practice (a free drive), joining from the host's QR code, Garage and Settings.
-   - **Settings** gathers sound and music volume, graphics quality, the performance readout,
-     haptics, auto-accelerate and tilt steering on one page, with an Accessibility page beside it
-     (§5); each choice is remembered as soon as it changes. Haptics and
-     auto-accelerate can also be switched while driving.
-3. Garage: car body (12 Kenney models) and colour. Colour clashes are auto-adjusted for the
-   later joiner, and the palette is colour-blind safe.
-   - Built so far: twelve Car Kit bodies (`CarModels.Bodies`: race, race future, sedan sports,
-     hatchback sports, SUV luxury, van, sedan, SUV, taxi, pickup, delivery truck and a kart with
-     its driver), each drawn 2.43 m long so they fill the same physics car, and each with its own
-     handling ratings (§4, car stats); no two bodies share a set. New bodies go on the end of the
-     list so remembered and sent body indices keep their meaning (protocol 23). Bots take every
-     other body, so a full grid of them shows cars from across the garage. The choice (`Garage`, remembered on the phone) goes in the join request;
-     the host keeps the player's colour unless someone has it, when they get the next free colour
-     along (`LobbyRoster`), and the roster tells every phone each player's body. Practice uses
-     the garage car.
-   - The **Garage** page (from the main menu) shows the car turning on a turntable (`GaragePreview`:
-     its own camera, far below the menu, rendering to a texture), arrows to step through the
-     bodies, the body's top speed, steering and acceleration as bars (with the number beside each,
-     so they don't rest on colour), and a swatch per colour. Choices are remembered at once.
+2. Menu: **Host Game**, **Join Game** (discovered list + join by IP/QR), **Practice**, **Garage**, **Settings**. Built
+   (`MainMenu`): name entry on first launch, Host, Join (game cards + join by IP) and Practice (a free drive), joining
+   from the host's QR code, Garage and Settings.
+   - **Settings** gathers sound and music volume, graphics quality, the performance readout, haptics, auto-accelerate
+     and tilt steering on one page, with an Accessibility page beside it (§5); each choice is remembered as soon as it
+     changes. Haptics and auto-accelerate can also be switched while driving.
+3. Garage: car body (12 Kenney models) and colour. Colour clashes are auto-adjusted for the later joiner, and the
+   palette is colour-blind safe.
+   - Built so far: twelve Car Kit bodies (`CarModels.Bodies`: race, race future, sedan sports, hatchback sports, SUV
+     luxury, van, sedan, SUV, taxi, pickup, delivery truck and a kart with its driver), each drawn 2.43 m long so they
+     fill the same physics car, and each with its own handling ratings (§4, car stats); no two bodies share a set. New
+     bodies go on the end of the list so remembered and sent body indices keep their meaning (protocol 23). Bots take
+     every other body, so a full grid of them shows cars from across the garage. The choice (`Garage`, remembered on the
+     phone) goes in the join request; the host keeps the player's colour unless someone has it, when they get the next
+     free colour along (`LobbyRoster`), and the roster tells every phone each player's body. Practice uses the garage
+     car.
+   - The **Garage** page (from the main menu) shows the car turning on a turntable (`GaragePreview`: its own camera, far
+     below the menu, rendering to a texture), arrows to step through the bodies, the body's top speed, steering and
+     acceleration as bars (with the number beside each, so they don't rest on colour), and a swatch per colour. Choices
+     are remembered at once.
    - **In the lobby**, a "Your car" panel beside the lobby list has the same arrows, compact stat bars and swatches
-     (colours other players have are drawn small and can't be picked). A guest sends
-     `ChangeCarMessage`; the host takes any body, and the colour unless someone else has it, then
-     sends the roster, and every phone swaps that car's body where it stands. Not mid-event. The
-     pick is remembered in the garage too.
-4. Host lobby: mode, track/arena (or random), laps, bots and difficulty, and the event's
-   **rules** (`EventRules`, remembered on the host's phone): **Damage**, **Items** and **Car stats**,
-   each on or off. They go out in every countdown (`RaceCountdownMessage.Rules`, a byte where zero
-   means everything on), so each phone plays the event by the same rules: with damage off no car is
-   damaged; with items off boxes vanish for the event and the host grants no claims; with car
-   stats off every car drives like the balanced 3/3/3 and goes back to its body's ratings in the
-   lobby. Battle always has items, so its Items button reads "Items: always". During a race the
-   corner shows what's off ("Rules: no damage, equal cars"). **The host decides**, but guests can vote for the track: a "Vote for a track"
-   button steps through the tracks and back to no vote (`VoteTrackMessage`), every lobby shows the
-   count ("Votes: Canyon 2 · Oval 1", `TrackVotes`), and the host gets a "Go with it" button when
-   the most-voted track isn't their pick. A tie never overrides the host's pick. Votes go in the
-   roster (protocol 17) and are cleared when the lobby reopens after an event.
+     (colours other players have are drawn small and can't be picked). A guest sends `ChangeCarMessage`; the host takes
+     any body, and the colour unless someone else has it, then sends the roster, and every phone swaps that car's body
+     where it stands. Not mid-event. The pick is remembered in the garage too.
+4. Host lobby: mode, track/arena (or random), laps, bots and difficulty, and the event's **rules** (`EventRules`,
+   remembered on the host's phone): **Damage**, **Items** and **Car stats**, each on or off. They go out in every
+   countdown (`RaceCountdownMessage.Rules`, a byte where zero means everything on), so each phone plays the event by the
+   same rules: with damage off no car is damaged; with items off boxes vanish for the event and the host grants no
+   claims; with car stats off every car drives like the balanced 3/3/3 and goes back to its body's ratings in the lobby.
+   Battle always has items, so its Items button reads "Items: always". During a race the corner shows what's off
+   ("Rules: no damage, equal cars"). **The host decides**, but guests can vote for the track: a "Vote for a track"
+   button steps through the tracks and back to no vote (`VoteTrackMessage`), every lobby shows the count ("Votes: Canyon
+   2 · Oval 1", `TrackVotes`), and the host gets a "Go with it" button when the most-voted track isn't their pick. A tie
+   never overrides the host's pick. Votes go in the roster (protocol 17) and are cleared when the lobby reopens after an
+   event.
 5. Guests tap **Ready**; the host taps **Start** to begin a synced countdown.
 6. After an event: results, then **back to the same lobby** for a one-tap rematch.
 
@@ -639,126 +577,112 @@ leader).
 
 ## 13. Tracks, arenas and art
 
-- **Tracks are data**: `TrackDefinition` holds closed-spline control points with width,
-  banking and elevation, plus checkpoint count and item box rows. Laps belong to the event
-  (`LobbySettings`, `CupEvent`), not the track. The built-in tracks are defined in code
-  (`SampleTracks`) so `dotnet test` can check them; the fields stay `JsonUtility`-friendly for
-  track files later.
-- **Everything else is generated** from it: road and wall meshes (`RoadMeshBuilder`),
-  checkpoint gates, start grid (two staggered columns behind the line), item box positions and
-  the bot racing line (`TrackLayout`). Arenas will work the same way (platform shape + edge type).
+- **Tracks are data**: `TrackDefinition` holds closed-spline control points with width, banking and elevation, plus
+  checkpoint count and item box rows. Laps belong to the event (`LobbySettings`, `CupEvent`), not the track. The
+  built-in tracks are defined in code (`SampleTracks`) so `dotnet test` can check them; the fields stay
+  `JsonUtility`-friendly for track files later.
+- **Everything else is generated** from it: road and wall meshes (`RoadMeshBuilder`), checkpoint gates, start grid (two
+  staggered columns behind the line), item box positions and the bot racing line (`TrackLayout`). Arenas will work the
+  same way (platform shape + edge type).
 - Content: **8 tracks** and **3 arenas** (Sumo platform, Battle bowl, Monster Jam stadium):
   - **Pebble Oval** (`oval`, ~390 m): an easy rounded rectangle.
-  - **Canyon Hairpins** (`canyon`, ~590 m): a jump over a crest on the opening straight, two
-    hairpins, a chicane and a fast sweeper.
-  - **Crossover Eight** (`figure-eight`, ~700 m): crosses the middle on the ground, climbs round
-    the right-hand loop and crosses back on a bridge 8 m up.
-  - **Seaside Sweepers** (`sweepers`, ~500 m): wide and flat; a long straight into a banked
-    right-hander, a run of left-right sweepers, and a wide hairpin home.
-  - **Switchback Hill** (`switchbacks`, ~480 m): up a long ramp, round a switchback near the top,
-    along a ridge 9 m up, and down through a long, sweeping bend.
-  - **Dune Jumps** (`dunes`, ~500 m): wide desert run with a crest to jump on each long
-    straight, joined by two big, open bends for drifting.
-  - **Carousel Ring** (`carousel`, ~440 m): a long loop banked at 12° to hold flat out, then
-    back through the infield on tighter left-right esses.
-  - **Ridge Run** (`ridge`, ~565 m): a steady climb to a tight hairpin 9 m up, along the top, and
-    down a run of esses to a sweeping finish. Each track has its own tune (credits).
+  - **Canyon Hairpins** (`canyon`, ~590 m): a jump over a crest on the opening straight, two hairpins, a chicane and a
+    fast sweeper.
+  - **Crossover Eight** (`figure-eight`, ~700 m): crosses the middle on the ground, climbs round the right-hand loop and
+    crosses back on a bridge 8 m up.
+  - **Seaside Sweepers** (`sweepers`, ~500 m): wide and flat; a long straight into a banked right-hander, a run of
+    left-right sweepers, and a wide hairpin home.
+  - **Switchback Hill** (`switchbacks`, ~480 m): up a long ramp, round a switchback near the top, along a ridge 9 m up,
+    and down through a long, sweeping bend.
+  - **Dune Jumps** (`dunes`, ~500 m): wide desert run with a crest to jump on each long straight, joined by two big,
+    open bends for drifting.
+  - **Carousel Ring** (`carousel`, ~440 m): a long loop banked at 12° to hold flat out, then back through the infield on
+    tighter left-right esses.
+  - **Ridge Run** (`ridge`, ~565 m): a steady climb to a tight hairpin 9 m up, along the top, and down a run of esses to
+    a sweeping finish. Each track has its own tune (credits).
   - Both cups race every track, so a new track joins them (a test enforces it).
-- **In the scene** (`TrackCatalog`): every track is built at once, each moved to its own patch
-  of grass clear of the others and of the arenas. The host picks the track in the lobby
-  (remembered); the countdown carries its index (protocol 10) and everyone lines up on that
-  track's grid. Each phone's checkpoint detector, its bots' drivers and the mini-map switch with
-  it. The item box list holds every track's boxes and the Battle bowl's; each event only reaches
+- **In the scene** (`TrackCatalog`): every track is built at once, each moved to its own patch of grass clear of the
+  others and of the arenas. The host picks the track in the lobby (remembered); the countdown carries its index
+  (protocol 10) and everyone lines up on that track's grid. Each phone's checkpoint detector, its bots' drivers and the
+  mini-map switch with it. The item box list holds every track's boxes and the Battle bowl's; each event only reaches
   its own.
-- **Track checks** (`TrackCatalogTests`): every track keeps its roads 4 m apart (or 6 m above
-  each other), has no slope over 20% or bend under an 11 m radius, and bots lap it at every
-  difficulty without leaving the road.
-- **Crossovers:** `FindNearestDistance` measures in 3D, so a car under the bridge matches its own
-  road, and checkpoint gates only reach 2 m below and 5 m above the road, so a car on the bridge
-  doesn't cross the gate below it.
+- **Track checks** (`TrackCatalogTests`): every track keeps its roads 4 m apart (or 6 m above each other), has no slope
+  over 20% or bend under an 11 m radius, and bots lap it at every difficulty without leaving the road.
+- **Crossovers:** `FindNearestDistance` measures in 3D, so a car under the bridge matches its own road, and checkpoint
+  gates only reach 2 m below and 5 m above the road, so a car on the bridge doesn't cross the gate below it.
 - **Art:** CC0 low-poly packs (Kenney Car Kit, Racing Kit), flat-shaded, bright toy-like look.
-  - **Cars** are Kenney's race car (`CarModels`), read from its OBJ in `Resources/Models` by the
-    game itself (`ObjModel`, mirroring x for Unity) rather than a model importer, so nothing
-    depends on import settings or the pipeline's default shader. The kit's cars share one palette
-    texture; each player's copy has the bodywork's strip of it recoloured to their colour, keeping
-    its shading (`PaintRecolour`). A car is one mesh and one material, shared by every car of that
-    colour. If the files can't be loaded the primitive placeholder is built instead.
-  - **Track scenery** (`TrackScenery`, from the Racing Kit): a gantry over the start line, a metre
-    past each wall; red and green banner towers beside it; up to three grandstands along the start
-    straight, facing the road; and trees (two sizes, 6–9× scale, random turns) tried every 14 m on
-    each side, 6–20 m beyond the wall. Nothing goes within 3 m of any road edge (so not on an
-    oval's infield edge or a figure-eight's crossing), near a raised or sunken stretch, or on
-    another piece, and the placement is the same every time. Pieces are coloured by their OBJ
-    materials and baked into one mesh per colour (`SceneryMesh`), so a track's scenery is a handful
-    of draw calls, with no colliders: it is all behind the walls.
-- **Audio:** CC0 sound effects (Kenney's Impact, Sci-fi and Interface packs, mono 22 kHz in
-  `Resources/Audio`; see `docs/credits.md`), a crunch scaled by impact (light, medium or heavy, on
-  the same range as the bump's haptic pulse), per-item sounds where each is used, a bang where a
-  Missile ends or a Bomb goes off, a chime on picking up an item, a whoosh on each boost, and
-  separate music and sound-effects volume (Off, Low, Medium, High; music starts at Medium).
-  - **Music** (`MusicChoice`): CC0 tunes from OpenGameArt in `Resources/Music`, streamed. The menus
-    and a session's lobby play the menu tune; each track has its own tune while racing or
-    practising on it, and every arena shares one. A change of tune fades out and in over 0.6 s, and
-    the music carries on across screens.
-  - **Engines** are made in code, not recorded, so they loop without a click (`EngineTone`): a
-    stack of harmonics pulsing like an engine's firing. Every car has one, its pitch and loudness
-    rising with speed (`SoundRules`) and a touch higher while boosting; other cars' fade with
-    distance, and each car's note is slightly different so several don't drone in unison.
-  - **Menu ticks** are made in code too (`UiTone`), so there are no clips to ship: every button
-    plays one as it is pressed, at the sound-effects volume. Ordinary buttons tick high, Back and
-    leaving a screen or cup tick lower, and the main action on a page (a yellow button) plays two
-    rising notes. Each is a sine note or two, under 0.2 s, faded to silence so it never clicks.
+  - **Cars** are Kenney's race car (`CarModels`), read from its OBJ in `Resources/Models` by the game itself
+    (`ObjModel`, mirroring x for Unity) rather than a model importer, so nothing depends on import settings or the
+    pipeline's default shader. The kit's cars share one palette texture; each player's copy has the bodywork's strip of
+    it recoloured to their colour, keeping its shading (`PaintRecolour`). A car is one mesh and one material, shared by
+    every car of that colour. If the files can't be loaded the primitive placeholder is built instead.
+  - **Track scenery** (`TrackScenery`, from the Racing Kit): a gantry over the start line, a metre past each wall; red
+    and green banner towers beside it; up to three grandstands along the start straight, facing the road; and trees (two
+    sizes, 6–9× scale, random turns) tried every 14 m on each side, 6–20 m beyond the wall. Nothing goes within 3 m of
+    any road edge (so not on an oval's infield edge or a figure-eight's crossing), near a raised or sunken stretch, or
+    on another piece, and the placement is the same every time. Pieces are coloured by their OBJ materials and baked
+    into one mesh per colour (`SceneryMesh`), so a track's scenery is a handful of draw calls, with no colliders: it is
+    all behind the walls.
+- **Audio:** CC0 sound effects (Kenney's Impact, Sci-fi and Interface packs, mono 22 kHz in `Resources/Audio`; see
+  `docs/credits.md`), a crunch scaled by impact (light, medium or heavy, on the same range as the bump's haptic pulse),
+  per-item sounds where each is used, a bang where a Missile ends or a Bomb goes off, a chime on picking up an item, a
+  whoosh on each boost, and separate music and sound-effects volume (Off, Low, Medium, High; music starts at Medium).
+  - **Music** (`MusicChoice`): CC0 tunes from OpenGameArt in `Resources/Music`, streamed. The menus and a session's
+    lobby play the menu tune; each track has its own tune while racing or practising on it, and every arena shares one.
+    A change of tune fades out and in over 0.6 s, and the music carries on across screens.
+  - **Engines** are made in code, not recorded, so they loop without a click (`EngineTone`): a stack of harmonics
+    pulsing like an engine's firing. Every car has one, its pitch and loudness rising with speed (`SoundRules`) and a
+    touch higher while boosting; other cars' fade with distance, and each car's note is slightly different so several
+    don't drone in unison.
+  - **Menu ticks** are made in code too (`UiTone`), so there are no clips to ship: every button plays one as it is
+    pressed, at the sound-effects volume. Ordinary buttons tick high, Back and leaving a screen or cup tick lower, and
+    the main action on a page (a yellow button) plays two rising notes. Each is a sine note or two, under 0.2 s, faded
+    to silence so it never clicks.
 
 ## 14. Devices and performance
 
 - **Minimum Android 8.0 (API 26)**; target API is Unity's automatic choice (the highest installed SDK). ARM64, IL2CPP.
-- **Installs to internal storage only** (`internalOnly`, not Unity's default `preferExternal`), to
-  match what install sessions ask for. With `preferExternal`, installing the APK from the Files app
-  logged the manifest attribute as dropped and the install was abandoned ("Cancelling"), while
-  `adb install` worked.
-- **Baseline device: Pixel 2 XL** (Snapdragon 835 / Adreno 540, 1440×2880). Low/Medium presets
-  aim for **60 fps** and never drop below 30, rendering at **0.65–0.75 of native resolution**.
-- Vulkan by default, GLES3 as the fallback. **Not built yet:** steering Adreno 5xx to GLES3 with a
-  Vulkan device filter list, so for now the Pixel 2 XL runs Vulkan.
-- Frame rate capped at 60. Quality preset is picked automatically on first launch, with a
-  manual override. Built (`QualityPresets`, `GraphicsQuality`): the level is the lower of what
-  the GPU and the memory allow. Adreno 5xx, Mali before G72 or under 4.5 GB is **Low** (0.65 of
-  native resolution, no MSAA). Adreno 600–639, Mali G72–G76 or under 7 GB is **Medium** (0.75,
-  2× MSAA). Anything newer is **High** (full resolution, 4× MSAA). An unrecognised GPU goes by
+- **Installs to internal storage only** (`internalOnly`, not Unity's default `preferExternal`), to match what install
+  sessions ask for. With `preferExternal`, installing the APK from the Files app logged the manifest attribute as
+  dropped and the install was abandoned ("Cancelling"), while `adb install` worked.
+- **Baseline device: Pixel 2 XL** (Snapdragon 835 / Adreno 540, 1440×2880). Low/Medium presets aim for **60 fps** and
+  never drop below 30, rendering at **0.65–0.75 of native resolution**.
+- Vulkan by default, GLES3 as the fallback. **Not built yet:** steering Adreno 5xx to GLES3 with a Vulkan device filter
+  list, so for now the Pixel 2 XL runs Vulkan.
+- Frame rate capped at 60. Quality preset is picked automatically on first launch, with a manual override. Built
+  (`QualityPresets`, `GraphicsQuality`): the level is the lower of what the GPU and the memory allow. Adreno 5xx, Mali
+  before G72 or under 4.5 GB is **Low** (0.65 of native resolution, no MSAA). Adreno 600–639, Mali G72–G76 or under 7 GB
+  is **Medium** (0.75, 2× MSAA). Anything newer is **High** (full resolution, 4× MSAA). An unrecognised GPU goes by
   memory. The main menu's Graphics button cycles auto / Low / Medium / High (remembered).
-- **Only the current track is drawn.** Every track is built at once, and the 600 m view would
-  otherwise draw all of them; the others' road, walls and scenery are hidden (colliders kept)
-  until racing moves there. Their grass stays, so the world doesn't end at the track's edge.
-- **Low quality keeps half the trees** (`QualitySettingsValues.TreeShare`): every other tree that
-  higher levels place, in the same spots. Takes effect the next time a track screen is built.
-- Worst-case benchmark: **Pixel 2 XL hosting 6 cars with items**, plus a 20-minute session for
-  thermal throttling.
+- **Only the current track is drawn.** Every track is built at once, and the 600 m view would otherwise draw all of
+  them; the others' road, walls and scenery are hidden (colliders kept) until racing moves there. Their grass stays, so
+  the world doesn't end at the track's edge.
+- **Low quality keeps half the trees** (`QualitySettingsValues.TreeShare`): every other tree that higher levels place,
+  in the same spots. Takes effect the next time a track screen is built.
+- Worst-case benchmark: **Pixel 2 XL hosting 6 cars with items**, plus a 20-minute session for thermal throttling.
 - Network: 30 Hz × 43 bytes × 6 cars is about 7.7 KB/s per phone, before transport overhead.
-- **Performance readout** (`PerfStats`, `PerfOverlay`): small text at the top centre of every
-  screen with the frame rate and slowest frame over the last 2 s, how many frames missed 30 fps,
-  draw calls, memory in use and this phone's session traffic (up and down, per second). On by
-  default in development builds, and switched in Settings ("Perf stats"). Draw calls and memory
-  only report in development builds; release builds show the frame and traffic figures.
+- **Performance readout** (`PerfStats`, `PerfOverlay`): small text at the top centre of every screen with the frame rate
+  and slowest frame over the last 2 s, how many frames missed 30 fps, draw calls, memory in use and this phone's session
+  traffic (up and down, per second). On by default in development builds, and switched in Settings ("Perf stats"). Draw
+  calls and memory only report in development builds; release builds show the frame and traffic figures.
 
 ## 15. CI, builds and distribution
 
-- **`Lint` and `Test` workflows** (no secrets): a `.meta` file check, linters (`dotnet format`
-  against `.editorconfig` for C#, `ruff`, `shellcheck`, `actionlint`) and `dotnet test` on every
-  push and PR. Unity-only C# (`Game`, `Editor`, Unity tests) can't be compiled outside Unity, so
-  it gets only the whitespace check; the analyser and naming rules cover `Core` and its tests.
-- **`Build` workflow** (GameCI): Unity tests and a **development APK artifact** on every PR.
-  Needs `UNITY_LICENSE`, `UNITY_EMAIL` and `UNITY_PASSWORD`, and fails without them rather than
-  skipping, since its jobs are required checks and a skipped job would pass one.
-- **`Release` workflow:** pushing a `v*` tag (or running it by hand with a version, which tags
-  `master`) builds a **release-signed APK** and publishes it to **GitHub Releases**
-  (Obtainium-friendly). Needs the Android keystore secrets too. Releases are immutable, so the
-  assets go up to a draft that the workflow publishes last.
-- **Linux server** (§2.3, [`server.md`](server.md)): the `Build` workflow builds the Linux player
-  on every PR and starts it with `-server` for a few seconds to check it hosts; a release adds a
-  tarball to the release and pushes a Docker image to GHCR (`server/Dockerfile`, run with host
-  networking so discovery reaches the LAN). It's the plain Linux player run with
-  `-batchmode -nographics -server`, not Unity's Dedicated Server subtarget, whose editor module
-  the CI images may lack.
+- **`Lint` and `Test` workflows** (no secrets): a `.meta` file check, linters (`dotnet format` against `.editorconfig`
+  for C#, `ruff`, `shellcheck`, `actionlint`) and `dotnet test` on every push and PR. Unity-only C# (`Game`, `Editor`,
+  Unity tests) can't be compiled outside Unity, so it gets only the whitespace check; the analyser and naming rules
+  cover `Core` and its tests.
+- **`Build` workflow** (GameCI): Unity tests and a **development APK artifact** on every PR. Needs `UNITY_LICENSE`,
+  `UNITY_EMAIL` and `UNITY_PASSWORD`, and fails without them rather than skipping, since its jobs are required checks
+  and a skipped job would pass one.
+- **`Release` workflow:** pushing a `v*` tag (or running it by hand with a version, which tags `master`) builds a
+  **release-signed APK** and publishes it to **GitHub Releases** (Obtainium-friendly). Needs the Android keystore
+  secrets too. Releases are immutable, so the assets go up to a draft that the workflow publishes last.
+- **Linux server** (§2.3, [`server.md`](server.md)): the `Build` workflow builds the Linux player on every PR and starts
+  it with `-server` for a few seconds to check it hosts; a release adds a tarball to the release and pushes a Docker
+  image to GHCR (`server/Dockerfile`, run with host networking so discovery reaches the LAN). It's the plain Linux
+  player run with `-batchmode -nographics -server`, not Unity's Dedicated Server subtarget, whose editor module the CI
+  images may lack.
 - Setup: [`ci-setup.md`](ci-setup.md).
 
 ## 16. Milestones
@@ -787,5 +711,5 @@ leader).
 | **M19: TV viewer** | Cast the room to a Chromecast from a Linux server: a 2D broadcast view drawn on the server and streamed with ffmpeg to the Default Media Receiver, a Cast to TV button for the room leader, and optional TV music. |
 | Later | A custom Cast receiver drawing the viewer on the TV. |
 
-Not planned: internet play, accounts, analytics, host migration, publishing to Google Play (releases go to
-GitHub Releases and phones update through Obtainium).
+Not planned: internet play, accounts, analytics, host migration, publishing to Google Play (releases go to GitHub
+Releases and phones update through Obtainium).
