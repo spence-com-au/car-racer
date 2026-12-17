@@ -41,6 +41,23 @@ jobs:
       - run: 'pipx run ruff==0.16.9 check tools'
       - run: 'pipx run ruff==0.16.9 format --check tools'
 
+  markdown:
+    name: 'Markdown'
+    runs-on: 'ubuntu-latest'
+    steps:
+      - uses: 'actions/checkout@v4.4.0'
+
+      # `.mdformat.toml`'s `exclude` needs Python 3.13 or newer, and the runner's own is 3.12.
+      - run: |
+          pipx install \
+            --python 3.13 --fetch-missing-python \
+            --preinstall mdformat-gfm==1.0.0 \
+            --preinstall mdformat-frontmatter==2.2.0 \
+            mdformat==1.0.0
+
+      # `git ls-files` leaves out gitignored Markdown, such as the package READMEs in Unity's `Library/`.
+      - run: 'git ls-files -z "*.md" | xargs -0 mdformat --check'
+
   shell:
     name: 'Shell and Workflows'
     runs-on: 'ubuntu-latest'

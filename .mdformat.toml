@@ -1,0 +1,10 @@
+wrap = 120
+number = true
+
+# Without these plugins mdformat still succeeds, but it rewraps every table into a paragraph and turns front matter into
+# a heading. Requiring them makes a run that lacks them fail instead.
+extensions = ["frontmatter", "gfm", "tables"]
+
+# The org repository's sync overwrites these files, so formatting them here would only be undone. `exclude` needs Python
+# 3.13 or newer; an older one stops with an error rather than formatting them.
+exclude = [".claude/rules/org/**"]
