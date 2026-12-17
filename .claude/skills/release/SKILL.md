@@ -1,6 +1,8 @@
 ---
 name: release
-description: Release a new version of Car Racer (signed APK, Linux server tarball and Docker image on GitHub Releases). Use when asked to release, cut, ship or publish a version, or to retry a failed release.
+description: >-
+  Release a new version of Car Racer (signed APK, Linux server tarball and Docker image on GitHub Releases). Use when
+  asked to release, cut, ship or publish a version, or to retry a failed release.
 ---
 
 # Releasing a version
