@@ -2,12 +2,12 @@
 
 Four GitHub Actions workflows live in `.github/workflows/`:
 
-| Workflow | Runs on | Needs secrets? | What it does |
-|---|---|---|---|
-| `lint.yaml` | every push to `master`, every PR | No | Checks every file under `Unity/Assets` has its `.meta` file; lints C# (`dotnet format` against `.editorconfig`), Python (`ruff`), shell (`shellcheck`) and the workflows themselves (`actionlint`) |
-| `test.yaml` | every push to `master`, every PR | No | `dotnet test` for the engine-independent core |
-| `build.yaml` | every push to `master`, every PR | Unity licence | Unity EditMode/PlayMode tests; builds a development APK and the Linux server (started briefly to check it hosts) and attaches them to the run |
-| `release.yaml` | pushing a `v*` tag, or run by hand with a version | Unity licence + keystore | Builds a release-signed APK and the Linux server, publishes them to GitHub Releases, and pushes the server's Docker image to GHCR ([`server.md`](server.md)) |
+| Workflow       | Runs on                                           | Needs secrets?           | What it does                                                                                                                                                                                       |
+| -------------- | ------------------------------------------------- | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `lint.yaml`    | every push to `master`, every PR                  | No                       | Checks every file under `Unity/Assets` has its `.meta` file; lints C# (`dotnet format` against `.editorconfig`), Python (`ruff`), shell (`shellcheck`) and the workflows themselves (`actionlint`) |
+| `test.yaml`    | every push to `master`, every PR                  | No                       | `dotnet test` for the engine-independent core                                                                                                                                                      |
+| `build.yaml`   | every push to `master`, every PR                  | Unity licence            | Unity EditMode/PlayMode tests; builds a development APK and the Linux server (started briefly to check it hosts) and attaches them to the run                                                      |
+| `release.yaml` | pushing a `v*` tag, or run by hand with a version | Unity licence + keystore | Builds a release-signed APK and the Linux server, publishes them to GitHub Releases, and pushes the server's Docker image to GHCR ([`server.md`](server.md))                                       |
 
 Claude reviews every non-draft PR into `master` on each push, from `claude-review.yaml`, which the org's `Workflows`
 ruleset runs from [`spence-com-au/.github`](https://github.com/spence-com-au/.github).
@@ -28,17 +28,20 @@ Unity Personal is free, but every machine that runs Unity, including CI, needs a
 
 1. Install **Unity Hub**, sign in, and activate a **Personal** licence (Hub → Preferences → Licenses → Add → Get a free
    personal license).
+
 2. Find the licence file it created:
+
    - Windows: `C:\ProgramData\Unity\Unity_lic.ulf`
    - macOS: `/Library/Application Support/Unity/Unity_lic.ulf`
    - Linux: `~/.local/share/unity3d/Unity/Unity_lic.ulf`
+
 3. Create these secrets:
 
-   | Secret | Value |
-   |---|---|
-   | `UNITY_LICENSE` | The **entire contents** of `Unity_lic.ulf` |
-   | `UNITY_EMAIL` | Your Unity account email |
-   | `UNITY_PASSWORD` | Your Unity account password |
+   | Secret           | Value                                      |
+   | ---------------- | ------------------------------------------ |
+   | `UNITY_LICENSE`  | The **entire contents** of `Unity_lic.ulf` |
+   | `UNITY_EMAIL`    | Your Unity account email                   |
+   | `UNITY_PASSWORD` | Your Unity account password                |
 
 If activation fails in CI (for example because of two-factor authentication on the Unity account), follow GameCI's
 activation guide: <https://game.ci/docs/github/activation>.
@@ -65,12 +68,12 @@ base64 -w0 car-racer-release.keystore > keystore.b64
 base64 -i car-racer-release.keystore -o keystore.b64
 ```
 
-| Secret | Value |
-|---|---|
-| `ANDROID_KEYSTORE_BASE64` | Contents of `keystore.b64` |
-| `ANDROID_KEYSTORE_PASS` | The keystore password you chose |
-| `ANDROID_KEYALIAS_NAME` | `carracer` (or whatever you passed to `-alias`) |
-| `ANDROID_KEYALIAS_PASS` | The key password (the same as the keystore password unless you set a different one) |
+| Secret                    | Value                                                                               |
+| ------------------------- | ----------------------------------------------------------------------------------- |
+| `ANDROID_KEYSTORE_BASE64` | Contents of `keystore.b64`                                                          |
+| `ANDROID_KEYSTORE_PASS`   | The keystore password you chose                                                     |
+| `ANDROID_KEYALIAS_NAME`   | `carracer` (or whatever you passed to `-alias`)                                     |
+| `ANDROID_KEYALIAS_PASS`   | The key password (the same as the keystore password unless you set a different one) |
 
 Delete `keystore.b64` afterwards. `*.keystore` is git-ignored; never commit it.
 

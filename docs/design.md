@@ -6,17 +6,17 @@ Wi-Fi network. One phone hosts; there's no internet server.
 This document records the decisions made during the initial design interview. Each section gives the decision and the
 main reason for it. When the design changes, update this file in the same PR.
 
----
+______________________________________________________________________
 
 ## 1. Players and connectivity
 
-| Decision | Detail |
-|---|---|
-| Where players are | **Same room, same Wi-Fi network** (or the host's phone hotspot). No internet play. |
-| Players per session | **2–6** humans, with bots filling empty slots (see §9). |
-| Topology | **One phone hosts** (server + player); the others join as clients. Or a **Linux server** hosts with no player of its own, and the first guest in runs the room (§2.3). |
-| Transport | **Netcode for GameObjects (NGO) 2.x** over **Unity Transport (UDP)**. |
-| Host migration | **None.** If the host leaves, the session ends for everyone. |
+| Decision            | Detail                                                                                                                                                                 |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Where players are   | **Same room, same Wi-Fi network** (or the host's phone hotspot). No internet play.                                                                                     |
+| Players per session | **2–6** humans, with bots filling empty slots (see §9).                                                                                                                |
+| Topology            | **One phone hosts** (server + player); the others join as clients. Or a **Linux server** hosts with no player of its own, and the first guest in runs the room (§2.3). |
+| Transport           | **Netcode for GameObjects (NGO) 2.x** over **Unity Transport (UDP)**.                                                                                                  |
+| Host migration      | **None.** If the host leaves, the session ends for everyone.                                                                                                           |
 
 ### 1.1 LAN discovery
 
@@ -24,20 +24,26 @@ The game uses its own UDP announcement, not Android NsdManager/mDNS. NsdManager 
 between phone makers, and it can't be tested on desktop.
 
 - While a session exists, the host sends a `DiscoveryAnnouncement` **once a second** to:
+
   - multicast group **`239.255.42.99:47777`** (TTL 1),
   - limited broadcast **`255.255.255.255:47777`**,
   - each interface's **subnet broadcast** (best effort; interface enumeration is restricted on some Android versions).
 
   Some access points drop multicast but pass broadcast, so the host sends both.
+
 - Announcement payload: magic `CRCR`, **protocol version**, random **session id**, host name (≤24 chars), game port
   (default **47778**), player count, max players, state (lobby / in event).
+
 - Guests listen on 47777 and list hosts keyed by *(address, session id)*, so duplicates from multicast and broadcast
   merge. A host disappears after **3 s** without an announcement.
+
 - If the protocol version doesn't match, the host is listed as **"Update this app to join"** (the host is newer) or
   **"Host needs updating"** (the host is older) and can't be joined. **Bump `DiscoveryConstants.ProtocolVersion`
   whenever any network message changes.**
+
 - Android: the app holds a **`WifiManager.MulticastLock`** only while the lobby or join screen is open, and declares
   `CHANGE_WIFI_MULTICAST_STATE` (added by `AndroidManifestPostProcessor`).
+
 - Fallback for networks with client isolation: **join by IP**, or scan a **QR code** on the host screen that contains
   `ip:port`. Join by IP is in (`HostAddress`): the host's lobby lists its IPv4 addresses, and a guest types one as `ip`
   or `ip:port`, with the port defaulting to 47778. The QR code is in too (`QrCode`, `JoinLink`). The host's lobby shows
@@ -184,14 +190,14 @@ or just watching, can follow it.
 
 ## 3. Engine and tech stack
 
-| Area | Choice |
-|---|---|
-| Engine | **Unity 6.3 LTS** (`6000.3.26f1`), **URP** |
-| Networking | `com.unity.netcode.gameobjects` 2.13.x, `com.unity.transport` 2.7.x |
-| Input | `com.unity.inputsystem` (touch + gamepad) |
-| UI | **UI Toolkit**, built from code (no UXML/USS assets) for every screen and the HUD; shapes (mini-map, meters, touch buttons) drawn with the vector painter |
-| Language | C# 9 (Unity's compiler) |
-| Licence | Unity Personal (free while revenue and funding are under US$200k a year) |
+| Area       | Choice                                                                                                                                                    |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Engine     | **Unity 6.3 LTS** (`6000.3.26f1`), **URP**                                                                                                                |
+| Networking | `com.unity.netcode.gameobjects` 2.13.x, `com.unity.transport` 2.7.x                                                                                       |
+| Input      | `com.unity.inputsystem` (touch + gamepad)                                                                                                                 |
+| UI         | **UI Toolkit**, built from code (no UXML/USS assets) for every screen and the HUD; shapes (mini-map, meters, touch buttons) drawn with the vector painter |
+| Language   | C# 9 (Unity's compiler)                                                                                                                                   |
+| Licence    | Unity Personal (free while revenue and funding are under US$200k a year)                                                                                  |
 
 ### 3.1 Code layout
 
@@ -233,16 +239,21 @@ performance readout.
 - **Sphere-based arcade car** (Mario Kart style). The physics body is a single rolling sphere rigidbody. The visible car
   follows it, steers by turning its heading, and tilts and leans for show. It almost never flips or snags, behaves the
   same at 30 and 60 fps, and gives simple, predictable collisions.
+
 - **Fixed 50 Hz physics on every device.** A 30 fps phone drives identically to a 120 Hz one.
+
 - **Drift and boost:** hold drift through a corner to charge, release for a boost (charge meter on the HUD).
+
 - **Car stats** (`CarStats`): each garage body has a 1–5 rating for top speed, steering and acceleration, and every
   body's three add up to 9, so each trades one strength for another and none is better overall. A 3 is the base tuning;
   each step either side changes top speed by 4%, turn rate by 7% and acceleration by 10%, so the extremes are about ±8%
   top speed, ±14% turn rate and ±20% acceleration. Mass, grip, drifting and boosts are the same for every car. The
   ratings are applied where the car is simulated (its owner's phone, or the host for a bot), including when a car
   changes body in the lobby, and shown as bars in the garage and the lobby's car picker.
+
 - **Damage** (`CarDamage`, races and practice; off in the lobby and the arenas, which have their own rules): a 0–100%
   meter kept where the car is simulated (its owner's phone, or the host for a bot).
+
   - **What damages a car:** a bump with another car does 2–12% by how hard it was (the same range `BumpSettings` uses),
     whether `BumpMonitor` resolved it or the physics engine did (on the host, its car and the bots); a wall hit does
     3–20% by the speed straight into the wall, from 6 m/s up to 26 m/s, so scraping along a wall is free; an item hit
@@ -256,20 +267,20 @@ performance readout.
     67% or while wrecked), carried in the car state's spare flag bits (`DamageFlags`: `Wrecked`, `SmokeLight`,
     `SmokeHeavy`), so the message keeps its size.
 
-  | Body | Top speed | Steering | Acceleration |
-  |---|---|---|---|
-  | Race | 4 | 3 | 2 |
-  | Race future | 5 | 2 | 2 |
-  | Sedan sports | 3 | 3 | 3 |
-  | Hatchback sports | 2 | 5 | 2 |
-  | SUV luxury | 3 | 2 | 4 |
-  | Van | 2 | 3 | 4 |
-  | Sedan | 3 | 4 | 2 |
-  | SUV | 2 | 2 | 5 |
-  | Taxi | 4 | 2 | 3 |
-  | Pickup | 4 | 1 | 4 |
-  | Delivery truck | 1 | 3 | 5 |
-  | Kart | 2 | 4 | 3 |
+  | Body             | Top speed | Steering | Acceleration |
+  | ---------------- | --------- | -------- | ------------ |
+  | Race             | 4         | 3        | 2            |
+  | Race future      | 5         | 2        | 2            |
+  | Sedan sports     | 3         | 3        | 3            |
+  | Hatchback sports | 2         | 5        | 2            |
+  | SUV luxury       | 3         | 2        | 4            |
+  | Van              | 2         | 3        | 4            |
+  | Sedan            | 3         | 4        | 2            |
+  | SUV              | 2         | 2        | 5            |
+  | Taxi             | 4         | 2        | 3            |
+  | Pickup           | 4         | 1        | 4            |
+  | Delivery truck   | 1         | 3        | 5            |
+  | Kart             | 2         | 4        | 3            |
 
 ## 5. Controls
 
@@ -333,14 +344,14 @@ performance readout.
 
 ## 7. Game modes
 
-| Mode | Summary |
-|---|---|
-| **Race** | 3 laps by default. First across the line wins; the rest get a timer, then DNF in current order. |
-| **Sumo / Knockout** | Floating platform that shrinks over time; last car on it wins. |
-| **Battle** | Item-based arena mode. |
-| **Monster Jam** | Everyone drives a monster truck in a stunt stadium; most points for air time and crushes in 2 minutes wins. |
-| **Championship** | A cup of races and arena events with points (§10). |
-| **Practice** | Offline: the host code runs alone with bots. Time trials. |
+| Mode                | Summary                                                                                                     |
+| ------------------- | ----------------------------------------------------------------------------------------------------------- |
+| **Race**            | 3 laps by default. First across the line wins; the rest get a timer, then DNF in current order.             |
+| **Sumo / Knockout** | Floating platform that shrinks over time; last car on it wins.                                              |
+| **Battle**          | Item-based arena mode.                                                                                      |
+| **Monster Jam**     | Everyone drives a monster truck in a stunt stadium; most points for air time and crushes in 2 minutes wins. |
+| **Championship**    | A cup of races and arena events with points (§10).                                                          |
+| **Practice**        | Offline: the host code runs alone with bots. Time trials.                                                   |
 
 ### 7.0 Arena rules (`SumoRules`, `BattleRules`, `MonsterRules`, `EliminationTracker`, `StuntTracker`, host side)
 
@@ -416,12 +427,12 @@ Nine items: **Boost**, **Shield**, **Shockwave** (radial bump), **Homing missile
 hazard), **Bouncing bomb** (lobbed projectile), **Lightning** (strikes every car ahead), **Fake box** (a hazard that
 looks like an item box) and **Seeker** (hunts the leader).
 
-| Who | Responsibility |
-|---|---|
-| Host | Item box pickups (first to arrive), rolls (with catch-up weighting so players further back get better items), spawning and moving projectiles and hazards, **every hit decision** (projectile, hazard, shockwave radius). |
-| Firing phone | Plays launch effects and sound immediately so it feels instant. |
-| Victim phone | Applies spin-out and knock-back when the host's hit arrives (`HitMessage` with `IsItemHit`), through the same force path as bumps. |
-| Self-only items | Boost and Shield apply **locally at once**; the host is told afterwards. |
+| Who             | Responsibility                                                                                                                                                                                                            |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Host            | Item box pickups (first to arrive), rolls (with catch-up weighting so players further back get better items), spawning and moving projectiles and hazards, **every hit decision** (projectile, hazard, shockwave radius). |
+| Firing phone    | Plays launch effects and sound immediately so it feels instant.                                                                                                                                                           |
+| Victim phone    | Applies spin-out and knock-back when the host's hit arrives (`HitMessage` with `IsItemHit`), through the same force path as bumps.                                                                                        |
+| Self-only items | Boost and Shield apply **locally at once**; the host is told afterwards.                                                                                                                                                  |
 
 - **Messages** (`HostItems`, `GuestItems`): the owner sends `ItemBoxClaim` and hides the box at once; the host answers
   everyone with `ItemBoxTaken` (who, which item, respawn time in the host's clock). The owner sends `ItemUsed` and shows
@@ -567,13 +578,13 @@ looks like an item box) and **Seeker** (hunts the leader).
 
 ## 12. Disconnects
 
-| Situation | Behaviour |
-|---|---|
-| Guest drops mid-race | A bot takes over the car: the same id, name, colour, race progress and held item, now marked as a bot (`LobbyPlayer.IsBot`). The host's `BotCars` builds a bot for it from the roster and carries on from where the car was last seen, at its speed, with its laps (`CheckpointDetector.Resume`). Other phones just see the car carry on. The bot leaves with the others when the lobby reopens. Leaving in the lobby is still just leaving. |
-| Guest rejoins | Lobby only (no joining mid-race); reclaims their championship slot. |
+| Situation                  | Behaviour                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Guest drops mid-race       | A bot takes over the car: the same id, name, colour, race progress and held item, now marked as a bot (`LobbyPlayer.IsBot`). The host's `BotCars` builds a bot for it from the roster and carries on from where the car was last seen, at its speed, with its laps (`CheckpointDetector.Resume`). Other phones just see the car carry on. The bot leaves with the others when the lobby reopens. Leaving in the lobby is still just leaving.                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| Guest rejoins              | Lobby only (no joining mid-race); reclaims their championship slot.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | App goes to the background | 10 s grace with the car coasting, then a bot takes over; control returns if the race is still running. Built: the host's `HostSession` takes over any guest it hasn't heard from for 10 s during an event, marking them a bot as for a drop. The first message from them afterwards gives the car back (`PlayerReturned`): the host's `BotCars` sends a `ControlReturnedMessage` (protocol 12) with where the car got to and its checkpoint count, and the guest carries on from there. The guest echoes the message back once its car is there (protocol 28), and until then the host neither relays nor uses that guest's car states: they come from where the car stood when the app went away, which could snap the car back for everyone or, in Sumo, put it off the shrunken platform. A guest still away when the event ends is back in the lobby as a player. |
-| Host leaves | Session ends: "Host left". The host gets a confirmation before leaving. The screen is kept awake during sessions. |
-| Wi-Fi drops | "Reconnecting…" until the NGO timeout (~5–10 s), then back to the menu. Built: a guest that hasn't heard from the host for 2.5 s (long enough to ride out one lost clock ping or reply, which may be all a lone guest on a dedicated server hears between races) shows "Reconnecting…" (`GuestSession.HostQuiet`). After 10 s it gives up (`HostLost`), shows why, and is back at the main menu 4 s later with the reason under the title. The transport's own timeout stays long so a guest can come back from the background (row above), and time in the background doesn't count as silence. The same 4 s return applies whenever a session ends ("The host left"). |
+| Host leaves                | Session ends: "Host left". The host gets a confirmation before leaving. The screen is kept awake during sessions.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| Wi-Fi drops                | "Reconnecting…" until the NGO timeout (~5–10 s), then back to the menu. Built: a guest that hasn't heard from the host for 2.5 s (long enough to ride out one lost clock ping or reply, which may be all a lone guest on a dedicated server hears between races) shows "Reconnecting…" (`GuestSession.HostQuiet`). After 10 s it gives up (`HostLost`), shows why, and is back at the main menu 4 s later with the reason under the title. The transport's own timeout stays long so a guest can come back from the background (row above), and time in the background doesn't count as silence. The same 4 s return applies whenever a session ends ("The host left").                                                                                                                                                                                               |
 
 ## 13. Tracks, arenas and art
 
@@ -687,29 +698,29 @@ looks like an item box) and **Seeker** (hunts the leader).
 
 ## 16. Milestones
 
-| Milestone | Scope |
-|---|---|
-| **PR 1: Foundations** | This design doc; Unity project skeleton; `Core` (discovery, messages, race rules, bump physics, prediction, spline tracks and meshes, championship) with tests; CI; discovery test screen. |
-| **M1: Core loop** | Sphere car controller, touch and gamepad input, chase camera, generated oval track, NGO host/join wired to discovery, lobby UI, countdown, race, results, rematch. |
-| **M2: Items** | Item boxes, the first six items, host-side hit resolution, catch-up rolls. |
-| **M3: Arenas and bots** | Sumo and Battle arenas, overhead camera, bots (racing line, ramming, items), bot takeover on disconnect, practice mode. |
-| **M4: Championship** | Cups, points, reverse grid, standings screens, auto-save and resume. |
-| **M5: Robustness** | Background grace with bot takeover and return, "Reconnecting…" on Wi-Fi drops, join by QR code, automatic quality presets. |
-| **M6: Race feel** | Edge-of-screen indicators, incoming-missile warning, rear-view glance, audio (engines, crunches, items, music). |
-| **M7: Art and settings** | Kenney Car Kit cars and Racing Kit track dressing in place of the primitive placeholders; a settings screen gathering sound and music volume, graphics, haptics, auto-accelerate and tilt steering. |
-| **M8: Garage and tracks** | A garage of six Car Kit bodies and the colour-blind-safe colours, sent to every phone; two more tracks (Seaside Sweepers, Switchback Hill). |
-| **M9: Performance, accessibility and voting** | A performance readout for testing on phones, lighter scenery on Low, picking a car in the lobby; an accessibility pass (text size, bigger targets, left-handed controls, reduced motion); guests vote for the track. |
-| **M10: UI and tidy-up** | Every screen and the driving HUD on UI Toolkit instead of IMGUI (proper layout, touch feedback and text scaling); early-milestone names tidied (the driving screen is `TrackScreen`). |
-| **M11: First-run polish** | Menu sounds, fades between screens, and a "how to drive" overlay the first time on the track. |
-| **M12: More items** | Lightning (strikes everyone ahead), Fake box (a decoy hazard) and Seeker (hunts the leader), with catch-up odds, bot use and visuals. |
-| **M13: Car stats** | Each body trades top speed, steering and acceleration (ratings adding up to the same total), shown as bars in the garage and lobby. |
-| **M14: Damage** | Bumps, hard wall hits and item hits damage a car, costing speed; at 100% it is wrecked for 2 s, and it mends when left alone. Smoke shows damage to everyone. |
-| **M15: Host controls** | The host turns damage, items and car stats on or off for each event, carried in the countdown. |
-| **M16: Linux host** | A dedicated host on a Linux server (release tarball and Docker image) with no player of its own; the first guest in runs the room from their phone. The room leader, lobby settings and commands (protocol 22), the game's server mode with host controls on the leader's phone, and the CI build, tarball and image. |
-| **M17: More tracks and cars** | Six more Car Kit bodies (sedan, SUV, taxi, pickup, delivery truck and a kart), each with its own handling (protocol 23); three more tracks, Dune Jumps, Carousel Ring and Ridge Run, each with its own tune and in both cups (protocol 24). |
-| **M18: Monster Jam** | A fourth event type: monster trucks in a stunt stadium with ramps, scoring air time and crushes. Rules, scoring, messages (protocol 25), the truck model and bots; the stadium, truck handling and looks, stunt reporting, HUD and lobby. |
-| **M19: TV viewer** | Cast the room to a Chromecast from a Linux server: a 2D broadcast view drawn on the server and streamed with ffmpeg to the Default Media Receiver, a Cast to TV button for the room leader, and optional TV music. |
-| Later | A custom Cast receiver drawing the viewer on the TV. |
+| Milestone                                     | Scope                                                                                                                                                                                                                                                                                                                 |
+| --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **PR 1: Foundations**                         | This design doc; Unity project skeleton; `Core` (discovery, messages, race rules, bump physics, prediction, spline tracks and meshes, championship) with tests; CI; discovery test screen.                                                                                                                            |
+| **M1: Core loop**                             | Sphere car controller, touch and gamepad input, chase camera, generated oval track, NGO host/join wired to discovery, lobby UI, countdown, race, results, rematch.                                                                                                                                                    |
+| **M2: Items**                                 | Item boxes, the first six items, host-side hit resolution, catch-up rolls.                                                                                                                                                                                                                                            |
+| **M3: Arenas and bots**                       | Sumo and Battle arenas, overhead camera, bots (racing line, ramming, items), bot takeover on disconnect, practice mode.                                                                                                                                                                                               |
+| **M4: Championship**                          | Cups, points, reverse grid, standings screens, auto-save and resume.                                                                                                                                                                                                                                                  |
+| **M5: Robustness**                            | Background grace with bot takeover and return, "Reconnecting…" on Wi-Fi drops, join by QR code, automatic quality presets.                                                                                                                                                                                            |
+| **M6: Race feel**                             | Edge-of-screen indicators, incoming-missile warning, rear-view glance, audio (engines, crunches, items, music).                                                                                                                                                                                                       |
+| **M7: Art and settings**                      | Kenney Car Kit cars and Racing Kit track dressing in place of the primitive placeholders; a settings screen gathering sound and music volume, graphics, haptics, auto-accelerate and tilt steering.                                                                                                                   |
+| **M8: Garage and tracks**                     | A garage of six Car Kit bodies and the colour-blind-safe colours, sent to every phone; two more tracks (Seaside Sweepers, Switchback Hill).                                                                                                                                                                           |
+| **M9: Performance, accessibility and voting** | A performance readout for testing on phones, lighter scenery on Low, picking a car in the lobby; an accessibility pass (text size, bigger targets, left-handed controls, reduced motion); guests vote for the track.                                                                                                  |
+| **M10: UI and tidy-up**                       | Every screen and the driving HUD on UI Toolkit instead of IMGUI (proper layout, touch feedback and text scaling); early-milestone names tidied (the driving screen is `TrackScreen`).                                                                                                                                 |
+| **M11: First-run polish**                     | Menu sounds, fades between screens, and a "how to drive" overlay the first time on the track.                                                                                                                                                                                                                         |
+| **M12: More items**                           | Lightning (strikes everyone ahead), Fake box (a decoy hazard) and Seeker (hunts the leader), with catch-up odds, bot use and visuals.                                                                                                                                                                                 |
+| **M13: Car stats**                            | Each body trades top speed, steering and acceleration (ratings adding up to the same total), shown as bars in the garage and lobby.                                                                                                                                                                                   |
+| **M14: Damage**                               | Bumps, hard wall hits and item hits damage a car, costing speed; at 100% it is wrecked for 2 s, and it mends when left alone. Smoke shows damage to everyone.                                                                                                                                                         |
+| **M15: Host controls**                        | The host turns damage, items and car stats on or off for each event, carried in the countdown.                                                                                                                                                                                                                        |
+| **M16: Linux host**                           | A dedicated host on a Linux server (release tarball and Docker image) with no player of its own; the first guest in runs the room from their phone. The room leader, lobby settings and commands (protocol 22), the game's server mode with host controls on the leader's phone, and the CI build, tarball and image. |
+| **M17: More tracks and cars**                 | Six more Car Kit bodies (sedan, SUV, taxi, pickup, delivery truck and a kart), each with its own handling (protocol 23); three more tracks, Dune Jumps, Carousel Ring and Ridge Run, each with its own tune and in both cups (protocol 24).                                                                           |
+| **M18: Monster Jam**                          | A fourth event type: monster trucks in a stunt stadium with ramps, scoring air time and crushes. Rules, scoring, messages (protocol 25), the truck model and bots; the stadium, truck handling and looks, stunt reporting, HUD and lobby.                                                                             |
+| **M19: TV viewer**                            | Cast the room to a Chromecast from a Linux server: a 2D broadcast view drawn on the server and streamed with ffmpeg to the Default Media Receiver, a Cast to TV button for the room leader, and optional TV music.                                                                                                    |
+| Later                                         | A custom Cast receiver drawing the viewer on the TV.                                                                                                                                                                                                                                                                  |
 
 Not planned: internet play, accounts, analytics, host migration, publishing to Google Play (releases go to GitHub
 Releases and phones update through Obtainium).

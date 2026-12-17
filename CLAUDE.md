@@ -51,7 +51,6 @@ docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.7    # workflows
 - **C# style lives in `.editorconfig`**: Allman braces, braces always, `_camelCase` private fields, no unused usings.
   `dotnet format` and `ruff` fix what they can in place; CI runs them in check mode.
 - **Markdown wraps at 120 characters**, with each paragraph and list item filled to that width. Tables are exempt.
-
 - **Every file under `Unity/Assets` needs a `.meta` file.** Files written outside the editor get one from
   `tools/generate_unity_meta.py` (deterministic GUIDs); CI fails if any are missing.
 - **Unity code can't be compiled outside CI here.** The `Build` workflow compiles it, runs the EditMode/PlayMode tests
