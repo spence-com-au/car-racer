@@ -60,7 +60,7 @@ Implemented in `Core/Discovery`.
 **Each phone controls its own car, and the host is the referee.**
 
 - **Owner-authoritative cars.** Each phone simulates its own car locally with no input lag, and sends `CarStateMessage`
-  (position, velocity, heading, flags, sequence, timestamp; 43 bytes) at **30 Hz**. Bots are owned and simulated by the
+  (position, velocity, heading, flags, sequence, timestamp; 44 bytes) at **30 Hz**. Bots are owned and simulated by the
   host.
 - **Host-authoritative race state.** The host decides countdown and start time, checkpoint and lap validation, finish
   order, results, item boxes, item rolls, item hits and championship points.
@@ -309,8 +309,8 @@ performance readout.
   auto-accelerate. It stays until "Got it", sits over the lobby, and doesn't stop the car being driven underneath.
   Settings → "Driving tips" brings it back.
 - **Haptics** on hits, boosts and item impacts (`HapticPatterns`): a bump's pulse grows with how hard it was (20–70 ms),
-  a boost's with its tier, and pulses closer than 80 ms are dropped so a scrape doesn't buzz. They can be turned off,
-  and the choice is remembered.
+  a boost's with its tier, a gorilla's hammer squashing the car is a long, hard thump (150 ms), and pulses closer than
+  80 ms are dropped so a scrape doesn't buzz. They can be turned off, and the choice is remembered.
 - **Accessibility** (Settings → Accessibility, `Accessibility`; each applies at once and is remembered):
   - **Left-handed controls:** the whole layout mirrors: buttons on the left, the right half steers, and Look back in the
     top-right corner. The HUD's mini-map, position and lap move to the top left to make room.
@@ -575,9 +575,10 @@ looks like an item box) and **Seeker** (hunts the leader).
    claims; with car stats off every car drives like the balanced 3/3/3 and goes back to its body's ratings in the lobby.
    Battle always has items, so its Items button reads "Items: always". Under them, on a row of their own, are the
    **silly** rules, each off until the host turns it on: **Ramps** puts jumps and boost pads on the tracks (§13; races
-   only, protocol 30). While the next event has a silly rule on, the lobby has it out too, so everyone can try it before
-   the countdown. During a race the corner shows what's off and what's silly ("Rules: no damage, equal cars. Silly:
-   ramps"). **The host decides**, but guests can vote for the track: a "Vote for a track" button steps through the
+   only, protocol 30), and **Gorillas** puts gorillas beside them that smash hammers down on the road (§13; races only,
+   protocol 31). While the next event has a silly rule on, the lobby has it out too, so everyone can try it before the
+   countdown. During a race the corner shows what's off and what's silly ("Rules: no damage, equal cars. Silly: ramps,
+   gorillas"). **The host decides**, but guests can vote for the track: a "Vote for a track" button steps through the
    tracks and back to no vote (`VoteTrackMessage`), every lobby shows the count ("Votes: Canyon 2 · Oval 1",
    `TrackVotes`), and the host gets a "Go with it" button when the most-voted track isn't their pick. A tie never
    overrides the host's pick. Votes go in the roster (protocol 17) and are cleared when the lobby reopens after an
@@ -637,6 +638,19 @@ looks like an item box) and **Seeker** (hunts the leader).
   spun-out car gets nothing. Each phone boosts its own car and the host its bots, as for every other boost. The shape
   and pads are generated in `Core` (`RampsAndBoostsMeshBuilder`); the ramps collide like the road. Four of the eight
   tracks have room for a ramp; the rest get pads only.
+- **Gorillas** (`Gorillas`, the Gorillas rule in §11): two to four a track, one for about every 150 m, spread round the
+  lap on alternate sides where they can be. Each stands on the grass 2.2 m beyond a wall, where the road's edge is at
+  ground level and no other stretch of road is within 5 m, clear of the start, the item box rows, the pads and each
+  ramp's run-up and landing. It swings a hammer down onto the middle of its half of the road, over and over, every 4 s:
+  it lifts the hammer (1.4 s), holds it up while the patch it will hit glows red (1.2 s), then slams it down (0.3 s) and
+  leaves it there until the next swing. Neighbours start their swings 1.5 s apart. A car whose middle is within 2.8 m of
+  the patch's centre when the hammer lands is **squashed**: it stops dead, flattens, and has no control for 1.5 s
+  (`CarModel.Squash`), with a heavy crunch and a thump on the phone; a car in the air more than 2.5 m above the road
+  passes under nothing, and the far half of the road is always clear. The swings run on the **host's clock**
+  (`NetworkSession.HostNowMs`, each guest's clock offset from the session's clock sync), so every phone sees them in
+  step. As with every hit on a car, each phone squashes its own car and the host its bots, and the car state carries it
+  to everyone else (`CarStateFlags.Squashed`; the flags grew to 16 bits for it, protocol 31). The gorillas are drawn
+  from primitives (`GorillasView`) and collide with nothing.
 - **Track checks** (`TrackCatalogTests`): every track keeps its roads 4 m apart (or 6 m above each other), has no slope
   over 20% or bend under an 11 m radius, and bots lap it at every difficulty without leaving the road.
 - **Crossovers:** `FindNearestDistance` measures in 3D, so a car under the bridge matches its own road, and checkpoint
@@ -691,7 +705,7 @@ looks like an item box) and **Seeker** (hunts the leader).
 - **Low quality keeps half the trees** (`QualitySettingsValues.TreeShare`): every other tree that higher levels place,
   in the same spots. Takes effect the next time a track screen is built.
 - Worst-case benchmark: **Pixel 2 XL hosting 6 cars with items**, plus a 20-minute session for thermal throttling.
-- Network: 30 Hz × 43 bytes × 6 cars is about 7.7 KB/s per phone, before transport overhead.
+- Network: 30 Hz × 44 bytes × 6 cars is about 7.9 KB/s per phone, before transport overhead.
 - **Performance readout** (`PerfStats`, `PerfOverlay`): small text at the top centre of every screen with the frame rate
   and slowest frame over the last 2 s, how many frames missed 30 fps, draw calls, memory in use and this phone's session
   traffic (up and down, per second). On by default in development builds, and switched in Settings ("Perf stats"). Draw
@@ -740,7 +754,7 @@ looks like an item box) and **Seeker** (hunts the leader).
 | **M17: More tracks and cars**                 | Six more Car Kit bodies (sedan, SUV, taxi, pickup, delivery truck and a kart), each with its own handling (protocol 23); three more tracks, Dune Jumps, Carousel Ring and Ridge Run, each with its own tune and in both cups (protocol 24).                                                                           |
 | **M18: Monster Jam**                          | A fourth event type: monster trucks in a stunt stadium with ramps, scoring air time and crushes. Rules, scoring, messages (protocol 25), the truck model and bots; the stadium, truck handling and looks, stunt reporting, HUD and lobby.                                                                             |
 | **M19: TV viewer**                            | Cast the room to a Chromecast from a Linux server: a 2D broadcast view drawn on the server and streamed with ffmpeg to the Default Media Receiver, a Cast to TV button for the room leader, and optional TV music.                                                                                                    |
-| **M20: Silly settings**                       | Ramps and boost pads on the tracks (protocol 30), each silly setting a toggle of its own in the host's rules.                                                                                                                                                                                                         |
+| **M20: Silly settings**                       | Ramps and boost pads on the tracks (protocol 30) and gorillas that smash hammers down on the road (protocol 31), each silly setting a toggle of its own in the host's rules.                                                                                                                                          |
 | Later                                         | A custom Cast receiver drawing the viewer on the TV.                                                                                                                                                                                                                                                                  |
 
 Not planned: internet play, accounts, analytics, host migration, publishing to Google Play (releases go to GitHub

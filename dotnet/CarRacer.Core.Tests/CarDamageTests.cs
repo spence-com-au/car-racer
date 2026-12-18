@@ -104,9 +104,17 @@ namespace CarRacer.Core.Tests
 
             damage.AddItemHit();
             damage.AddItemHit();
-            var state = new CarState { Drifting = true, BoostSecondsLeft = 1f, SpinSecondsLeft = 1f };
+            var state = new CarState
+            {
+                Drifting = true,
+                BoostSecondsLeft = 1f,
+                SpinSecondsLeft = 1f,
+                SquashSecondsLeft = 1f,
+            };
             var flags = CarFlags.For(state, true, damage);
-            Assert.Equal(CarStateFlags.Drifting | CarStateFlags.Boosting | CarStateFlags.Shielded | CarStateFlags.SpunOut | CarStateFlags.SmokeLight, flags);
+            var expected = CarStateFlags.Drifting | CarStateFlags.Boosting | CarStateFlags.Shielded
+                | CarStateFlags.SpunOut | CarStateFlags.SmokeLight | CarStateFlags.Squashed;
+            Assert.Equal(expected, flags);
         }
 
         [Fact]

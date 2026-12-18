@@ -68,6 +68,7 @@ namespace CarRacer.Game.Audio
             {
                 _own.Pushed += OnPushed;
                 _own.BoostReleased += OnBoostReleased;
+                _own.SquashedNow += OnSquashed;
             }
         }
 
@@ -77,6 +78,7 @@ namespace CarRacer.Game.Audio
             {
                 _own.Pushed -= OnPushed;
                 _own.BoostReleased -= OnBoostReleased;
+                _own.SquashedNow -= OnSquashed;
             }
         }
 
@@ -99,5 +101,7 @@ namespace CarRacer.Game.Audio
         }
 
         private void OnBoostReleased(int tier) => GameAudio.Play(Sfx.Boost, 0.5f + 0.15f * tier);
+
+        private void OnSquashed() => GameAudio.Play(Sfx.CrunchHeavy);
     }
 }

@@ -38,6 +38,11 @@ namespace CarRacer.Game.Driving
         /// <summary>How quickly a wreck slides to a stop (per second, exponential).</summary>
         private const float WreckDrag = 4f;
 
+        /// <summary>
+        /// The longest gap between two <see cref="FaceGorillas"/> checks that still counts the slams between them.
+        /// </summary>
+        private const long MaxGorillaGapMs = 1000;
+
         /// <summary>A contact whose normal points more upward than this is the ground, not a wall.</summary>
         private const float WallNormalMaxY = 0.5f;
 
@@ -104,6 +109,8 @@ namespace CarRacer.Game.Driving
         private float _visualLean;
         private bool _damageEnabled;
         private bool _onBoostPad;
+        private long? _gorillaClockMs;
+        private float _flatness;
         private float _airSeconds;
 
         public CarState State => _state;
@@ -128,6 +135,9 @@ namespace CarRacer.Game.Driving
 
         /// <summary>The car was just wrecked by damage.</summary>
         public event System.Action WreckedNow;
+
+        /// <summary>A gorilla's hammer just squashed the car.</summary>
+        public event System.Action SquashedNow;
 
         /// <summary>The car landed after this many seconds off the ground.</summary>
         public event System.Action<float> Landed;
@@ -180,7 +190,7 @@ namespace CarRacer.Game.Driving
         /// </summary>
         public void RideBoostPads(RampsAndBoosts extras)
         {
-            bool onPad = extras != null && !Damage.Wrecked && !_state.SpunOut
+            bool onPad = extras != null && !Damage.Wrecked && !_state.SpunOut && !_state.Squashed
                 && extras.PadAt(_body.position.ToCore()) >= 0;
             if (onPad)
             {
@@ -193,6 +203,33 @@ namespace CarRacer.Game.Driving
             }
 
             _onBoostPad = onPad;
+        }
+
+        /// <summary>
+        /// Squashes the car if one of <paramref name="gorillas"/>' hammers (design doc §13) landed on it since the last
+        /// check, with the host's clock now reading <paramref name="hostMs"/>. Call it every physics step, with null
+        /// when no gorillas are out. A check more than <see cref="MaxGorillaGapMs"/> after the last one (a bot's first
+        /// step of a race) only starts the clock, so a slam long before can't land on the car where it is now.
+        /// </summary>
+        public void FaceGorillas(Gorillas gorillas, long hostMs)
+        {
+            long? before = _gorillaClockMs;
+            _gorillaClockMs = hostMs;
+            bool fresh = before.HasValue && hostMs - before.Value <= MaxGorillaGapMs;
+            bool hit = gorillas != null && fresh && !_state.Squashed
+                && gorillas.HitBy(_body.position.ToCore(), before.Value, hostMs) >= 0;
+            if (hit)
+            {
+                Squash();
+            }
+        }
+
+        /// <summary>Squashes the car flat (a gorilla's hammer): it stops dead, out of control for a moment.</summary>
+        public void Squash()
+        {
+            _state = CarModel.Squash(_state, Tuning);
+            _body.linearVelocity = new Vector3(0f, Mathf.Min(0f, _body.linearVelocity.y), 0f);
+            SquashedNow?.Invoke();
         }
 
         /// <summary>Spins the car out (an item hit): no control for a moment.</summary>
@@ -355,6 +392,7 @@ namespace CarRacer.Game.Driving
             _visualLean = Mathf.Lerp(_visualLean, targetLean, blend);
 
             _visual.rotation = Quaternion.Euler(0f, _state.Heading * Mathf.Rad2Deg + _visualDriftYaw, _visualLean);
+            _visual.localScale = SquashLook.Scale(_state.Squashed, ref _flatness, dt);
         }
     }
 }

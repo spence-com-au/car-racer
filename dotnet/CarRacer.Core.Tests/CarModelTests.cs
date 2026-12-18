@@ -201,6 +201,39 @@ namespace CarRacer.Core.Tests
         }
 
         [Fact]
+        public void ASquashStopsTheCarDeadAndHoldsItUntilItPopsUp()
+        {
+            var s = new CarState
+            {
+                Velocity = new Vec3(0f, 0f, 20f),
+                BoostSpeed = 8f,
+                BoostSecondsLeft = 1f,
+                Drifting = true,
+                DriftDirection = 1,
+                DriftSeconds = 2f,
+                SpinSecondsLeft = 0.5f,
+            };
+            s = CarModel.Squash(s, Tuning);
+            Assert.True(s.Squashed);
+            Assert.False(s.SpunOut);
+            Assert.False(s.Drifting);
+            Assert.Equal(0f, s.BoostSecondsLeft);
+            Assert.Equal(Vec3.Zero, s.Velocity);
+
+            // Full throttle and steering do nothing until it pops back up.
+            float heading = s.Heading;
+            var input = new CarInput(1f, 1f);
+            s = Run(s, input, Tuning.SquashSeconds - 2f * Dt);
+            Assert.True(s.Squashed);
+            Assert.Equal(Vec3.Zero, s.Velocity);
+            Assert.Equal(heading, s.Heading);
+
+            s = Run(s, input, 4f * Dt);
+            Assert.False(s.Squashed);
+            Assert.True(ForwardSpeed(s) > 0f, "drives off once it pops up");
+        }
+
+        [Fact]
         public void BeingHitAgainDoesNotShortenASpin()
         {
             var s = CarModel.SpinOut(new CarState(), Tuning);

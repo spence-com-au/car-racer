@@ -6,7 +6,9 @@ using UnityEngine;
 
 namespace CarRacer.Game.Driving
 {
-    /// <summary>Vibrates the phone when this phone's car is bumped or releases a drift boost (design doc §5).</summary>
+    /// <summary>
+    /// Vibrates the phone when this phone's car is bumped, releases a drift boost or is squashed (design doc §5).
+    /// </summary>
     [RequireComponent(typeof(CarController))]
     public sealed class CarHaptics : MonoBehaviour
     {
@@ -19,12 +21,14 @@ namespace CarRacer.Game.Driving
             _car = GetComponent<CarController>();
             _car.Pushed += OnPushed;
             _car.BoostReleased += OnBoostReleased;
+            _car.SquashedNow += OnSquashed;
         }
 
         private void OnDisable()
         {
             _car.Pushed -= OnPushed;
             _car.BoostReleased -= OnBoostReleased;
+            _car.SquashedNow -= OnSquashed;
         }
 
         private void OnPushed(Vector3 impulse)
@@ -34,6 +38,8 @@ namespace CarRacer.Game.Driving
         }
 
         private void OnBoostReleased(int tier) => Play(HapticPatterns.ForBoost(tier));
+
+        private void OnSquashed() => Play(HapticPatterns.Squash);
 
         private void Play(HapticPulse pulse)
         {

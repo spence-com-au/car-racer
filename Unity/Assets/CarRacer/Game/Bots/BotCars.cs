@@ -165,6 +165,7 @@ namespace CarRacer.Game.Bots
                 ResolveBumps(bot);
                 FollowArenaState(bot, race);
                 bot.Car.RideBoostPads(_screen.RampsAndBoosts);
+                bot.Car.FaceGorillas(_screen.Gorillas, _screen.ClockMs);
 
                 Vector3 position = bot.Car.BodyPosition;
                 int crossed = bot.Detector.Update(bot.LastPosition.ToCore(), position.ToCore());

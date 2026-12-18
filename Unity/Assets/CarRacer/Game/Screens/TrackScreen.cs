@@ -37,6 +37,7 @@ namespace CarRacer.Game.Screens
         private PlayerCarInput _playerInput;
         private NetworkSession _session;
         private RampsAndBoostsView _rampsAndBoosts;
+        private GorillasView _gorillas;
 
         public CarController Car { get; private set; }
         public Color CarColour { get; private set; }
@@ -52,6 +53,12 @@ namespace CarRacer.Game.Screens
 
         /// <summary>The current track's ramps and boost pads while they are out (design doc §13), or null.</summary>
         public RampsAndBoosts RampsAndBoosts { get; private set; }
+
+        /// <summary>The current track's gorillas while they are out (design doc §13), or null.</summary>
+        public Gorillas Gorillas { get; private set; }
+
+        /// <summary>The host's clock in a session, which the gorillas swing by, or this phone's in practice.</summary>
+        public long ClockMs => _session != null ? _session.HostNowMs : NetworkSession.NowMs;
 
         /// <summary>The player's own controls; null when a test drives the car.</summary>
         public PlayerCarInput PlayerInput => _playerInput;
@@ -113,6 +120,7 @@ namespace CarRacer.Game.Screens
 
             DrawOnlyCurrentTrack();
             _rampsAndBoosts = RampsAndBoostsView.Build(transform);
+            _gorillas = GorillasView.Build(transform);
             if (server)
             {
                 StartSession(startSession);
@@ -226,6 +234,7 @@ namespace CarRacer.Game.Screens
             TrackIndex = index;
             DrawOnlyCurrentTrack();
             ShowRampsAndBoosts(RampsAndBoosts != null);
+            ShowGorillas(Gorillas != null);
             return true;
         }
 
@@ -239,6 +248,15 @@ namespace CarRacer.Game.Screens
             RampsAndBoosts = on ? Track.RampsAndBoosts : null;
         }
 
+        /// <summary>
+        /// Puts the current track's gorillas out, or takes them in, as <see cref="ShowRampsAndBoosts"/> does the ramps.
+        /// </summary>
+        public void ShowGorillas(bool on)
+        {
+            _gorillas.Show(on ? TrackIndex : -1);
+            Gorillas = on ? Track.Gorillas : null;
+        }
+
         private void Update()
         {
             var race = _session != null ? _session.Race : null;
@@ -246,17 +264,22 @@ namespace CarRacer.Game.Screens
             {
                 var next = _session.Settings.Rules;
                 ShowRampsAndBoosts(EventCars.RampsAndBoostsOut(race.Mode, race.Phase, race.Rules, next));
+                ShowGorillas(EventCars.GorillasOut(race.Mode, race.Phase, race.Rules, next));
             }
+
+            _gorillas.Pose(ClockMs);
         }
 
         /// <summary>
-        /// This phone's own car takes a boost from any pad it is on; the host's bots ride them in <c>BotCars</c>.
+        /// This phone's own car takes a boost from any pad it is on and is squashed by any hammer that lands on it; the
+        /// host's bots do the same in <c>BotCars</c>.
         /// </summary>
         private void FixedUpdate()
         {
             if (Car != null)
             {
                 Car.RideBoostPads(RampsAndBoosts);
+                Car.FaceGorillas(Gorillas, ClockMs);
             }
         }
 

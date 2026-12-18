@@ -17,9 +17,9 @@ namespace CarRacer.Core.Driving
     }
 
     /// <summary>
-    /// What the phone feels (design doc §5, haptics): a bump in proportion to how hard it was, and
-    /// a kick for each drift boost that grows with the tier. Short and sharp, so they read as
-    /// impacts rather than a buzz.
+    /// What the phone feels (design doc §5, haptics): a bump in proportion to how hard it was, a
+    /// kick for each drift boost that grows with the tier, and a thump when a gorilla's hammer
+    /// squashes the car. Short and sharp, so they read as impacts rather than a buzz.
     /// </summary>
     public static class HapticPatterns
     {
@@ -46,6 +46,9 @@ namespace CarRacer.Core.Driving
                 (int)Math.Round(MinBumpMs + (MaxBumpMs - MinBumpMs) * t),
                 (int)Math.Round(MinBumpAmplitude + (MaxBumpAmplitude - MinBumpAmplitude) * t));
         }
+
+        /// <summary>A gorilla's hammer squashing the car: longer and harder than any bump.</summary>
+        public static readonly HapticPulse Squash = new HapticPulse(150, 255);
 
         /// <summary>A drift boost of tier 1..3 (higher tiers clamp to the strongest).</summary>
         public static HapticPulse ForBoost(int tier) => BoostPulses[Math.Clamp(tier, 1, BoostPulses.Length) - 1];

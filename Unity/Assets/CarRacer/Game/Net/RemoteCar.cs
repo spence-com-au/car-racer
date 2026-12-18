@@ -21,6 +21,7 @@ namespace CarRacer.Game.Net
         private float _driftYaw;
         private Transform _shieldRing;
         private CarSmoke _smoke;
+        private float _flatness;
 
         public byte PlayerId { get; private set; }
         public Color Colour { get; set; }
@@ -78,6 +79,8 @@ namespace CarRacer.Game.Net
             _smoke.Level = DamageFlags.SmokeLevel(latest.Flags);
             _driftYaw = Mathf.Lerp(_driftYaw, targetDrift, blend);
             _visual.rotation = Quaternion.Euler(0f, _headingDegrees + _driftYaw, 0f);
+            bool squashed = (latest.Flags & CarStateFlags.Squashed) != 0;
+            _visual.localScale = SquashLook.Scale(squashed, ref _flatness, deltaSeconds);
         }
     }
 }
