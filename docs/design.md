@@ -492,7 +492,7 @@ looks like an item box) and **Seeker** (hunts the leader).
   checkpoints, picks up and uses its items, bumps it off other phones' cars with a `BumpMonitor` per bot (the host's own
   car and other bots collide physically), applies item hits through its own `Shield`, and sends its state at 30 Hz with
   `BotControlled`. Other phones see bots as ordinary remote cars. The lobby's **Bots** button cycles off / fill to 4 /
-  fill to 6, with Easy / Normal / Hard beside it; both are remembered.
+  fill to 6, with Very easy / Easy / Normal / Hard beside it; both are remembered.
 - Behaviour: follow the racing line generated from track data, avoid walls, ram nearby rivals, use items
   opportunistically. In arenas, chase opponents and avoid edges.
 - **Arena driving** (`ArenaBotDriver`): a bot hunts the nearest rival (in Sumo it aims 1.5 m past them on the side away
@@ -506,9 +506,11 @@ looks like an item box) and **Seeker** (hunts the leader).
   next 10 m plus 1.2 s of travel and slows to keep its cornering under its skill's sideways acceleration. A rival within
   10 m and about 35° of straight ahead gets rammed. Bots make the same `CarInput` a player's controls do, so their cars
   use the same model and physics.
-- **Difficulty** (`BotSkill`): Easy drives at 82% of top speed, corners at up to 10 m/s², wanders 2 m and waits 2.5 s
-  before using an item; Normal 92%, 13 m/s², 1.2 m, 1.2 s; Hard 100%, 16 m/s², 0.5 m, 0.4 s. On the sample oval that is
-  about 18.7, 16.8 and 15.6 s a lap.
+- **Difficulty** (`BotSkill`): Very easy, for young children, drives at 60% of top speed, corners at up to 7 m/s²,
+  wanders 2.5 m and waits 5 s before using an item; Easy 82%, 10 m/s², 2 m, 2.5 s; Normal 92%, 13 m/s², 1.2 m, 1.2 s;
+  Hard 100%, 16 m/s², 0.5 m, 0.4 s. On the sample oval that is about 25.0, 18.7, 16.8 and 15.6 s a lap. `BotDifficulty`
+  values are saved on hosts and sent between phones, so a new level takes the next value rather than its place in order
+  (Very easy is 3) and `LobbySettings.BotDifficulties` gives the lobby's easiest-first order.
 - **Items** (`BotItems`): Boost on a straight, Shield straight away, Shockwave with a rival within 7 m, Missile when
   there is a car ahead within 60 m, Oil with a rival behind within 20 m, Bomb with a rival ahead within 25 m, Fake box
   like Oil, Lightning and Seeker whenever a car still racing is ahead in the standings. Anything held for 10 s is used

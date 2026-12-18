@@ -38,7 +38,7 @@ namespace CarRacer.Core.Tests
         }
 
         [Theory]
-        [InlineData(BotDifficulty.Easy)]
+        [InlineData(BotDifficulty.VeryEasy)]
         [InlineData(BotDifficulty.Hard)]
         public void ALoneBotStaysOnThePlatform(BotDifficulty difficulty)
         {

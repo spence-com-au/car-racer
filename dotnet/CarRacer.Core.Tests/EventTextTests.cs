@@ -16,6 +16,7 @@ namespace CarRacer.Core.Tests
         public void NamesModesEventsAndRules()
         {
             Assert.Equal(new[] { "Race", "Sumo", "Battle", "Monster Jam" }, new[] { GameMode.Race, GameMode.Sumo, GameMode.Battle, GameMode.Monster }.Select(EventText.ModeName));
+            Assert.Equal(new[] { "Very easy", "Easy", "Normal", "Hard" }, LobbySettings.BotDifficulties.Select(EventText.DifficultyName));
             Assert.Equal(TrackCatalog.Layouts[0].Definition.DisplayName, EventText.EventName(GameMode.Race, 99));
             Assert.Equal("Battle", EventText.EventName(GameMode.Battle, 3));
             Assert.Equal(string.Empty, EventText.RulesNote(EventRules.Default));

@@ -66,6 +66,7 @@ namespace CarRacer.Core.Tests
         }
 
         [Theory]
+        [InlineData(BotDifficulty.VeryEasy)]
         [InlineData(BotDifficulty.Easy)]
         [InlineData(BotDifficulty.Normal)]
         [InlineData(BotDifficulty.Hard)]
@@ -79,10 +80,11 @@ namespace CarRacer.Core.Tests
         [Fact]
         public void HarderBotsAreFaster()
         {
+            float veryEasy = DriveALap(BotDifficulty.VeryEasy).Seconds;
             float easy = DriveALap(BotDifficulty.Easy).Seconds;
             float normal = DriveALap(BotDifficulty.Normal).Seconds;
             float hard = DriveALap(BotDifficulty.Hard).Seconds;
-            Assert.True(hard < normal && normal < easy, $"easy {easy:0.0} s, normal {normal:0.0} s, hard {hard:0.0} s");
+            Assert.True(hard < normal && normal < easy && easy < veryEasy, $"very easy {veryEasy:0.0} s, easy {easy:0.0} s, normal {normal:0.0} s, hard {hard:0.0} s");
         }
 
         [Fact]
@@ -303,6 +305,7 @@ namespace CarRacer.Core.Tests
         {
             Assert.True(BotSkill.For(BotDifficulty.Hard).ItemDelaySeconds < Normal.ItemDelaySeconds);
             Assert.True(Normal.ItemDelaySeconds < BotSkill.For(BotDifficulty.Easy).ItemDelaySeconds);
+            Assert.True(BotSkill.For(BotDifficulty.Easy).ItemDelaySeconds < BotSkill.For(BotDifficulty.VeryEasy).ItemDelaySeconds);
         }
     }
 }

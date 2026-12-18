@@ -202,10 +202,10 @@ namespace CarRacer.Core.Tests
         {
             Join(1, "Alice");
             _server.BotFill = 4;
-            _server.BotDifficulty = BotDifficulty.Hard;
+            _server.BotDifficulty = BotDifficulty.VeryEasy;
             var lobby = _transport.To<LobbySettingsMessage>(1).Last().Settings;
             Assert.Equal(4, lobby.BotFill);
-            Assert.Equal(BotDifficulty.Hard, lobby.BotDifficulty);
+            Assert.Equal(BotDifficulty.VeryEasy, lobby.BotDifficulty);
         }
 
         [Fact]
