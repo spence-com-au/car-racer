@@ -573,11 +573,14 @@ looks like an item box) and **Seeker** (hunts the leader).
    countdown (`RaceCountdownMessage.Rules`, a byte where zero means everything on), so each phone plays the event by the
    same rules: with damage off no car is damaged; with items off boxes vanish for the event and the host grants no
    claims; with car stats off every car drives like the balanced 3/3/3 and goes back to its body's ratings in the lobby.
-   Battle always has items, so its Items button reads "Items: always". During a race the corner shows what's off
-   ("Rules: no damage, equal cars"). **The host decides**, but guests can vote for the track: a "Vote for a track"
-   button steps through the tracks and back to no vote (`VoteTrackMessage`), every lobby shows the count ("Votes: Canyon
-   2 · Oval 1", `TrackVotes`), and the host gets a "Go with it" button when the most-voted track isn't their pick. A tie
-   never overrides the host's pick. Votes go in the roster (protocol 17) and are cleared when the lobby reopens after an
+   Battle always has items, so its Items button reads "Items: always". Under them, on a row of their own, are the
+   **silly** rules, each off until the host turns it on: **Ramps** puts jumps and boost pads on the tracks (§13; races
+   only, protocol 30). While the next event has a silly rule on, the lobby has it out too, so everyone can try it before
+   the countdown. During a race the corner shows what's off and what's silly ("Rules: no damage, equal cars. Silly:
+   ramps"). **The host decides**, but guests can vote for the track: a "Vote for a track" button steps through the
+   tracks and back to no vote (`VoteTrackMessage`), every lobby shows the count ("Votes: Canyon 2 · Oval 1",
+   `TrackVotes`), and the host gets a "Go with it" button when the most-voted track isn't their pick. A tie never
+   overrides the host's pick. Votes go in the roster (protocol 17) and are cleared when the lobby reopens after an
    event.
 5. Guests tap **Ready**; the host taps **Start** to begin a synced countdown.
 6. After an event: results, then **back to the same lobby** for a one-tap rematch.
@@ -623,6 +626,17 @@ looks like an item box) and **Seeker** (hunts the leader).
   (protocol 10) and everyone lines up on that track's grid. Each phone's checkpoint detector, its bots' drivers and the
   mini-map switch with it. The item box list holds every track's boxes and the Battle bowl's; each event only reaches
   its own.
+- **Ramps and boosts** (`RampsAndBoosts`, the Ramps rule in §11): each track works out where its ramps and boost pads go
+  from its own geometry, the same every time. A **ramp** (5 m wide, rising 1 m over 5.5 m, in the middle of the road)
+  needs a flat, straight run-up and 24 m of straight-ish road to land on, clear of the grid, the item box rows and any
+  other road, with at most two a track 100 m apart; a ballistic check at 26 and 38 m/s lands every jump on the road it
+  left. Invisible **catch fences** 5 m tall stand on both walls past each ramp, so a car that takes it at an angle
+  bounces back rather than out. A **boost pad** (5 × 4 m, blue with cyan chevrons) is lined up 6 m before each ramp and
+  more go in the middle of the other flat runs, at least 50 m apart and up to four a track. A car on a pad gets a tier 2
+  drift boost, topped up while it stays on, with the boost's haptic pulse and whoosh as it runs on; a wrecked or
+  spun-out car gets nothing. Each phone boosts its own car and the host its bots, as for every other boost. The shape
+  and pads are generated in `Core` (`RampsAndBoostsMeshBuilder`); the ramps collide like the road. Four of the eight
+  tracks have room for a ramp; the rest get pads only.
 - **Track checks** (`TrackCatalogTests`): every track keeps its roads 4 m apart (or 6 m above each other), has no slope
   over 20% or bend under an 11 m radius, and bots lap it at every difficulty without leaving the road.
 - **Crossovers:** `FindNearestDistance` measures in 3D, so a car under the bridge matches its own road, and checkpoint
@@ -726,6 +740,7 @@ looks like an item box) and **Seeker** (hunts the leader).
 | **M17: More tracks and cars**                 | Six more Car Kit bodies (sedan, SUV, taxi, pickup, delivery truck and a kart), each with its own handling (protocol 23); three more tracks, Dune Jumps, Carousel Ring and Ridge Run, each with its own tune and in both cups (protocol 24).                                                                           |
 | **M18: Monster Jam**                          | A fourth event type: monster trucks in a stunt stadium with ramps, scoring air time and crushes. Rules, scoring, messages (protocol 25), the truck model and bots; the stadium, truck handling and looks, stunt reporting, HUD and lobby.                                                                             |
 | **M19: TV viewer**                            | Cast the room to a Chromecast from a Linux server: a 2D broadcast view drawn on the server and streamed with ffmpeg to the Default Media Receiver, a Cast to TV button for the room leader, and optional TV music.                                                                                                    |
+| **M20: Silly settings**                       | Ramps and boost pads on the tracks (protocol 30), each silly setting a toggle of its own in the host's rules.                                                                                                                                                                                                         |
 | Later                                         | A custom Cast receiver drawing the viewer on the TV.                                                                                                                                                                                                                                                                  |
 
 Not planned: internet play, accounts, analytics, host migration, publishing to Google Play (releases go to GitHub

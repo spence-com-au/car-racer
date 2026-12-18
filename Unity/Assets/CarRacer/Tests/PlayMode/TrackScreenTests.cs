@@ -1,5 +1,6 @@
 using System.Collections;
 using CarRacer.Core.Driving;
+using CarRacer.Core.Numerics;
 using CarRacer.Core.Physics;
 using CarRacer.Core.Track;
 using CarRacer.Game;
@@ -272,6 +273,55 @@ namespace CarRacer.Tests
         }
 
         [Test]
+        public void RampsAndBoostsAreOutOnlyOnTheCurrentTrackAndOnlyWhenAsked()
+        {
+            Assert.IsNull(_screen.RampsAndBoosts, "practice has none");
+            AssertRampsOut(-1);
+
+            _screen.ShowRampsAndBoosts(true);
+            Assert.AreSame(_screen.Track.RampsAndBoosts, _screen.RampsAndBoosts);
+            AssertRampsOut(0);
+
+            Assert.IsTrue(_screen.UseTrack(3));
+            Assert.AreSame(_screen.Track.RampsAndBoosts, _screen.RampsAndBoosts, "they move with the track");
+            AssertRampsOut(3);
+
+            _screen.ShowRampsAndBoosts(false);
+            Assert.IsNull(_screen.RampsAndBoosts);
+            AssertRampsOut(-1);
+        }
+
+        [UnityTest]
+        public IEnumerator ABoostPadAndARampOnTheOvalLaunchTheCarBackOntoTheRoad()
+        {
+            _screen.ShowRampsAndBoosts(true);
+            var extras = _screen.Track.RampsAndBoosts;
+            var ramp = extras.Ramps[0];
+            Vector3 forward = ramp.Forward.ToUnity();
+            Car.Place((ramp.Centre - ramp.Forward * 30f + ramp.Up).ToUnity(), Angles.Heading(ramp.Forward));
+            yield return new WaitForSeconds(0.3f);
+
+            int boostTier = 0;
+            float longestJump = 0f;
+            Car.BoostReleased += tier => boostTier = tier;
+            Car.Landed += seconds => longestJump = Mathf.Max(longestJump, seconds);
+            _input.Input = new CarInput(0f, 1f);
+            yield return WaitUntil(() => Vector3.Dot(Car.transform.position - ramp.Centre.ToUnity(), forward) > 40f, 5f);
+
+            Assert.AreEqual(RampsAndBoosts.PadBoostTier, boostTier, "the pad before the ramp boosts the car");
+            Assert.That(longestJump, Is.GreaterThan(0.4f), "the ramp throws the car into the air");
+            yield return new WaitForSeconds(0.3f);
+            Assert.IsTrue(Car.Grounded);
+            var position = Car.transform.position.ToCore();
+            var spline = _screen.Track.Spline;
+            var road = spline.SampleAtDistance(spline.FindNearestDistance(position));
+            var offset = position - road.Position;
+            Assert.That(Mathf.Abs(Vec3.Dot(offset, road.Right)), Is.LessThan(road.Width / 2f), "back on the road, not over a wall");
+            Assert.That(Vec3.Dot(offset, road.Up), Is.InRange(0f, 2f), "on the road, not under or above it");
+            Assert.That(Vector3.Dot(Car.transform.position - ramp.Centre.ToUnity(), forward), Is.GreaterThan(40f), "still going, not respawned");
+        }
+
+        [Test]
         public void ReplacingABodySwapsTheModelAndTheHandlingWithIt()
         {
             var car = CarFactory.Build("Spare car", Color.red, _screen.transform, haptics: false);
@@ -329,6 +379,27 @@ namespace CarRacer.Tests
         }
 
         private static bool IsDrawn(Renderer renderer) => renderer.enabled && renderer.gameObject.activeInHierarchy;
+
+        /// <summary>Asserts that only track <paramref name="track"/>'s ramps and pads are drawn and solid (-1 for none).</summary>
+        private void AssertRampsOut(int track)
+        {
+            var view = _screen.transform.Find("Ramps and boosts");
+            for (int i = 0; i < TrackCatalog.Count; i++)
+            {
+                string name = TrackCatalog.Layouts[i].Definition.DisplayName;
+                var root = view.Find(name);
+                Assert.IsNotNull(root, name);
+                foreach (var renderer in root.GetComponentsInChildren<Renderer>(true))
+                {
+                    Assert.AreEqual(i == track, IsDrawn(renderer), $"{renderer.name} on {name} with track {track} out");
+                }
+
+                foreach (var collider in root.GetComponentsInChildren<Collider>(true))
+                {
+                    Assert.AreEqual(i == track, collider.gameObject.activeInHierarchy, $"{collider.name} on {name} with track {track} out");
+                }
+            }
+        }
 
         /// <summary>Waits until <paramref name="done"/> or <paramref name="timeout"/> seconds have passed.</summary>
         private static IEnumerator WaitUntil(System.Func<bool> done, float timeout)

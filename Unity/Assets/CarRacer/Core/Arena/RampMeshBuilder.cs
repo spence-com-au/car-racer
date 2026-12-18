@@ -23,7 +23,7 @@ namespace CarRacer.Core.Arena
         }
 
         /// <summary>A fan of triangles over a convex face, with each vertex given the face's normal.</summary>
-        private static void AddFace(MeshData mesh, params Vec3[] corners)
+        internal static void AddFace(MeshData mesh, params Vec3[] corners)
         {
             int start = mesh.Vertices.Count;
             Vec3 normal = Vec3.Cross(corners[1] - corners[0], corners[2] - corners[0]).Normalized;

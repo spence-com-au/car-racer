@@ -18,13 +18,14 @@ namespace CarRacer.Core.Track
         public Vec3 Forward;
     }
 
-    /// <summary>Gameplay placements derived from a track's spline: checkpoints, start grid, item boxes.</summary>
+    /// <summary>Gameplay placements derived from a track's spline: checkpoints, start grid, item boxes, ramps and boost pads.</summary>
     public sealed class TrackLayout
     {
         public const float GridFirstRowOffset = 6f;
         public const float GridRowSpacing = 7f;
 
         private readonly float[] _checkpointDistances;
+        private readonly Lazy<RampsAndBoosts> _rampsAndBoosts;
 
         public TrackLayout(TrackDefinition definition)
         {
@@ -35,11 +36,16 @@ namespace CarRacer.Core.Track
             {
                 _checkpointDistances[i] = Spline.Length * i / definition.CheckpointCount;
             }
+
+            _rampsAndBoosts = new Lazy<RampsAndBoosts>(() => RampsAndBoosts.Place(this));
         }
 
         public TrackDefinition Definition { get; }
         public TrackSpline Spline { get; }
         public int CheckpointCount => _checkpointDistances.Length;
+
+        /// <summary>Where the track's ramps and boost pads go, for an event the host turns them on for; worked out on first use.</summary>
+        public RampsAndBoosts RampsAndBoosts => _rampsAndBoosts.Value;
 
         public float CheckpointDistance(int index) => _checkpointDistances[index];
 

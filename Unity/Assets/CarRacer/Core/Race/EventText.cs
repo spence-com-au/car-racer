@@ -30,7 +30,7 @@ namespace CarRacer.Core.Race
 
         /// <summary>
         /// What the next event will be: "Race, 3 laps, Canyon Hairpins" or "Grand Prix, 3 laps a race", and any rules
-        /// turned off.
+        /// turned off or silly extras on.
         /// </summary>
         public static string SettingsSummary(LobbySettings settings)
         {
@@ -139,7 +139,10 @@ namespace CarRacer.Core.Race
             }
         }
 
-        /// <summary>Only the rules that are off: "Rules: no damage, equal cars", or nothing.</summary>
+        /// <summary>
+        /// Only what differs from the default rules: the rules that are off and the silly extras that are on, as "Rules:
+        /// no damage, equal cars. Silly: ramps", or nothing.
+        /// </summary>
         public static string RulesNote(EventRules rules)
         {
             var off = new List<string>();
@@ -158,7 +161,24 @@ namespace CarRacer.Core.Race
                 off.Add("equal cars");
             }
 
-            return off.Count == 0 ? string.Empty : "Rules: " + string.Join(", ", off);
+            var silly = new List<string>();
+            if (rules.RampsAndBoosts)
+            {
+                silly.Add("ramps");
+            }
+
+            var notes = new List<string>();
+            if (off.Count > 0)
+            {
+                notes.Add("Rules: " + string.Join(", ", off));
+            }
+
+            if (silly.Count > 0)
+            {
+                notes.Add("Silly: " + string.Join(", ", silly));
+            }
+
+            return string.Join(". ", notes);
         }
     }
 }

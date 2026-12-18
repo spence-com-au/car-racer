@@ -32,6 +32,21 @@ namespace CarRacer.Core.Tests
             Assert.Equal(expected, EventCars.AreTrucks(mode, phase));
         }
 
+        [Theory]
+        [InlineData(GameMode.Race, RacePhase.Countdown, true, false, true)]
+        [InlineData(GameMode.Race, RacePhase.Racing, true, false, true)]
+        [InlineData(GameMode.Race, RacePhase.Results, true, false, true)]
+        [InlineData(GameMode.Race, RacePhase.Racing, false, true, false)]
+        [InlineData(GameMode.Sumo, RacePhase.Racing, true, true, false)]
+        [InlineData(GameMode.Monster, RacePhase.Racing, true, true, false)]
+        [InlineData(GameMode.Race, RacePhase.Lobby, true, false, false)]
+        [InlineData(GameMode.Sumo, RacePhase.Lobby, false, true, true)]
+        public void RampsAreOutForARaceThatHasThemAndInTheLobbyBeforeOne(GameMode mode, RacePhase phase, bool now, bool next, bool expected)
+        {
+            var rules = EventRules.Default.WithRampsAndBoosts(now);
+            Assert.Equal(expected, EventCars.RampsAndBoostsOut(mode, phase, rules, EventRules.Default.WithRampsAndBoosts(next)));
+        }
+
         [Fact]
         public void TrucksBumpHarderThanCars()
         {

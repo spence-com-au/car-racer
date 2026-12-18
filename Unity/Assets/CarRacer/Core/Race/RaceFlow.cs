@@ -667,6 +667,15 @@ namespace CarRacer.Core.Race
         /// <summary>Whether the cars are monster trucks in <paramref name="phase"/> of a <paramref name="mode"/> event: through Monster Jam, and cars again in the lobby.</summary>
         public static bool AreTrucks(GameMode mode, RacePhase phase) => mode == GameMode.Monster && phase != RacePhase.Lobby;
 
+        /// <summary>
+        /// Whether the track's ramps and boost pads are out (design doc §13) in <paramref name="phase"/> of a
+        /// <paramref name="mode"/> event played by <paramref name="rules"/>: through a race the host turned them on for,
+        /// and in the lobby when the next event's rules, <paramref name="next"/>, have them, to try them out while
+        /// everyone gets ready.
+        /// </summary>
+        public static bool RampsAndBoostsOut(GameMode mode, RacePhase phase, EventRules rules, EventRules next) =>
+            phase == RacePhase.Lobby ? next.RampsAndBoosts : mode == GameMode.Race && rules.RampsAndBoosts;
+
         /// <summary>How much more dramatic than the physics bumps are: a truck's, or else <paramref name="carExaggeration"/>.</summary>
         public static float BumpExaggeration(bool trucks, float carExaggeration) => trucks ? MonsterRules.BumpExaggeration : carExaggeration;
 
