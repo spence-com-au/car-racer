@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using CarRacer.Core.Arena;
+using CarRacer.Core.Bots;
 using CarRacer.Core.Net;
 using CarRacer.Core.Scoring;
 using CarRacer.Core.Session;
@@ -19,6 +20,9 @@ namespace CarRacer.Core.Race
             GameMode.Monster => "Monster Jam",
             _ => "Race",
         };
+
+        /// <summary>"Very easy", "Easy", "Normal" or "Hard".</summary>
+        public static string DifficultyName(BotDifficulty difficulty) => difficulty == BotDifficulty.VeryEasy ? "Very easy" : difficulty.ToString();
 
         /// <summary>The track's name for a race ("Canyon Hairpins"), or the arena's.</summary>
         public static string EventName(GameMode mode, int trackIndex) =>

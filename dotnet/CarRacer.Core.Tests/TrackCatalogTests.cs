@@ -5,6 +5,7 @@ using CarRacer.Core.Bots;
 using CarRacer.Core.Driving;
 using CarRacer.Core.Numerics;
 using CarRacer.Core.Race;
+using CarRacer.Core.Session;
 using CarRacer.Core.Track;
 using Xunit;
 
@@ -105,7 +106,7 @@ namespace CarRacer.Core.Tests
         [MemberData(nameof(Tracks))]
         public void BotsLapEveryTrackWithoutLeavingTheRoad(string id)
         {
-            foreach (var difficulty in new[] { BotDifficulty.Easy, BotDifficulty.Normal, BotDifficulty.Hard })
+            foreach (var difficulty in LobbySettings.BotDifficulties)
             {
                 var (seconds, margin) = DriveALap(Layout(id), difficulty);
                 Assert.True(seconds < 90f, $"{id} {difficulty}: lap took {seconds} s");

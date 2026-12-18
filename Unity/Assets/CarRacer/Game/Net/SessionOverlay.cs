@@ -635,7 +635,7 @@ namespace CarRacer.Game.Net
                 next.BotFill = LobbySettings.BotFills[(System.Array.IndexOf(LobbySettings.BotFills, next.BotFill) + 1) % LobbySettings.BotFills.Length];
                 _session.ChangeSettings(next);
             });
-            var difficulty = UiKit.Enabled(UiKit.Button(settings.BotDifficulty.ToString(), () =>
+            var difficulty = UiKit.Enabled(UiKit.Button(EventText.DifficultyName(settings.BotDifficulty), () =>
             {
                 var next = _session.Settings;
                 if (next.BotFill == 0)

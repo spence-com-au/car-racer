@@ -6,12 +6,17 @@ using CarRacer.Core.Track;
 
 namespace CarRacer.Core.Bots
 {
-    /// <summary>The host's choice of bot difficulty in the lobby (design doc §9). The values travel in network messages.</summary>
+    /// <summary>
+    /// The host's choice of bot difficulty in the lobby (design doc §9). The values travel in network messages and are
+    /// saved on the host, so a new one goes on the end; <see cref="Session.LobbySettings.BotDifficulties"/> puts them in
+    /// order.
+    /// </summary>
     public enum BotDifficulty : byte
     {
         Easy = 0,
         Normal = 1,
         Hard = 2,
+        VeryEasy = 3,
     }
 
     /// <summary>What difficulty changes about a bot (design doc §9): top speed, how hard it corners, how far it wanders off its line, and how quickly it uses items.</summary>
@@ -33,6 +38,8 @@ namespace CarRacer.Core.Bots
         {
             switch (difficulty)
             {
+                case BotDifficulty.VeryEasy:
+                    return new BotSkill { TopSpeedFactor = 0.6f, CornerAcceleration = 7f, Wander = 2.5f, ItemDelaySeconds = 5f };
                 case BotDifficulty.Easy:
                     return new BotSkill { TopSpeedFactor = 0.82f, CornerAcceleration = 10f, Wander = 2f, ItemDelaySeconds = 2.5f };
                 case BotDifficulty.Hard:

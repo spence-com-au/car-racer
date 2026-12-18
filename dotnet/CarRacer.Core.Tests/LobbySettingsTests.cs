@@ -22,16 +22,29 @@ namespace CarRacer.Core.Tests
         }
 
         [Fact]
-        public void TheBotButtonStepsThroughEveryDifficultyAndWraps()
+        public void TheBotButtonStepsThroughEveryDifficultyEasiestFirstAndWraps()
         {
-            var difficulty = BotDifficulty.Easy;
-            foreach (BotDifficulty expected in Enum.GetValues(typeof(BotDifficulty)))
+            var difficulty = BotDifficulty.VeryEasy;
+            foreach (var expected in new[] { BotDifficulty.Easy, BotDifficulty.Normal, BotDifficulty.Hard, BotDifficulty.VeryEasy })
             {
-                Assert.Equal(expected, difficulty);
                 difficulty = LobbySettings.NextDifficulty(difficulty);
+                Assert.Equal(expected, difficulty);
+            }
+        }
+
+        [Fact]
+        public void CleaningKeepsEveryDifficultyAndResetsAnUnknownOneToNormal()
+        {
+            foreach (BotDifficulty difficulty in Enum.GetValues(typeof(BotDifficulty)))
+            {
+                var settings = LobbySettings.Default;
+                settings.BotDifficulty = difficulty;
+                Assert.Equal(difficulty, settings.Clean().BotDifficulty);
             }
 
-            Assert.Equal(BotDifficulty.Easy, difficulty);
+            var unknown = LobbySettings.Default;
+            unknown.BotDifficulty = (BotDifficulty)99;
+            Assert.Equal(BotDifficulty.Normal, unknown.Clean().BotDifficulty);
         }
     }
 }
