@@ -200,6 +200,29 @@ namespace CarRacer.Core.Tests
         }
 
         [Fact]
+        public void EveryRaceOfACupRunsTheLobbyLaps()
+        {
+            Choose(cup: 1, laps: 2);
+            _rules.RunCommand(LobbyCommand.Start);
+            Assert.Equal(2, _race.LapCount);
+            FinishRace();
+
+            _rules.RunCommand(LobbyCommand.NextEvent);
+            Assert.Equal(Cups.GrandPrix.Events[1].TrackIndex, _race.TrackIndex);
+            Assert.Equal(2, _race.LapCount);
+        }
+
+        [Fact]
+        public void AResumedCupRunsTheLapsTheLobbyShowsThen()
+        {
+            LeaveACupAndRestart();
+            Choose(cup: 1, laps: 5);
+            _rules.RunCommand(LobbyCommand.ResumeSavedCup);
+            Assert.Same(Cups.GrandPrix, _rules.Run.Cup);
+            Assert.Equal(5, _race.LapCount);
+        }
+
+        [Fact]
         public void TheLeaderPausesAndSkipsTheWaitBetweenEvents()
         {
             Choose(cup: 1);

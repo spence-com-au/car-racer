@@ -393,7 +393,13 @@ namespace CarRacer.Game.Net
                 }
 
                 _cup.AddLobbyChoice(content);
-                if (!settings.CupChosen)
+                if (settings.CupChosen)
+                {
+                    var laps = UiKit.Row();
+                    AddLaps(laps);
+                    content.Add(laps);
+                }
+                else
                 {
                     AddSingleEventSettings(content);
                 }
@@ -532,24 +538,7 @@ namespace CarRacer.Game.Net
             row.Add(UiKit.Space(12f));
             if (settings.Mode == GameMode.Race)
             {
-                var laps = UiKit.Body($"Laps: {settings.Laps}");
-                laps.style.width = 130f;
-                row.Add(laps);
-                var fewer = UiKit.Button("-", () => Change(s =>
-                {
-                    s.Laps = Mathf.Max(1, s.Laps - 1);
-                    return s;
-                }));
-                fewer.style.width = 80f;
-                row.Add(fewer);
-                row.Add(UiKit.Space(8f));
-                var more = UiKit.Button("+", () => Change(s =>
-                {
-                    s.Laps = Mathf.Min(LobbySettings.MaxLaps, s.Laps + 1);
-                    return s;
-                }));
-                more.style.width = 80f;
-                row.Add(more);
+                AddLaps(row);
             }
             else
             {
@@ -600,6 +589,28 @@ namespace CarRacer.Game.Net
             }
 
             panel.Add(voteRow);
+        }
+
+        /// <summary>The leader's laps, for a single race or every race of a cup, with fewer and more buttons.</summary>
+        private void AddLaps(VisualElement row)
+        {
+            void Change(int count)
+            {
+                var next = _session.Settings;
+                next.Laps = Mathf.Clamp(count, 1, LobbySettings.MaxLaps);
+                _session.ChangeSettings(next);
+            }
+
+            var label = UiKit.Body($"Laps: {_session.Settings.Laps}");
+            label.style.width = 130f;
+            row.Add(label);
+            var fewer = UiKit.Button("-", () => Change(_session.Settings.Laps - 1));
+            fewer.style.width = 80f;
+            row.Add(fewer);
+            row.Add(UiKit.Space(8f));
+            var more = UiKit.Button("+", () => Change(_session.Settings.Laps + 1));
+            more.style.width = 80f;
+            row.Add(more);
         }
 
         /// <summary>

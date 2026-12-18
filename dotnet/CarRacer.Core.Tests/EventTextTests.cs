@@ -64,13 +64,17 @@ namespace CarRacer.Core.Tests
             settings.Rules = new EventRules(false, true, true);
             Assert.Equal("Sumo. Rules: no damage", EventText.SettingsSummary(settings));
             settings.Cup = 1;
-            Assert.Equal(Scoring.Cups.All[0].Name + ". Rules: no damage", EventText.SettingsSummary(settings));
+            string cup = Scoring.Cups.All[0].Name;
+            Assert.Equal(cup + ", 3 laps a race. Rules: no damage", EventText.SettingsSummary(settings));
+            settings.Laps = 1;
+            Assert.Equal(cup + ", 1 lap a race. Rules: no damage", EventText.SettingsSummary(settings));
 
             // An out-of-range cup and track fall back to the first track in a plain race.
             settings.Cup = 99;
             settings.Mode = GameMode.Race;
             settings.Track = -5;
             settings.Rules = EventRules.Default;
+            settings.Laps = 3;
             Assert.Equal("Race, 3 laps, Pebble Oval", EventText.SettingsSummary(settings));
             settings.Laps = 1;
             Assert.Equal("Race, 1 lap, Pebble Oval", EventText.SettingsSummary(settings));

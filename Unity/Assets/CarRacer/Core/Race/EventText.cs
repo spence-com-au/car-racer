@@ -24,14 +24,18 @@ namespace CarRacer.Core.Race
         public static string EventName(GameMode mode, int trackIndex) =>
             mode == GameMode.Race ? TrackCatalog.Layouts[TrackCatalog.Clamp(trackIndex)].Definition.DisplayName : ModeName(mode);
 
-        /// <summary>What the next event will be: "Race, 3 laps, Canyon Hairpins" or the cup, and any rules turned off.</summary>
+        /// <summary>
+        /// What the next event will be: "Race, 3 laps, Canyon Hairpins" or "Grand Prix, 3 laps a race", and any rules
+        /// turned off.
+        /// </summary>
         public static string SettingsSummary(LobbySettings settings)
         {
             settings = settings.Clean();
+            string laps = $"{settings.Laps} {(settings.Laps == 1 ? "lap" : "laps")}";
             string what = settings.CupChosen
-                ? Cups.All[settings.Cup - 1].Name
+                ? $"{Cups.All[settings.Cup - 1].Name}, {laps} a race"
                 : settings.Mode == GameMode.Race
-                    ? $"Race, {settings.Laps} {(settings.Laps == 1 ? "lap" : "laps")}, {EventName(GameMode.Race, settings.Track)}"
+                    ? $"Race, {laps}, {EventName(GameMode.Race, settings.Track)}"
                     : ModeName(settings.Mode);
             string rules = RulesNote(settings.Rules);
             return rules.Length == 0 ? what : what + ". " + rules;

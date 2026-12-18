@@ -3,7 +3,7 @@ using CarRacer.Core.Arena;
 
 namespace CarRacer.Core.Scoring
 {
-    /// <summary>One event of a cup: a race on a track, or an arena.</summary>
+    /// <summary>One event of a cup: a race on a track, or an arena. A race runs the lobby's laps.</summary>
     public struct CupEvent
     {
         public GameMode Mode;
@@ -11,11 +11,9 @@ namespace CarRacer.Core.Scoring
         /// <summary>The track, for a race (an index into the game's track list).</summary>
         public int TrackIndex;
 
-        public int Laps;
+        public static CupEvent Race(int trackIndex) => new CupEvent { Mode = GameMode.Race, TrackIndex = trackIndex };
 
-        public static CupEvent Race(int trackIndex, int laps = 3) => new CupEvent { Mode = GameMode.Race, TrackIndex = trackIndex, Laps = laps };
-
-        public static CupEvent ArenaEvent(GameMode mode) => new CupEvent { Mode = mode, Laps = 1 };
+        public static CupEvent ArenaEvent(GameMode mode) => new CupEvent { Mode = mode };
     }
 
     /// <summary>A named series of events scored with a <see cref="Championship"/> (design doc §10).</summary>

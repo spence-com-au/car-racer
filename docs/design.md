@@ -520,12 +520,16 @@ looks like an item box) and **Seeker** (hunts the leader).
 - Points for 1st to 6th: **10 / 8 / 6 / 4 / 2 / 1**, the same for races and arenas. Arena order is last car standing
   first, then reverse elimination order.
 - **Reverse grid** (leader starts last) is on by default as a host toggle.
+- **Laps** are the lobby's, 1–9 and 3 by default as for a single race, and every race of the cup runs them; the arenas
+  have none. They hold for the whole cup: settings are frozen from an event's start until the lobby reopens, and the
+  next event starts straight from the results. A cup that is left and resumed runs the laps the lobby shows then, so the
+  save keeps none.
 - Tiebreaks: most wins, then best finish in the latest event, then name.
 - Between events: a standings screen and a 10 s auto-advance that the host can pause. Built (`CupPanel`): the host's
-  lobby cycles **Event: single / Grand Prix / Mixed Cup**, with a reverse-grid toggle and **Resume** for a saved cup
-  (both remembered; the save lives in PlayerPrefs). The results screen shows the cup table beside the results with the
-  countdown; the host gets Pause/Resume, Next event and Leave cup (which keeps the save), and Back to lobby once the cup
-  is won. Cars start on their grid order's slot.
+  lobby cycles **Event: single / Grand Prix / Mixed Cup**, with the laps, a reverse-grid toggle and **Resume** for a
+  saved cup (all remembered; the save lives in PlayerPrefs). The results screen shows the cup table beside the results
+  with the countdown; the host gets Pause/Resume, Next event and Leave cup (which keeps the save), and Back to lobby
+  once the cup is won. Cars start on their grid order's slot.
 - The host **auto-saves after every event**; a dead session can be **resumed**, and players reclaim their points by name
   (ignoring case and spaces at the ends). Names are unique within a lobby (`LobbyRoster` numbers a taken name, "Sam 2",
   and bots skip names people have); device ids aren't needed on a LAN of friends.
@@ -589,8 +593,8 @@ looks like an item box) and **Seeker** (hunts the leader).
 ## 13. Tracks, arenas and art
 
 - **Tracks are data**: `TrackDefinition` holds closed-spline control points with width, banking and elevation, plus
-  checkpoint count and item box rows. Laps belong to the event (`LobbySettings`, `CupEvent`), not the track. The
-  built-in tracks are defined in code (`SampleTracks`) so `dotnet test` can check them; the fields stay
+  checkpoint count and item box rows. Laps belong to the lobby (`LobbySettings`), for a single race or a cup, not the
+  track. The built-in tracks are defined in code (`SampleTracks`) so `dotnet test` can check them; the fields stay
   `JsonUtility`-friendly for track files later.
 - **Everything else is generated** from it: road and wall meshes (`RoadMeshBuilder`), checkpoint gates, start grid (two
   staggered columns behind the line), item box positions and the bot racing line (`TrackLayout`). Arenas will work the
