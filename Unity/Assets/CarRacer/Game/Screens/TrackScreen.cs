@@ -244,11 +244,14 @@ namespace CarRacer.Game.Screens
             var race = _session != null ? _session.Race : null;
             if (race != null)
             {
-                ShowRampsAndBoosts(EventCars.RampsAndBoostsOut(race.Mode, race.Phase, race.Rules, _session.Settings.Rules));
+                var next = _session.Settings.Rules;
+                ShowRampsAndBoosts(EventCars.RampsAndBoostsOut(race.Mode, race.Phase, race.Rules, next));
             }
         }
 
-        /// <summary>This phone's own car takes a boost from any pad it is on; the host's bots ride them in <c>BotCars</c>.</summary>
+        /// <summary>
+        /// This phone's own car takes a boost from any pad it is on; the host's bots ride them in <c>BotCars</c>.
+        /// </summary>
         private void FixedUpdate()
         {
             if (Car != null)

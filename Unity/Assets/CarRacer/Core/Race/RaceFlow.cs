@@ -669,8 +669,8 @@ namespace CarRacer.Core.Race
 
         /// <summary>
         /// Whether the track's ramps and boost pads are out (design doc §13) in <paramref name="phase"/> of a
-        /// <paramref name="mode"/> event played by <paramref name="rules"/>: through a race the host turned them on for,
-        /// and in the lobby when the next event's rules, <paramref name="next"/>, have them, to try them out while
+        /// <paramref name="mode"/> event played by <paramref name="rules"/>: through a race the host turned them on
+        /// for, and in the lobby when the next event's rules, <paramref name="next"/>, have them, to try them out while
         /// everyone gets ready.
         /// </summary>
         public static bool RampsAndBoostsOut(GameMode mode, RacePhase phase, EventRules rules, EventRules next) =>

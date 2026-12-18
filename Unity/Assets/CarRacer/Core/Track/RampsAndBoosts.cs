@@ -27,8 +27,9 @@ namespace CarRacer.Core.Track
     }
 
     /// <summary>
-    /// An invisible fence <see cref="RampsAndBoosts.FenceHeight"/> tall, standing on a wall where cars land from a ramp,
-    /// so a car that takes off at an angle comes down on the road rather than outside the walls, where it would be stuck.
+    /// An invisible fence <see cref="RampsAndBoosts.FenceHeight"/> tall, standing on a wall where cars land from a
+    /// ramp, so a car that takes off at an angle comes down on the road rather than outside the walls, where it would
+    /// be stuck.
     /// </summary>
     public struct CatchFence
     {
@@ -39,12 +40,12 @@ namespace CarRacer.Core.Track
     }
 
     /// <summary>
-    /// The silly extras a host can put on the tracks (design doc §13): kicker ramps to jump off and boost pads that give
-    /// a car a boost as it drives over them. A ramp goes in the middle of the road where it is straight enough to line
-    /// up on and the road beyond bends gently enough to land on, with a pad before it to boost into the jump; more pads
-    /// go to one side of other straight stretches. All of them keep clear of the start, of the item boxes and of any
-    /// other stretch of road (a crossing, a hairpin's other side). The placement is the same every time, so every phone
-    /// builds the same ones.
+    /// The silly extras a host can put on the tracks (design doc §13): kicker ramps to jump off and boost pads that
+    /// give a car a boost as it drives over them. A ramp goes in the middle of the road where it is straight enough to
+    /// line up on and the road beyond bends gently enough to land on, with a pad before it to boost into the jump; more
+    /// pads go to one side of other straight stretches. All of them keep clear of the start, of the item boxes and of
+    /// any other stretch of road (a crossing, a hairpin's other side). The placement is the same every time, so every
+    /// phone builds the same ones.
     /// </summary>
     public sealed class RampsAndBoosts
     {
@@ -54,19 +55,27 @@ namespace CarRacer.Core.Track
         public const float PadLength = 5f;
         public const float PadWidth = 4f;
 
-        /// <summary>A pad tops the car's boost up to this tier of a drift boost's, for as long as it is on it and that tier's duration after.</summary>
+        /// <summary>
+        /// A pad tops the car's boost up to this tier of a drift boost's, for as long as it is on it and that tier's
+        /// duration after.
+        /// </summary>
         public const int PadBoostTier = 2;
 
         /// <summary>How tall a <see cref="CatchFence"/> stands above its wall.</summary>
         public const float FenceHeight = 5f;
 
-        /// <summary>A pad reaches a car whose centre is this far beyond its sides, as the car is wider than a point.</summary>
+        /// <summary>
+        /// A pad reaches a car whose centre is this far beyond its sides, as the car is wider than a point.
+        /// </summary>
         public const float PadReach = 0.3f;
 
         /// <summary>How far apart along the road the spots are judged.</summary>
         private const float Step = 2f;
 
-        /// <summary>Clear of the start line ahead of it, and of the grid (three rows of two, <see cref="TrackLayout.StartGrid"/>) behind it.</summary>
+        /// <summary>
+        /// Clear of the start line ahead of it, and of the grid (three rows of two,
+        /// <see cref="TrackLayout.StartGrid"/>) behind it.
+        /// </summary>
         private const float StartAhead = 12f;
 
         private const float GridBehind = 40f;
@@ -77,25 +86,32 @@ namespace CarRacer.Core.Track
         /// <summary>How far either side of a spot the road's turn is measured over.</summary>
         private const float BendSpan = 8f;
 
-        /// <summary>Where a ramp or pad goes: no more turn, slope (rise per metre) or bank (rise per metre across) than these.</summary>
+        /// <summary>
+        /// Where a ramp or pad goes: no more turn, slope (rise per metre) or bank (rise per metre across) than these.
+        /// </summary>
         private const float PlainTurnDegrees = 6f;
 
         private const float PlainSlope = 0.06f;
         private const float PlainBank = 0.1f;
 
-        /// <summary>Where a jump lands, the road can bend and slope more, as the fences catch a car that drifts wide.</summary>
+        /// <summary>
+        /// Where a jump lands, the road can bend and slope more, as the fences catch a car that drifts wide.
+        /// </summary>
         private const float LandingTurnDegrees = 9f;
 
         private const float LandingSlope = 0.12f;
 
-        /// <summary>Another stretch of road (further away along the lap than <see cref="OtherRoadAlong"/>) keeps this far beyond both roads' edges.</summary>
+        /// <summary>
+        /// Another stretch of road (further away along the lap than <see cref="OtherRoadAlong"/>) keeps this far beyond
+        /// both roads' edges.
+        /// </summary>
         private const float OtherRoadClear = 15f;
 
         private const float OtherRoadAlong = 50f;
 
         /// <summary>
-        /// A ramp needs this much plain road before its foot, and this much to land on after its lip: a car at top speed
-        /// comes down about 13 m on, and one boosting about 20 m.
+        /// A ramp needs this much plain road before its foot, and this much to land on after its lip: a car at top
+        /// speed comes down about 13 m on, and one boosting about 20 m.
         /// </summary>
         private const float RunUp = 12f;
 
@@ -126,7 +142,9 @@ namespace CarRacer.Core.Track
         {
         }
 
-        /// <summary>The ramps, by their foot: each runs <see cref="RampLength"/> forward and rises <see cref="RampHeight"/>.</summary>
+        /// <summary>
+        /// The ramps, by their foot: each runs <see cref="RampLength"/> forward and rises <see cref="RampHeight"/>.
+        /// </summary>
         public IReadOnlyList<RoadSpot> Ramps => _ramps;
 
         public IReadOnlyList<RoadSpot> Pads => _pads;
@@ -198,7 +216,9 @@ namespace CarRacer.Core.Track
             return placed;
         }
 
-        /// <summary>The index of the pad a car whose sphere is centred at <paramref name="position"/> is on, or -1.</summary>
+        /// <summary>
+        /// The index of the pad a car whose sphere is centred at <paramref name="position"/> is on, or -1.
+        /// </summary>
         public int PadAt(Vec3 position)
         {
             for (int i = 0; i < _pads.Count; i++)
@@ -231,7 +251,10 @@ namespace CarRacer.Core.Track
             public bool Landable;
         }
 
-        /// <summary>Every <see cref="Step"/> metres round the lap, whether a ramp or pad can go there and whether a jump can land there.</summary>
+        /// <summary>
+        /// Every <see cref="Step"/> metres round the lap, whether a ramp or pad can go there and whether a jump can
+        /// land there.
+        /// </summary>
         private static Spot[] Judge(TrackSpline spline, float[] boxRows)
         {
             var road = spline.SampleEvenly(4f);
@@ -363,7 +386,10 @@ namespace CarRacer.Core.Track
             return true;
         }
 
-        /// <summary>A ramp up from the middle of the road at <paramref name="foot"/>, and the fences over both walls from there to well past where it lands.</summary>
+        /// <summary>
+        /// A ramp up from the middle of the road at <paramref name="foot"/>, and the fences over both walls from there
+        /// to well past where it lands.
+        /// </summary>
         private void AddRamp(TrackSpline spline, TrackSample foot, float wallHeight)
         {
             _ramps.Add(RoadSpot.At(foot, 0f));

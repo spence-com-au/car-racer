@@ -41,10 +41,12 @@ namespace CarRacer.Core.Tests
         [InlineData(GameMode.Monster, RacePhase.Racing, true, true, false)]
         [InlineData(GameMode.Race, RacePhase.Lobby, true, false, false)]
         [InlineData(GameMode.Sumo, RacePhase.Lobby, false, true, true)]
-        public void RampsAreOutForARaceThatHasThemAndInTheLobbyBeforeOne(GameMode mode, RacePhase phase, bool now, bool next, bool expected)
+        public void RampsAreOutForARaceThatHasThemAndInTheLobbyBeforeOne(
+            GameMode mode, RacePhase phase, bool now, bool next, bool expected)
         {
             var rules = EventRules.Default.WithRampsAndBoosts(now);
-            Assert.Equal(expected, EventCars.RampsAndBoostsOut(mode, phase, rules, EventRules.Default.WithRampsAndBoosts(next)));
+            var nextRules = EventRules.Default.WithRampsAndBoosts(next);
+            Assert.Equal(expected, EventCars.RampsAndBoostsOut(mode, phase, rules, nextRules));
         }
 
         [Fact]

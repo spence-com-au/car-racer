@@ -36,7 +36,9 @@ namespace CarRacer.Core.Race
         /// <summary>Each body keeps its top speed, steering and acceleration ratings; off, every car drives the same.</summary>
         public bool CarStats { get; }
 
-        /// <summary>The tracks have ramps to jump off and boost pads to drive over (design doc §13; races only).</summary>
+        /// <summary>
+        /// The tracks have ramps to jump off and boost pads to drive over (design doc §13; races only).
+        /// </summary>
         public bool RampsAndBoosts { get; }
 
         /// <summary>
@@ -65,9 +67,10 @@ namespace CarRacer.Core.Race
         /// silly extras, which start off, as a bit for on.
         /// </summary>
         public byte ToByte() =>
-            (byte)((Damage ? 0 : NoDamage) | (Items ? 0 : NoItems) | (CarStats ? 0 : NoCarStats) | (RampsAndBoosts ? WithRamps : 0));
+            (byte)((Damage ? 0 : NoDamage) | (Items ? 0 : NoItems) | (CarStats ? 0 : NoCarStats)
+                | (RampsAndBoosts ? WithRamps : 0));
 
-        public static EventRules FromByte(byte value) =>
-            new EventRules((value & NoDamage) == 0, (value & NoItems) == 0, (value & NoCarStats) == 0, (value & WithRamps) != 0);
+        public static EventRules FromByte(byte value) => new EventRules(
+            (value & NoDamage) == 0, (value & NoItems) == 0, (value & NoCarStats) == 0, (value & WithRamps) != 0);
     }
 }

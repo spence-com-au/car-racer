@@ -6,12 +6,14 @@ namespace CarRacer.Core.Track
 {
     /// <summary>
     /// Builds a track's <see cref="RampsAndBoosts"/> meshes, each in the road's frame so it lies flush on a banked or
-    /// sloping road: the ramps as one mesh (one draw call and one collider), and the pads as a strip just above the road
-    /// with three chevrons on it pointing the way to go, each in one mesh for all the pads.
+    /// sloping road: the ramps as one mesh (one draw call and one collider), and the pads as a strip just above the
+    /// road with three chevrons on it pointing the way to go, each in one mesh for all the pads.
     /// </summary>
     public static class RampsAndBoostsMeshBuilder
     {
-        /// <summary>How far above the road a pad's strip and its chevrons sit, so neither flickers into the surface below.</summary>
+        /// <summary>
+        /// How far above the road a pad's strip and its chevrons sit, so neither flickers into the surface below.
+        /// </summary>
         public const float StripLift = 0.03f;
 
         public const float ChevronLift = 0.05f;
@@ -21,13 +23,17 @@ namespace CarRacer.Core.Track
 
         private const int Chevrons = 3;
 
-        /// <summary>A chevron's arms reach this far across the strip, rise this far along it, and are this thick.</summary>
+        /// <summary>
+        /// A chevron's arms reach this far across the strip, rise this far along it, and are this thick.
+        /// </summary>
         private const float ChevronHalfWidth = 1.4f;
 
         private const float ChevronRise = 1f;
         private const float ChevronThickness = 0.45f;
 
-        /// <summary>Each ramp a wedge: the slope up to the lip, a back square to the road and two triangular sides; flat-shaded.</summary>
+        /// <summary>
+        /// Each ramp a wedge: the slope up to the lip, a back square to the road and two triangular sides; flat-shaded.
+        /// </summary>
         public static MeshData Ramps(IEnumerable<RoadSpot> ramps)
         {
             var mesh = new MeshData();
@@ -52,7 +58,8 @@ namespace CarRacer.Core.Track
             var chevrons = new MeshData();
             foreach (var pad in pads)
             {
-                Vec3 At(float across, float along, float lift) => pad.Centre + pad.Right * across + pad.Forward * along + pad.Up * lift;
+                Vec3 At(float across, float along, float lift) =>
+                    pad.Centre + pad.Right * across + pad.Forward * along + pad.Up * lift;
 
                 float halfLength = RampsAndBoosts.PadLength / 2f;
                 float halfWidth = RampsAndBoosts.PadWidth / 2f;

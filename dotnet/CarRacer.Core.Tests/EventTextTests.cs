@@ -22,7 +22,8 @@ namespace CarRacer.Core.Tests
             Assert.Equal(string.Empty, EventText.RulesNote(EventRules.Default));
             Assert.Equal("Rules: no items", EventText.RulesNote(new EventRules(true, false, true)));
             Assert.Equal("Silly: ramps", EventText.RulesNote(EventRules.Default.WithRampsAndBoosts(true)));
-            Assert.Equal("Rules: no damage, equal cars. Silly: ramps", EventText.RulesNote(new EventRules(false, true, false, rampsAndBoosts: true)));
+            var silly = new EventRules(false, true, false, rampsAndBoosts: true);
+            Assert.Equal("Rules: no damage, equal cars. Silly: ramps", EventText.RulesNote(silly));
         }
 
         [Fact]

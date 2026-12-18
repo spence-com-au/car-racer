@@ -8,7 +8,10 @@ namespace CarRacer.Core.Tests
 {
     public class RampsAndBoostsTests
     {
-        /// <summary>Gravity on a car in the air: the physics engine's plus the game's extra pull (<c>CarController.ExtraGravity</c>).</summary>
+        /// <summary>
+        /// Gravity on a car in the air: the physics engine's plus the game's extra pull
+        /// (<c>CarController.ExtraGravity</c>).
+        /// </summary>
         private const float CarGravity = 9.81f + 12f;
 
         public static TheoryData<int> Tracks()
@@ -65,9 +68,11 @@ namespace CarRacer.Core.Tests
             {
                 var road = layout.Spline.SampleAtDistance(layout.Spline.FindNearestDistance(spot.Centre));
                 var offset = spot.Centre - road.Position;
-                Assert.True(Math.Abs(Vec3.Dot(offset, road.Up)) < 0.05f, $"{layout.Definition.Id}: {spot.Centre} is off the surface");
-                Assert.True(Math.Abs(Vec3.Dot(offset, road.Right)) + halfWidth <= road.Width / 2f - 1f, $"{layout.Definition.Id}: {spot.Centre} overhangs the road");
-                Assert.True(Vec3.Dot(spot.Forward, road.Forward) > 0.99f, $"{layout.Definition.Id}: {spot.Centre} faces off the road");
+                string where = $"{layout.Definition.Id}: {spot.Centre}";
+                Assert.True(Math.Abs(Vec3.Dot(offset, road.Up)) < 0.05f, $"{where} is off the surface");
+                float outer = Math.Abs(Vec3.Dot(offset, road.Right)) + halfWidth;
+                Assert.True(outer <= road.Width / 2f - 1f, $"{where} overhangs the road");
+                Assert.True(Vec3.Dot(spot.Forward, road.Forward) > 0.99f, $"{where} faces off the road");
             }
         }
 
@@ -78,20 +83,24 @@ namespace CarRacer.Core.Tests
             var layout = TrackCatalog.Layouts[track];
             var extras = layout.RampsAndBoosts;
             var spots = extras.Ramps.Concat(extras.Pads).Select(s => s.Centre).ToList();
+            string id = layout.Definition.Id;
             foreach (var slot in layout.StartGrid(6))
             {
-                Assert.All(spots, spot => Assert.False(Vec3.WithinFlat(spot, slot.Position, 10f), $"{layout.Definition.Id}: {spot} is on the grid"));
+                Assert.All(spots, spot =>
+                    Assert.False(Vec3.WithinFlat(spot, slot.Position, 10f), $"{id}: {spot} is on the grid"));
             }
 
             foreach (var box in layout.ItemBoxPositions())
             {
-                Assert.All(spots, spot => Assert.False(Vec3.WithinFlat(spot, box, 8f), $"{layout.Definition.Id}: {spot} is under an item box"));
+                Assert.All(spots, spot =>
+                    Assert.False(Vec3.WithinFlat(spot, box, 8f), $"{id}: {spot} is under an item box"));
             }
         }
 
         /// <summary>
-        /// A car leaving each ramp's lip, at top speed or boosting (the pad before it and a top drift boost), lands on the
-        /// road it left: a ramp turns some of the car's speed upward as its slope does, and the car flies on along the ramp.
+        /// A car leaving each ramp's lip, at top speed or boosting (the pad before it and a top drift boost), lands on
+        /// the road it left: a ramp turns some of the car's speed upward as its slope does, and the car flies on along
+        /// the ramp.
         /// </summary>
         [Theory]
         [MemberData(nameof(Tracks))]
@@ -110,10 +119,12 @@ namespace CarRacer.Core.Tests
                     float height = lip.Y - ground;
                     float seconds = (climb + MathF.Sqrt(climb * climb + 2f * CarGravity * height)) / CarGravity;
                     var landing = lip + ramp.Forward.Flattened.Normalized * (speed * seconds);
-                    float along = layout.Spline.FindNearestDistance(landing, layout.Spline.FindNearestDistance(ramp.Centre));
+                    float near = layout.Spline.FindNearestDistance(ramp.Centre);
+                    float along = layout.Spline.FindNearestDistance(landing, near);
                     var road = layout.Spline.SampleAtDistance(along);
                     float across = Math.Abs(Vec3.Dot(landing - road.Position, road.Right));
-                    Assert.True(across < road.Width / 2f - 1f, $"{layout.Definition.Id}: a jump at {speed} m/s lands {across:0.0} m out");
+                    string jump = $"{layout.Definition.Id}: a jump at {speed} m/s lands {across:0.0} m out";
+                    Assert.True(across < road.Width / 2f - 1f, jump);
                 }
             }
         }
@@ -154,8 +165,9 @@ namespace CarRacer.Core.Tests
             var pad = extras.Pads[0];
             var car = pad.Centre + pad.Up * 0.6f;
             Assert.Equal(0, extras.PadAt(car));
-            Assert.Equal(0, extras.PadAt(car + pad.Right * (RampsAndBoosts.PadWidth / 2f + RampsAndBoosts.PadReach - 0.05f)));
-            Assert.Equal(-1, extras.PadAt(car + pad.Right * (RampsAndBoosts.PadWidth / 2f + RampsAndBoosts.PadReach + 0.05f)));
+            float edge = RampsAndBoosts.PadWidth / 2f + RampsAndBoosts.PadReach;
+            Assert.Equal(0, extras.PadAt(car + pad.Right * (edge - 0.05f)));
+            Assert.Equal(-1, extras.PadAt(car + pad.Right * (edge + 0.05f)));
             Assert.Equal(-1, extras.PadAt(car + pad.Forward * (RampsAndBoosts.PadLength / 2f + 0.05f)));
             Assert.Equal(-1, extras.PadAt(car + pad.Up * 3f));
         }
@@ -187,7 +199,8 @@ namespace CarRacer.Core.Tests
             Assert.Equal(6 * extras.Ramps.Count, mesh.TriangleCount);
             var ramp = extras.Ramps[0];
             var slope = Enumerable.Range(0, 4).Select(i => mesh.Vertices[i]).ToList();
-            Assert.All(Enumerable.Range(0, 4), i => Assert.True(Vec3.Dot(mesh.Normals[i], ramp.Up) > 0.9f && Vec3.Dot(mesh.Normals[i], ramp.Forward) < 0f));
+            Assert.All(Enumerable.Range(0, 4), i =>
+                Assert.True(Vec3.Dot(mesh.Normals[i], ramp.Up) > 0.9f && Vec3.Dot(mesh.Normals[i], ramp.Forward) < 0f));
             Assert.Equal(ramp.Centre.Y + RampsAndBoosts.RampHeight, slope.Max(v => v.Y), 1);
             Assert.Equal(ramp.Centre.Y - RampsAndBoostsMeshBuilder.RampSink, slope.Min(v => v.Y), 1);
         }

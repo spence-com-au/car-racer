@@ -306,7 +306,8 @@ namespace CarRacer.Tests
             Car.BoostReleased += tier => boostTier = tier;
             Car.Landed += seconds => longestJump = Mathf.Max(longestJump, seconds);
             _input.Input = new CarInput(0f, 1f);
-            yield return WaitUntil(() => Vector3.Dot(Car.transform.position - ramp.Centre.ToUnity(), forward) > 40f, 5f);
+            float Past() => Vector3.Dot(Car.transform.position - ramp.Centre.ToUnity(), forward);
+            yield return WaitUntil(() => Past() > 40f, 5f);
 
             Assert.AreEqual(RampsAndBoosts.PadBoostTier, boostTier, "the pad before the ramp boosts the car");
             Assert.That(longestJump, Is.GreaterThan(0.4f), "the ramp throws the car into the air");
@@ -316,9 +317,10 @@ namespace CarRacer.Tests
             var spline = _screen.Track.Spline;
             var road = spline.SampleAtDistance(spline.FindNearestDistance(position));
             var offset = position - road.Position;
-            Assert.That(Mathf.Abs(Vec3.Dot(offset, road.Right)), Is.LessThan(road.Width / 2f), "back on the road, not over a wall");
+            float across = Mathf.Abs(Vec3.Dot(offset, road.Right));
+            Assert.That(across, Is.LessThan(road.Width / 2f), "back on the road, not over a wall");
             Assert.That(Vec3.Dot(offset, road.Up), Is.InRange(0f, 2f), "on the road, not under or above it");
-            Assert.That(Vector3.Dot(Car.transform.position - ramp.Centre.ToUnity(), forward), Is.GreaterThan(40f), "still going, not respawned");
+            Assert.That(Past(), Is.GreaterThan(40f), "still going, not respawned");
         }
 
         [Test]
@@ -380,7 +382,9 @@ namespace CarRacer.Tests
 
         private static bool IsDrawn(Renderer renderer) => renderer.enabled && renderer.gameObject.activeInHierarchy;
 
-        /// <summary>Asserts that only track <paramref name="track"/>'s ramps and pads are drawn and solid (-1 for none).</summary>
+        /// <summary>
+        /// Asserts that only track <paramref name="track"/>'s ramps and pads are drawn and solid (-1 for none).
+        /// </summary>
         private void AssertRampsOut(int track)
         {
             var view = _screen.transform.Find("Ramps and boosts");
@@ -396,7 +400,8 @@ namespace CarRacer.Tests
 
                 foreach (var collider in root.GetComponentsInChildren<Collider>(true))
                 {
-                    Assert.AreEqual(i == track, collider.gameObject.activeInHierarchy, $"{collider.name} on {name} with track {track} out");
+                    bool on = collider.gameObject.activeInHierarchy;
+                    Assert.AreEqual(i == track, on, $"{collider.name} on {name} with track {track} out");
                 }
             }
         }

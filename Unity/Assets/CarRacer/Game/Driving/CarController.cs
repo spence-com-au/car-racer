@@ -180,7 +180,8 @@ namespace CarRacer.Game.Driving
         /// </summary>
         public void RideBoostPads(RampsAndBoosts extras)
         {
-            bool onPad = extras != null && !Damage.Wrecked && !_state.SpunOut && extras.PadAt(_body.position.ToCore()) >= 0;
+            bool onPad = extras != null && !Damage.Wrecked && !_state.SpunOut
+                && extras.PadAt(_body.position.ToCore()) >= 0;
             if (onPad)
             {
                 int tier = RampsAndBoosts.PadBoostTier;

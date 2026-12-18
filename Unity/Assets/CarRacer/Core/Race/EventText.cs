@@ -140,8 +140,8 @@ namespace CarRacer.Core.Race
         }
 
         /// <summary>
-        /// Only what differs from the default rules: the rules that are off and the silly extras that are on, as "Rules:
-        /// no damage, equal cars. Silly: ramps", or nothing.
+        /// Only what differs from the default rules: the rules that are off and the silly extras that are on, as
+        /// "Rules: no damage, equal cars. Silly: ramps", or nothing.
         /// </summary>
         public static string RulesNote(EventRules rules)
         {

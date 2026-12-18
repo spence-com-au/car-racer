@@ -686,7 +686,9 @@ namespace CarRacer.Game.Net
                 }
             }), !battle);
             var stats = UiKit.Button(rules.CarStats ? "Car stats: on" : "Car stats: off", () => Choose(rules.WithCarStats(!rules.CarStats)));
-            var ramps = UiKit.Button(rules.RampsAndBoosts ? "Ramps: on" : "Ramps: off", () => Choose(rules.WithRampsAndBoosts(!rules.RampsAndBoosts)));
+            var ramps = UiKit.Button(
+                rules.RampsAndBoosts ? "Ramps: on" : "Ramps: off",
+                () => Choose(rules.WithRampsAndBoosts(!rules.RampsAndBoosts)));
 
             // Three to a row in the lobby panel, so smaller text than a full-width button.
             foreach (var button in new[] { damage, items, stats, ramps })
