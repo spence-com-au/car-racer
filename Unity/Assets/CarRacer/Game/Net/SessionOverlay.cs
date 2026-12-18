@@ -485,7 +485,7 @@ namespace CarRacer.Game.Net
             const int perRow = 4;
             var panel = UiKit.Panel();
             panel.Add(UiKit.Hint("Your car"));
-            var body = CarModels.ForIndex(mine.BodyIndex);
+            var body = SillyVehicles.BodyFor(me, mine.BodyIndex, _session.Settings.Rules.SillyVehicles);
             panel.Add(UiKit.Text(CarModels.DisplayName(body), 20, Color.white));
             panel.Add(CarStatsView.Build(body.Stats, compact: true));
             panel.Add(UiKit.EvenRow(
@@ -691,9 +691,12 @@ namespace CarRacer.Game.Net
                 () => Choose(rules.WithRampsAndBoosts(!rules.RampsAndBoosts)));
             var gorillas = UiKit.Button(
                 rules.Gorillas ? "Gorillas: on" : "Gorillas: off", () => Choose(rules.WithGorillas(!rules.Gorillas)));
+            var vehicles = UiKit.Button(
+                rules.SillyVehicles ? "Vehicles: on" : "Vehicles: off",
+                () => Choose(rules.WithSillyVehicles(!rules.SillyVehicles)));
 
             // Three to a row in the lobby panel, so smaller text than a full-width button.
-            foreach (var button in new[] { damage, items, stats, ramps, gorillas })
+            foreach (var button in new[] { damage, items, stats, ramps, gorillas, vehicles })
             {
                 button.style.fontSize = Accessibility.Text(21);
                 button.style.paddingLeft = button.style.paddingRight = 6f;
@@ -701,9 +704,10 @@ namespace CarRacer.Game.Net
 
             panel.Add(UiKit.EvenRow(damage, items, stats));
             panel.Add(UiKit.Hint("Car stats off makes every car drive the same. Damage only counts in races."));
-            panel.Add(UiKit.EvenRow(ramps, gorillas));
+            panel.Add(UiKit.EvenRow(ramps, gorillas, vehicles));
             panel.Add(UiKit.Hint(
                 "Ramps adds jumps and boost pads to race tracks; gorillas beside them smash hammers down on the road. "
+                + "Vehicles swaps every car for a golf buggy, army tank or semi trailer: change car to change yours. "
                 + "Try them here first."));
         }
 

@@ -247,7 +247,8 @@ performance readout.
 - **Car stats** (`CarStats`): each garage body has a 1–5 rating for top speed, steering and acceleration, and every
   body's three add up to 9, so each trades one strength for another and none is better overall. A 3 is the base tuning;
   each step either side changes top speed by 4%, turn rate by 7% and acceleration by 10%, so the extremes are about ±8%
-  top speed, ±14% turn rate and ±20% acceleration. Mass, grip, drifting and boosts are the same for every car. The
+  top speed, ±14% turn rate and ±20% acceleration. Mass, grip, drifting and boosts are the same for every garage body;
+  only the silly vehicles (§11) weigh more or less, and with car stats off they weigh the same as everyone too. The
   ratings are applied where the car is simulated (its owner's phone, or the host for a bot), including when a car
   changes body in the lobby, and shown as bars in the garage and the lobby's car picker.
 
@@ -575,14 +576,26 @@ looks like an item box) and **Seeker** (hunts the leader).
    claims; with car stats off every car drives like the balanced 3/3/3 and goes back to its body's ratings in the lobby.
    Battle always has items, so its Items button reads "Items: always". Under them, on a row of their own, are the
    **silly** rules, each off until the host turns it on: **Ramps** puts jumps and boost pads on the tracks (§13; races
-   only, protocol 30), and **Gorillas** puts gorillas beside them that smash hammers down on the road (§13; races only,
-   protocol 31). While the next event has a silly rule on, the lobby has it out too, so everyone can try it before the
-   countdown. During a race the corner shows what's off and what's silly ("Rules: no damage, equal cars. Silly: ramps,
-   gorillas"). **The host decides**, but guests can vote for the track: a "Vote for a track" button steps through the
-   tracks and back to no vote (`VoteTrackMessage`), every lobby shows the count ("Votes: Canyon 2 · Oval 1",
+   only, protocol 30), **Gorillas** puts gorillas beside them that smash hammers down on the road (§13; races only,
+   protocol 31), and **Vehicles** swaps every car for a silly vehicle (every mode but Monster Jam, whose cars are
+   trucks; protocol 32). While the next event has a silly rule on, the lobby has it out too, so everyone can try it
+   before the countdown. During a race the corner shows what's off and what's silly ("Rules: no damage, equal cars.
+   Silly: ramps, gorillas"). **The host decides**, but guests can vote for the track: a "Vote for a track" button steps
+   through the tracks and back to no vote (`VoteTrackMessage`), every lobby shows the count ("Votes: Canyon 2 · Oval 1",
    `TrackVotes`), and the host gets a "Go with it" button when the most-voted track isn't their pick. A tie never
    overrides the host's pick. Votes go in the roster (protocol 17) and are cleared when the lobby reopens after an
    event.
+   - **Silly vehicles** (`SillyVehicles`): a golf buggy, an army tank and a semi trailer, each painted in its player's
+     colour. Which one a car gets is dealt from its player id and garage body (`SillyVehicles.For`), so every phone
+     draws the same with nothing more on the wire, players on the same body get different vehicles, and changing car in
+     the lobby changes vehicle; the "Your car" panel names the vehicle. Each has handling ratings adding up to 9 like a
+     garage body's (buggy: slow, sharp steering; tank: quick off the line; semi: fastest, steers worst) and a weight,
+     the mass of its physics sphere: the buggy 0.6, the semi 2, the tank 3. Weight divides every push a car takes, from
+     a bump or a blast, and the damage a bump does, so the tank shoves the buggy aside and barely notices. Each phone
+     applies its own car's weight (the host its bots'), and bumps are still sized as between equal cars. They are built
+     in code from boxes and cylinders (`CarModel.Build`), each face one flat cell of the cars' palette, at their own
+     sizes rather than the garage's common length: the semi is over 5 m long, but none is taller than 1.7 m, so the
+     chase camera sees the road over it.
 5. Guests tap **Ready**; the host taps **Start** to begin a synced countdown.
 6. After an event: results, then **back to the same lobby** for a one-tap rematch.
 
@@ -754,7 +767,7 @@ looks like an item box) and **Seeker** (hunts the leader).
 | **M17: More tracks and cars**                 | Six more Car Kit bodies (sedan, SUV, taxi, pickup, delivery truck and a kart), each with its own handling (protocol 23); three more tracks, Dune Jumps, Carousel Ring and Ridge Run, each with its own tune and in both cups (protocol 24).                                                                           |
 | **M18: Monster Jam**                          | A fourth event type: monster trucks in a stunt stadium with ramps, scoring air time and crushes. Rules, scoring, messages (protocol 25), the truck model and bots; the stadium, truck handling and looks, stunt reporting, HUD and lobby.                                                                             |
 | **M19: TV viewer**                            | Cast the room to a Chromecast from a Linux server: a 2D broadcast view drawn on the server and streamed with ffmpeg to the Default Media Receiver, a Cast to TV button for the room leader, and optional TV music.                                                                                                    |
-| **M20: Silly settings**                       | Ramps and boost pads on the tracks (protocol 30) and gorillas that smash hammers down on the road (protocol 31), each silly setting a toggle of its own in the host's rules.                                                                                                                                          |
+| **M20: Silly settings**                       | Ramps and boost pads on the tracks (protocol 30), gorillas that smash hammers down on the road (protocol 31) and silly vehicles for cars (protocol 32), each silly setting a toggle of its own in the host's rules.                                                                                                   |
 | Later                                         | A custom Cast receiver drawing the viewer on the TV.                                                                                                                                                                                                                                                                  |
 
 Not planned: internet play, accounts, analytics, host migration, publishing to Google Play (releases go to GitHub

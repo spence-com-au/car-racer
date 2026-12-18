@@ -53,6 +53,26 @@ namespace CarRacer.Core.Tests
             Assert.Equal(expected, EventCars.GorillasOut(mode, phase, gorillas, EventRules.Default.WithGorillas(next)));
         }
 
+        [Theory]
+        [InlineData(GameMode.Race, RacePhase.Countdown, true, false, true)]
+        [InlineData(GameMode.Race, RacePhase.Results, true, false, true)]
+        [InlineData(GameMode.Race, RacePhase.Racing, false, true, false)]
+        [InlineData(GameMode.Sumo, RacePhase.Racing, true, false, true)]
+        [InlineData(GameMode.Battle, RacePhase.Racing, true, false, true)]
+        [InlineData(GameMode.Monster, RacePhase.Racing, true, true, false)]
+        [InlineData(GameMode.Race, RacePhase.Lobby, true, false, false)]
+        [InlineData(GameMode.Monster, RacePhase.Lobby, false, true, true)]
+        public void SillyVehiclesAreOutForAnyEventButMonsterJamThatHasThemAndInTheLobbyBeforeOne(
+            GameMode mode, RacePhase phase, bool now, bool next, bool expected)
+        {
+            var rules = EventRules.Default.WithSillyVehicles(now);
+            var nextRules = EventRules.Default.WithSillyVehicles(next);
+            Assert.Equal(expected, EventCars.SillyVehiclesOut(mode, phase, rules, nextRules));
+            var gorillas = EventRules.Default.WithGorillas(now);
+            var nextGorillas = EventRules.Default.WithGorillas(next);
+            Assert.False(EventCars.SillyVehiclesOut(mode, phase, gorillas, nextGorillas), "each has its own rule");
+        }
+
         [Fact]
         public void TrucksBumpHarderThanCars()
         {

@@ -6,8 +6,9 @@ namespace CarRacer.Game.Driving
 {
     /// <summary>
     /// Kenney Car Kit bodies (design doc §13), built from the OBJ and palette in
-    /// <c>Resources/Models</c> by <see cref="ObjModel"/> rather than a model importer, and painted
-    /// in each player's colour (<see cref="PaintRecolour"/>). Each model's mesh, and each paint
+    /// <c>Resources/Models</c> by <see cref="ObjModel"/> rather than a model importer, or in code for
+    /// the silly vehicles (<see cref="CarModel.Build"/>), and painted in each player's colour
+    /// (<see cref="PaintRecolour"/>). Each model's mesh, and each paint
     /// strip's material in each colour, are made once and shared. In Monster Jam each body is drawn
     /// as a monster truck (<see cref="MonsterTruck"/>): the same model raised on big wheels, with
     /// its own shared mesh.
@@ -49,10 +50,10 @@ namespace CarRacer.Game.Driving
                 return mesh;
             }
 
-            var asset = Resources.Load<TextAsset>("Models/" + model.Name + ".obj");
-            if (asset != null)
+            var asset = model.Build == null ? Resources.Load<TextAsset>("Models/" + model.Name + ".obj") : null;
+            if (model.Build != null || asset != null)
             {
-                var obj = ObjModel.Parse(asset.text);
+                var obj = model.Build != null ? model.Build() : ObjModel.Parse(asset.text);
                 mesh = Build(monster ? MonsterTruck.Build(obj) : obj, key);
             }
             else

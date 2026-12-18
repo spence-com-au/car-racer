@@ -69,8 +69,30 @@ namespace CarRacer.Game.Driving
         /// <summary>Its body's handling ratings (design doc §4), applied unless the host turns car stats off.</summary>
         public CarStats BodyStats = CarStats.Balanced;
 
-        /// <summary>Drives with <see cref="BodyStats"/>, or, with car stats off for the event (design doc §11), like every other car.</summary>
-        public void UseBodyStats(bool on) => (on ? BodyStats : CarStats.Balanced).ApplyTo(Tuning);
+        /// <summary>
+        /// Its body's mass (<see cref="Core.Art.CarModel.Weight"/>), applied with <see cref="BodyStats"/>.
+        /// </summary>
+        public float BodyWeight = 1f;
+
+        /// <summary>Takes on a body's handling ratings and weight, as it drives in the lobby.</summary>
+        public void Handle(CarStats stats, float weight)
+        {
+            BodyStats = stats;
+            BodyWeight = weight;
+            UseBodyStats(true);
+        }
+
+        /// <summary>
+        /// Drives with <see cref="BodyStats"/> and weighs <see cref="BodyWeight"/>, or, with car stats off for the
+        /// event (design doc §11), like every other car. Mass divides every push the car takes
+        /// (<see cref="AddImpulse"/>, and the physics engine's between cars on this phone), so a heavy body is moved
+        /// less by the same bump or blast.
+        /// </summary>
+        public void UseBodyStats(bool on)
+        {
+            (on ? BodyStats : CarStats.Balanced).ApplyTo(Tuning);
+            _body.mass = on ? BodyWeight : 1f;
+        }
 
         /// <summary>
         /// Whether hits damage the car: on in a race and in practice, off in the lobby and the arenas,
@@ -243,12 +265,14 @@ namespace CarRacer.Game.Driving
         /// (mass × Δv), as <c>BumpMonitor</c> resolved it. <c>BumpResolver</c> sizes and clamps bumps
         /// per unit of reduced mass, which for two cars of equal mass is half a car's, so the impulse
         /// is measured the same way here; that puts it on the same scale as a closing speed (see
-        /// <see cref="OnCollisionEnter"/>) and lets the hardest bump do the full damage.
+        /// <see cref="OnCollisionEnter"/>) and lets the hardest bump do the full damage. A heavier
+        /// car takes as much less damage as it is pushed less.
         /// </summary>
         public void TakeBump(Vector3 impulse)
         {
             impulse.y = 0f;
-            Damaged(_damageEnabled && Damage.AddBump(impulse.magnitude / BumpMonitor.ReducedMass, BumpScale));
+            float hit = impulse.magnitude / (BumpMonitor.ReducedMass * _body.mass);
+            Damaged(_damageEnabled && Damage.AddBump(hit, BumpScale));
         }
 
         /// <summary>Damage from an item hit that landed (not one a Shield soaked up).</summary>
@@ -301,7 +325,16 @@ namespace CarRacer.Game.Driving
             }
 
             float closing = Mathf.Abs(Vector3.Dot(collision.relativeVelocity, normal));
-            Damaged(collision.rigidbody != null ? Damage.AddBump(closing, BumpScale) : Damage.AddWallHit(closing));
+            if (collision.rigidbody == null)
+            {
+                Damaged(Damage.AddWallHit(closing));
+                return;
+            }
+
+            // Two cars of a weight each change speed by the closing speed; a lighter one hitting a heavier one, by
+            // more.
+            float share = 2f * collision.rigidbody.mass / (_body.mass + collision.rigidbody.mass);
+            Damaged(Damage.AddBump(closing * share, BumpScale));
         }
 
         private void Respawn()

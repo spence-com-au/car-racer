@@ -10,7 +10,7 @@ namespace CarRacer.Game.Driving
     /// Builds a car from code: the physics sphere plus the player's Kenney body in their colour
     /// (design doc §11, §13), or a placeholder made of primitives if the model can't be loaded.
     /// Each body's handling ratings (<see cref="CarModel.Stats"/>, design doc §4) set the car's
-    /// top speed, acceleration and turn rate.
+    /// top speed, acceleration and turn rate, and its <see cref="CarModel.Weight"/> its mass.
     /// </summary>
     public static class CarFactory
     {
@@ -43,8 +43,8 @@ namespace CarRacer.Game.Driving
 
             var car = root.AddComponent<CarController>();
             car.Initialise(visual);
-            car.BodyStats = (body ?? CarModels.Race).Stats;
-            car.UseBodyStats(true);
+            body ??= CarModels.Race;
+            car.Handle(body.Stats, body.Weight);
             car.Smoke = CarSmoke.Build(root.transform);
             car.WreckedNow += () => GameAudio.PlayAt(Sfx.Explosion, car.transform.position, 0.8f);
             if (haptics)
@@ -102,8 +102,8 @@ namespace CarRacer.Game.Driving
             var controller = car.GetComponent<CarController>();
             if (controller != null)
             {
-                controller.BodyStats = (body ?? CarModels.Race).Stats;
-                controller.UseBodyStats(true);
+                var handling = body ?? CarModels.Race;
+                controller.Handle(handling.Stats, handling.Weight);
             }
         }
 

@@ -10,6 +10,7 @@ using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
 using CarModels = CarRacer.Core.Art.CarModels;
+using SillyVehicles = CarRacer.Core.Art.SillyVehicles;
 
 namespace CarRacer.Tests
 {
@@ -385,6 +386,38 @@ namespace CarRacer.Tests
             Assert.AreEqual(hatchback.Name, visual.GetChild(0).name);
             Assert.AreNotEqual(raceSpeed, car.Tuning.MaxSpeed);
             Assert.AreEqual(hatchback.Stats.Tuning().MaxSpeed, car.Tuning.MaxSpeed);
+        }
+
+        [UnityTest]
+        public IEnumerator AHeavySillyVehicleTakesTheSameShoveLessFarUnlessCarStatsAreOff()
+        {
+            Vector3 forward = Car.State.Forward.ToUnity();
+            var parent = _screen.transform;
+            var tank = CarFactory.Build("Tank", Color.green, parent, haptics: false, body: SillyVehicles.ArmyTank);
+            var buggy = CarFactory.Build("Buggy", Color.white, parent, haptics: false, body: SillyVehicles.GolfBuggy);
+            tank.Place(Car.transform.position + forward * 10f, Car.State.Heading);
+            buggy.Place(Car.transform.position + forward * 20f, Car.State.Heading);
+            Assert.AreEqual(SillyVehicles.ArmyTank.Name, tank.transform.Find("Body").GetChild(0).name);
+            Assert.AreEqual(SillyVehicles.ArmyTank.Weight, tank.GetComponent<Rigidbody>().mass);
+            yield return new WaitForSeconds(0.3f);
+
+            tank.AddImpulse(forward * 6f);
+            buggy.AddImpulse(forward * 6f);
+            yield return new WaitForFixedUpdate();
+            yield return new WaitForFixedUpdate();
+
+            float tankSpeed = Vector3.Dot(tank.BodyVelocity, forward);
+            float buggySpeed = Vector3.Dot(buggy.BodyVelocity, forward);
+            Assert.Greater(tankSpeed, 1f);
+            Assert.Greater(buggySpeed, 3f * tankSpeed, $"buggy {buggySpeed} m/s, tank {tankSpeed} m/s");
+
+            // With car stats off every car weighs the same, and a garage body always weighs 1.
+            tank.UseBodyStats(false);
+            Assert.AreEqual(1f, tank.GetComponent<Rigidbody>().mass);
+            tank.UseBodyStats(true);
+            Assert.AreEqual(SillyVehicles.ArmyTank.Weight, tank.GetComponent<Rigidbody>().mass);
+            CarFactory.ReplaceBody(tank.gameObject, Color.green, CarModels.Race);
+            Assert.AreEqual(1f, tank.GetComponent<Rigidbody>().mass);
         }
 
         /// <summary>The damage a single bump of <paramref name="impulsePerMass"/> does to an undamaged car.</summary>

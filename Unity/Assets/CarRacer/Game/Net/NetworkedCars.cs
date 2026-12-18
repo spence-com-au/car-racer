@@ -36,7 +36,8 @@ namespace CarRacer.Game.Net
         private readonly Dictionary<byte, RemoteCar> _remotes = new Dictionary<byte, RemoteCar>();
 
         /// <summary>The body and colour each car was last built with, and whether as a truck, to notice a change of car or of event.</summary>
-        private readonly Dictionary<byte, (byte Body, byte Colour, bool Truck)> _looks = new Dictionary<byte, (byte, byte, bool)>();
+        private readonly Dictionary<byte, (CarModel Body, byte Colour, bool Truck)> _looks =
+            new Dictionary<byte, (CarModel, byte, bool)>();
         private readonly HashSet<byte> _inRoster = new HashSet<byte>();
         private readonly List<byte> _gone = new List<byte>();
         private readonly BumpSettings _bumpSettings = new BumpSettings();
@@ -572,11 +573,13 @@ namespace CarRacer.Game.Net
         {
             var race = _session.Race;
             bool truck = race != null && EventCars.AreTrucks(race.Mode, race.Phase);
+            bool silly = race != null
+                && EventCars.SillyVehiclesOut(race.Mode, race.Phase, race.Rules, _session.Settings.Rules);
             foreach (var player in _session.Players)
             {
-                var look = (player.BodyIndex, player.ColourIndex, truck);
+                var body = SillyVehicles.BodyFor(player.PlayerId, player.BodyIndex, silly);
+                var look = (body, player.ColourIndex, truck);
                 var colour = CarColours.ForIndex(player.ColourIndex);
-                var body = CarModels.ForIndex(player.BodyIndex);
                 bool restyled = _looks.TryGetValue(player.PlayerId, out var had) && had != look;
                 if (player.PlayerId == _me)
                 {
