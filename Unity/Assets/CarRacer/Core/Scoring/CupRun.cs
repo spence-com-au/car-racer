@@ -11,8 +11,11 @@ namespace CarRacer.Core.Scoring
     /// on its <see cref="HostRace"/>, scores the results in a <see cref="Championship"/> (players
     /// are known by name, so a player who leaves and rejoins keeps their points), sends everyone the
     /// table, and starts the next event <see cref="AdvanceMs"/> later unless the host pauses. With
-    /// <see cref="ReverseGrid"/> the leader starts last. <see cref="ToBytes"/> is the auto-save,
-    /// taken after every event, and <see cref="Resume"/> picks a saved cup back up.
+    /// <see cref="ReverseGrid"/> the leader starts last. Each race runs the lobby's laps, which hold
+    /// for the whole cup: settings are frozen from an event's start until the lobby reopens, and the
+    /// next event starts straight from the results. <see cref="ToBytes"/> is the auto-save, taken
+    /// after every event, and <see cref="Resume"/> picks a saved cup back up, with the laps the lobby
+    /// shows then.
     /// </summary>
     public sealed class CupRun
     {
@@ -72,7 +75,7 @@ namespace CarRacer.Core.Scoring
             }
 
             var e = next.Value;
-            if (!_race.Start(e.Laps, e.Mode, e.TrackIndex, GridRank()))
+            if (!_race.Start(_session.Settings.Laps, e.Mode, e.TrackIndex, GridRank()))
             {
                 return false;
             }
