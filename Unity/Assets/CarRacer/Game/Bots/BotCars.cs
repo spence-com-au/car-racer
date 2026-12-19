@@ -575,6 +575,8 @@ namespace CarRacer.Game.Bots
                     Velocity = bot.Car.BodyVelocity.ToCore(),
                     HeadingRadians = bot.Car.State.Heading,
                     Flags = CarStateFlags.BotControlled | CarFlags.For(bot.Car.State, bot.Shield.IsUp, bot.Car.Damage),
+                    KnockYawRate = bot.Car.State.KnockYawRate,
+                    Pushes = bot.Car.Pushes,
                 });
             }
         }
