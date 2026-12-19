@@ -66,7 +66,8 @@ namespace CarRacer.Core.Tests
         public void TheRoadGrassAndArenaFloorsTileWithoutASeam()
         {
             AssertSeamless(Asphalt, AsphaltSize, AsphaltSize);
-            foreach (var (texture, size) in new[] { (Grass, GrassSize), (Clay, FloorSize), (Concrete, FloorSize), (Dirt, FloorSize) })
+            var tiling = new[] { (Grass, GrassSize), (Clay, FloorSize), (Concrete, FloorSize), (Dirt, FloorSize) };
+            foreach (var (texture, size) in tiling)
             {
                 AssertSeamless(texture, size, size);
                 AssertSeamless(Transpose(texture, size, size), size, size);
@@ -118,10 +119,12 @@ namespace CarRacer.Core.Tests
             Assert.True(clay.R > clay.G && clay.G > clay.B, $"clay {clay}");
             var dirt = MeanColour(Dirt, FloorSize, 0, FloorSize, 0, FloorSize);
             Assert.True(dirt.R > dirt.G && dirt.G > dirt.B, $"dirt {dirt}");
-            Assert.True(MeanLuma(Dirt, FloorSize, 0, FloorSize, 0, FloorSize) < 0.8 * MeanLuma(Clay, FloorSize, 0, FloorSize, 0, FloorSize));
+            double dirtLuma = MeanLuma(Dirt, FloorSize, 0, FloorSize, 0, FloorSize);
+            Assert.True(dirtLuma < 0.8 * MeanLuma(Clay, FloorSize, 0, FloorSize, 0, FloorSize));
 
             var concrete = MeanColour(Concrete, FloorSize, 1, FloorSize - 1, 1, FloorSize - 1);
-            Assert.True(Math.Abs(concrete.R - concrete.G) < 0.03 && Math.Abs(concrete.G - concrete.B) < 0.03, $"concrete {concrete}");
+            bool grey = Math.Abs(concrete.R - concrete.G) < 0.03 && Math.Abs(concrete.G - concrete.B) < 0.03;
+            Assert.True(grey, $"concrete {concrete}");
 
             // The joints run round the edge of each tile.
             double slab = MeanLuma(Concrete, FloorSize, 1, FloorSize - 1, 1, FloorSize - 1);
@@ -145,7 +148,12 @@ namespace CarRacer.Core.Tests
                 double top = MeanLuma(panel, PanelWidth, 2, PanelWidth - 2, PanelHeight * 6 / 10, PanelHeight * 9 / 10);
                 int bumper = PanelHeight * 3 / 16;
                 double scuff = Enumerable.Range(0, (PanelWidth - 4) / 8 * 4)
-                    .Min(i => MeanLuma(panel, PanelWidth, 2 + i / 4 * 8, 10 + i / 4 * 8, bumper + i % 4 * 4, bumper + 4 + i % 4 * 4));
+                    .Min(i =>
+                    {
+                        int x = 2 + i / 4 * 8;
+                        int y = bumper + i % 4 * 4;
+                        return MeanLuma(panel, PanelWidth, x, x + 8, y, y + 4);
+                    });
                 Assert.True(scuff < 0.7 * top, $"darkest patch at bumper height {scuff:F2}, top {top:F2}");
                 Assert.True(MeanLuma(panel, PanelWidth, 0, 2, 0, PanelHeight) < 0.7 * top);
             }

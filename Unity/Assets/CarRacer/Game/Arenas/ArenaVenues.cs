@@ -59,7 +59,9 @@ namespace CarRacer.Game.Arenas
             // Unity's plane is 10 m square.
             float floorSize = 2f * ArenaLayout.GroundReach(GameMode.Sumo);
             var grass = Own(Surfaces.Grass(floorSize, floorSize));
-            var floor = Solid(PrimitiveType.Plane, "Sumo catch floor", centre + Vector3.down * CatchFloorDepth, new Vector3(floorSize / 10f, 1f, floorSize / 10f), grass);
+            var floorScale = new Vector3(floorSize / 10f, 1f, floorSize / 10f);
+            var floorCentre = centre + Vector3.down * CatchFloorDepth;
+            var floor = Solid(PrimitiveType.Plane, "Sumo catch floor", floorCentre, floorScale, grass);
             floor.gameObject.isStatic = true;
         }
 
@@ -78,7 +80,9 @@ namespace CarRacer.Game.Arenas
             float radius = ArenaLayout.StartRadiusFor(mode);
             float floorDiameter = 2f * ArenaLayout.GroundReach(mode);
             Surfaces.FitDisc(floor, floorDiameter);
-            Solid(PrimitiveType.Cylinder, $"{name} floor", centre + Vector3.down * (PlatformThickness / 2f), new Vector3(floorDiameter, PlatformThickness / 2f, floorDiameter), floor);
+            var floorCentre = centre + Vector3.down * (PlatformThickness / 2f);
+            var floorScale = new Vector3(floorDiameter, PlatformThickness / 2f, floorDiameter);
+            Solid(PrimitiveType.Cylinder, $"{name} floor", floorCentre, floorScale, floor);
 
             float segment = 2f * Mathf.PI * radius / BowlWallSegments * WallOverlap;
 
@@ -91,14 +95,16 @@ namespace CarRacer.Game.Arenas
             {
                 var rotation = Quaternion.Euler(0f, 360f * i / BowlWallSegments, 0f);
                 var position = centre + rotation * new Vector3(0f, wallHeight / 2f, radius + 0.5f);
-                Solid(PrimitiveType.Cube, $"{name} wall {i}", position, new Vector3(segment, wallHeight, 1f), wall).rotation = rotation;
+                var scale = new Vector3(segment, wallHeight, 1f);
+                Solid(PrimitiveType.Cube, $"{name} wall {i}", position, scale, wall).rotation = rotation;
             }
         }
 
         /// <summary>The Monster Jam stadium: a dirt floor, a high wall all round, and the ramps from <see cref="ArenaLayout.MonsterRamps"/>.</summary>
         private void BuildMonster()
         {
-            BuildWalledFloor(GameMode.Monster, StadiumWallHeight, Own(Surfaces.Dirt()), Surfaces.StadiumWall(), "Stadium");
+            var dirt = Own(Surfaces.Dirt());
+            BuildWalledFloor(GameMode.Monster, StadiumWallHeight, dirt, Surfaces.StadiumWall(), "Stadium");
 
             int n = 0;
             foreach (var ramp in ArenaLayout.MonsterRamps(ArenaLayout.MonsterCentre))

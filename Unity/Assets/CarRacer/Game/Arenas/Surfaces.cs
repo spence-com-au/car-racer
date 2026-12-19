@@ -26,7 +26,9 @@ namespace CarRacer.Game.Arenas
         private static Texture2D _concrete;
         private static Texture2D _dirt;
 
-        /// <summary>The road's asphalt, which <c>RoadMeshBuilder</c> maps across the road and a tile every road width along it.</summary>
+        /// <summary>
+        /// The road's asphalt, which <c>RoadMeshBuilder</c> maps across the road and a tile every road width along it.
+        /// </summary>
         public static Material Road()
         {
             if (_road == null)
@@ -46,7 +48,8 @@ namespace CarRacer.Game.Arenas
         {
             if (_wall == null)
             {
-                var barrier = Make("Barrier", SurfaceTextures.Barrier(), SurfaceTextures.BarrierWidth, SurfaceTextures.BarrierHeight);
+                const int width = SurfaceTextures.BarrierWidth;
+                var barrier = Make("Barrier", SurfaceTextures.Barrier(), width, SurfaceTextures.BarrierHeight);
                 _wall = SimpleMaterials.Textured(barrier);
             }
 
@@ -74,7 +77,8 @@ namespace CarRacer.Game.Arenas
         public static Material Clay() => SimpleMaterials.Textured(Floor(ref _clay, "Clay", SurfaceTextures.Clay));
 
         /// <summary>A new material of the bowl's concrete, to size with <see cref="FitDisc"/> and destroy.</summary>
-        public static Material Concrete() => SimpleMaterials.Textured(Floor(ref _concrete, "Concrete", SurfaceTextures.Concrete));
+        public static Material Concrete() =>
+            SimpleMaterials.Textured(Floor(ref _concrete, "Concrete", SurfaceTextures.Concrete));
 
         /// <summary>A new material of the stadium's dirt, to size with <see cref="FitDisc"/> and destroy.</summary>
         public static Material Dirt() => SimpleMaterials.Textured(Floor(ref _dirt, "Dirt", SurfaceTextures.Dirt));
@@ -122,7 +126,8 @@ namespace CarRacer.Game.Arenas
         {
             if (material == null)
             {
-                material = SimpleMaterials.Textured(Make(name, draw(), SurfaceTextures.PanelWidth, SurfaceTextures.PanelHeight));
+                var panel = Make(name, draw(), SurfaceTextures.PanelWidth, SurfaceTextures.PanelHeight);
+                material = SimpleMaterials.Textured(panel);
             }
 
             return material;

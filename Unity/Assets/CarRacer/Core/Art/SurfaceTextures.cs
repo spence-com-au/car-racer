@@ -147,7 +147,8 @@ namespace CarRacer.Core.Art
             return Floor(ClaySeed, (u, v, grain) =>
             {
                 var colour = Vec3.Lerp(DarkClay, LightClay, Fractal(u, v, 6, 6, 4, ClaySeed));
-                colour = Vec3.Lerp(colour, Sand, 0.3f * SmoothStep(0.45f, 0.85f, Fractal(u, v, 10, 10, 3, ClaySeed + 1)));
+                float sand = SmoothStep(0.45f, 0.85f, Fractal(u, v, 10, 10, 3, ClaySeed + 1));
+                colour = Vec3.Lerp(colour, Sand, 0.3f * sand);
                 return colour * (0.9f + 0.2f * grain);
             });
         }
@@ -232,7 +233,9 @@ namespace CarRacer.Core.Art
                 for (int x = 0; x < width; x++)
                 {
                     float u = (x + 0.5f) / width;
-                    var colour = padding * (0.84f + 0.1f * Fractal(u, v, 8, 2, 3, seed) + 0.06f * Hash(x, y, width, height, seed + 1));
+                    float grain = Hash(x, y, width, height, seed + 1);
+                    float mottle = 0.84f + 0.1f * Fractal(u, v, 8, 2, 3, seed) + 0.06f * grain;
+                    var colour = padding * mottle;
                     colour *= 0.88f + 0.16f * SmoothStep(0.2f, 1f, v);
 
                     float bumper = SmoothStep(0.1f, 0.2f, v) * (1f - SmoothStep(0.4f, 0.5f, v));
