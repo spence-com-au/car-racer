@@ -279,7 +279,9 @@ performance readout.
     to a stop, with "Wrecked! n" on its phone, a bang, and heavy smoke, then after 2 s it is mended where it stands, so
     a wreck costs time, not position. Nothing more lands on a wreck, and a wreck can't use its item (it keeps it for
     later).
-  - **Mending:** after 3 s without a hit, damage mends at 5% a second. A race start or a respawn mends it.
+  - **Mending:** after 3 s without a hit, damage mends at 5% a second. A race start or a respawn mends it. With **pit
+    stops** on (§11, §13) only the pit crew mend it: it doesn't mend by itself, and a wreck comes back patched up to 50%
+    rather than mended.
   - **Showing it:** the top bar shows "Damage n%". Every phone sees smoke from damaged cars (light from 33%, heavy from
     67% or while wrecked), carried in the car state's spare flag bits (`DamageFlags`: `Wrecked`, `SmokeLight`,
     `SmokeHeavy`), so the message keeps its size.
@@ -532,7 +534,11 @@ looks like an item box), **Seeker** (hunts the leader) and **Nails** (a dropped 
   either side of the centre line (its seed varies the wander, so bots don't share a line). It judges the bend over the
   next 10 m plus 1.2 s of travel and slows to keep its cornering under its skill's sideways acceleration. A rival within
   10 m and about 35° of straight ahead gets rammed. Bots make the same `CarInput` a player's controls do, so their cars
-  use the same model and physics.
+  use the same model and physics. With the pits open (§13), a bot with 50% damage or more pits unless it is on its last
+  lap: from 40 m before the entry it slows to the lane's limit and aims 5 m ahead, close enough to follow the mouth
+  round rather than cut across its wall, along a line that eases from 2 m inside the road's edge into the middle of the
+  lane. It lets the crew stop and mend it, then drives out along the lane. Once it has turned in it keeps going through
+  the mouth; one that hasn't by halfway through carries on round.
 - **Difficulty** (`BotSkill`): Very easy, for young children, drives at 60% of top speed, corners at up to 7 m/s²,
   wanders 2.5 m and waits 5 s before using an item; Easy 82%, 10 m/s², 2 m, 2.5 s; Normal 92%, 13 m/s², 1.2 m, 1.2 s;
   Hard 100%, 16 m/s², 0.5 m, 0.4 s. On the sample oval that is about 25.0, 18.7, 16.8 and 15.6 s a lap. `BotDifficulty`
@@ -596,21 +602,22 @@ looks like an item box), **Seeker** (hunts the leader) and **Nails** (a dropped 
      any body, and the colour unless someone else has it, then sends the roster, and every phone swaps that car's body
      where it stands. Not mid-event. The pick is remembered in the garage too.
 4. Host lobby: mode, track/arena (or random), laps, bots and difficulty, and the event's **rules** (`EventRules`,
-   remembered on the host's phone): **Damage**, **Items** and **Car stats**, each on or off. They go out in every
-   countdown (`RaceCountdownMessage.Rules`, a byte where zero means everything on), so each phone plays the event by the
-   same rules: with damage off no car is damaged; with items off boxes vanish for the event and the host grants no
-   claims; with car stats off every car drives like the balanced 3/3/3 and goes back to its body's ratings in the lobby.
-   Battle always has items, so its Items button reads "Items: always". Under them, on a row of their own, are the
-   **silly** rules, each off until the host turns it on: **Ramps** puts jumps and boost pads on the tracks (§13; races
-   only, protocol 30), **Gorillas** puts gorillas beside them that smash hammers down on the road (§13; races only,
-   protocol 31) and **Vehicles** swaps every car for a silly vehicle (every mode but Monster Jam, whose cars are trucks;
-   protocol 33). While the next event has a silly rule on, the lobby has it out too, so everyone can try it before the
-   countdown. During a race the corner shows what's off and what's silly ("Rules: no damage, equal cars. Silly: ramps,
-   gorillas"). **The host decides**, but guests can vote for the track: a "Vote for a track" button steps through the
-   tracks and back to no vote (`VoteTrackMessage`), every lobby shows the count ("Votes: Canyon 2 · Oval 1",
-   `TrackVotes`), and the host gets a "Go with it" button when the most-voted track isn't their pick. A tie never
-   overrides the host's pick. Votes go in the roster (protocol 17) and are cleared when the lobby reopens after an
-   event.
+   remembered on the host's phone): **Damage**, **Pit stops**, **Items** and **Car stats**, each on or off. They go out
+   in every countdown (`RaceCountdownMessage.Rules`, a byte where zero means the default rules), so each phone plays the
+   event by the same rules: with damage off no car is damaged; with pit stops on (off until the host turns them on;
+   races only, protocol 34) the pit lane opens and only its crew mend damage (§4, §13); with items off boxes vanish for
+   the event and the host grants no claims; with car stats off every car drives like the balanced 3/3/3 and goes back to
+   its body's ratings in the lobby. Battle always has items, so its Items button reads "Items: always". Under them, on a
+   row of their own, are the **silly** rules, each off until the host turns it on: **Ramps** puts jumps and boost pads
+   on the tracks (§13; races only, protocol 30), **Gorillas** puts gorillas beside them that smash hammers down on the
+   road (§13; races only, protocol 31) and **Vehicles** swaps every car for a silly vehicle (every mode but Monster Jam,
+   whose cars are trucks; protocol 33). While the next event has pit stops or a silly rule on, the lobby has it out too,
+   so everyone can try it before the countdown. During a race the corner shows what's changed and what's silly ("Rules:
+   pit stops, no damage, equal cars. Silly: ramps, gorillas"). **The host decides**, but guests can vote for the track:
+   a "Vote for a track" button steps through the tracks and back to no vote (`VoteTrackMessage`), every lobby shows the
+   count ("Votes: Canyon 2 · Oval 1", `TrackVotes`), and the host gets a "Go with it" button when the most-voted track
+   isn't their pick. A tie never overrides the host's pick. Votes go in the roster (protocol 17) and are cleared when
+   the lobby reopens after an event.
    - **Silly vehicles** (`SillyVehicles`): a golf buggy, an army tank, a semi trailer, a toilet and a bus, each painted
      in its player's colour. Which one a car gets is dealt from its player id and garage body (`SillyVehicles.For`), so
      every phone draws the same with nothing more on the wire, players on the same body get different vehicles (bar a
@@ -696,18 +703,23 @@ looks like an item box), **Seeker** (hunts the leader) and **Nails** (a dropped 
   step. As with every hit on a car, each phone squashes its own car and the host its bots, and the car state carries it
   to everyone else (`CarStateFlags.Squashed`; the flags grew to 16 bits for it, protocol 31). The gorillas are drawn
   from primitives (`GorillasView`) and collide with nothing.
-- **Pit lane** (`PitLane`): every track has one, 6 m wide, on the right of the start straight, from 10–24 m before the
-  line to 20–44 m after it (`TrackDefinition.PitEntry` and `PitExit`; at least 34 m long). It leaves the road through a
-  12 m mouth in the road's wall, opening out on a smooth curve, runs behind the wall (here the pit wall) past a 10 m
-  yellow service box halfway along and comes back through another mouth. Its floor is level across, from the road's edge
-  out, and never below the grass; it is built with the road, with its own outer wall and the back of the pit wall. While
-  the pits are closed, and for now they always are, the mouths are walled off by the stretches of the road's wall they
-  leave out. A car is in the lane once its middle is 0.6 m past the road's edge between the mouths. The start line's
-  gate reaches across the lane, so a car in it still laps; scenery and gorillas keep clear of it, and the gantry spans
-  it too.
+- **Pit lane** (`PitLane`, `PitStop`, the Pit stops rule in §11): every track has one, 6 m wide, on the right of the
+  start straight, from 10–24 m before the line to 20–44 m after it (`TrackDefinition.PitEntry` and `PitExit`; at least
+  34 m long). It leaves the road through a 12 m mouth in the road's wall, opening out on a smooth curve, runs behind the
+  wall (here the pit wall) past a 10 m yellow service box halfway along and comes back through another mouth. Its floor
+  is level across, from the road's edge out, and never below the grass; it is built with the road, with its own outer
+  wall and the back of the pit wall. While the pits are closed, and on every track but the current one, the mouths are
+  walled off by the stretches of the road's wall they leave out. A car is in the lane once its middle is 0.6 m past the
+  road's edge between the mouths, and there it is held to 12 m/s (43 km/h, shown on the HUD), braking as hard as its
+  brakes would if it comes in faster. A damaged car that reaches the box is stopped, its driver losing control until it
+  is let go, and the crew mend it over 1 s plus 3 s for a wreck's worth of damage, steadily as they go, with "Pit stop
+  n" counting down on its phone. It isn't stopped again until it has left the lane. Each phone runs its own car's stop
+  and the host its bots', as for every hit (§2). The start line's gate reaches across the lane, so a car in it still
+  laps; scenery and gorillas keep clear of it, and the gantry spans it too. Bots pit as §9 says.
 - **Track checks** (`TrackCatalogTests`, `PitLaneTests`): every track keeps its roads 4 m apart (or 6 m above each
   other), has no slope over 20% or bend under an 11 m radius and bots lap it at every difficulty without leaving the
-  road. Every pit lane is level, 10 m clear of the rest of the road and out of reach of anyone on the road.
+  road. Every pit lane is level, 10 m clear of the rest of the road and out of reach of anyone on the road. Bots at
+  every difficulty pit in it, are mended and rejoin without leaving it or crossing the pit wall.
 - **Crossovers:** `FindNearestDistance` measures in 3D, so a car under the bridge matches its own road, and checkpoint
   gates only reach 2 m below and 5 m above the road, so a car on the bridge doesn't cross the gate below it.
 - **Art:** CC0 low-poly packs (Kenney Car Kit, Racing Kit) out in the open on a clear afternoon: a real sky and sun,
@@ -831,6 +843,7 @@ looks like an item box), **Seeker** (hunts the leader) and **Nails** (a dropped 
 | **M19: TV viewer**                            | Cast the room to a Chromecast from a Linux server: a 2D broadcast view drawn on the server and streamed with ffmpeg to the Default Media Receiver, a Cast to TV button for the room leader, and optional TV music.                                                                                                    |
 | **M20: Silly settings**                       | Ramps and boost pads on the tracks (protocol 30), gorillas that smash hammers down on the road (protocol 31) and silly vehicles for cars (protocol 33), each silly setting a toggle of its own in the host's rules.                                                                                                   |
 | **M21: Realistic look**                       | Asphalt, grass and painted barrier textures drawn in code in place of flat colours, under a procedural sky with haze and sun shadows by quality level.                                                                                                                                                                |
+| **M22: Pit stops**                            | A pit lane on every track, opened by a Pit stops rule: damage then mends only in the pits, where the crew stop the car and mend it, and bots pit when badly damaged (protocol 34).                                                                                                                                    |
 | Later                                         | A custom Cast receiver drawing the viewer on the TV.                                                                                                                                                                                                                                                                  |
 
 Not planned: internet play, accounts, analytics, host migration, publishing to Google Play (releases go to GitHub

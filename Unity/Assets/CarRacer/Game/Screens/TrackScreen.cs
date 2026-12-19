@@ -32,6 +32,12 @@ namespace CarRacer.Game.Screens
 
         /// <summary>Each track's road, walls and scenery, by catalog index; only the current track's are drawn.</summary>
         private readonly List<Renderer[]> _trackRenderers = new List<Renderer[]>();
+
+        /// <summary>
+        /// Each track's wall across its pit lane's mouths, up while the lane is closed; null for one without.
+        /// </summary>
+        private readonly List<GameObject> _pitMouths = new List<GameObject>();
+
         private ICarInputSource _inputSource;
         private PlayerCarInput _playerInput;
         private NetworkSession _session;
@@ -55,6 +61,11 @@ namespace CarRacer.Game.Screens
 
         /// <summary>The current track's gorillas while they are out (design doc §13), or null.</summary>
         public Gorillas Gorillas { get; private set; }
+
+        /// <summary>
+        /// The current track's pit lane while it is open (design doc §13), or null while it is walled off.
+        /// </summary>
+        public PitLane PitLane { get; private set; }
 
         /// <summary>The host's clock in a session, which the gorillas swing by, or this phone's in practice.</summary>
         public long ClockMs => _session != null ? _session.HostNowMs : NetworkSession.NowMs;
@@ -169,8 +180,8 @@ namespace CarRacer.Game.Screens
         }
 
         /// <summary>
-        /// Builds a track's road, walls, pit lane (its mouths walled off) and its own patch of grass
-        /// (<see cref="TrackCatalog.Ground"/>).
+        /// Builds a track's road, walls, pit lane (walled off until <see cref="ShowPits"/> opens it) and its own patch
+        /// of grass (<see cref="TrackCatalog.Ground"/>).
         /// </summary>
         private void BuildTrack(TrackLayout layout)
         {
@@ -199,18 +210,20 @@ namespace CarRacer.Game.Screens
             // Each wall is one-sided, facing the road; it shades the road only if its back casts too.
             AddSurface(drawn, name + " left wall", meshes.LeftWall, TrackSurfaces.Wall(), ShadowCastingMode.TwoSided);
             AddSurface(drawn, name + " right wall", meshes.RightWall, TrackSurfaces.Wall(), ShadowCastingMode.TwoSided);
+            GameObject mouths = null;
             if (meshes.PitRoad != null)
             {
                 var wall = TrackSurfaces.Wall();
                 AddSurface(drawn, name + " pit lane", meshes.PitRoad, TrackSurfaces.Road(), ShadowCastingMode.Off);
                 AddSurface(drawn, name + " pit walls", meshes.PitWalls, wall, ShadowCastingMode.TwoSided);
-                AddSurface(drawn, name + " pit mouths", meshes.PitMouths, wall, ShadowCastingMode.TwoSided);
+                mouths = AddSurface(drawn, name + " pit mouths", meshes.PitMouths, wall, ShadowCastingMode.TwoSided);
 
                 // Painted just above the lane, so it has nothing for a car to catch on.
                 var box = SimpleMaterials.Get(PitBoxColour);
                 AddSurface(drawn, name + " pit box", meshes.PitBox, box, ShadowCastingMode.Off, solid: false);
             }
 
+            _pitMouths.Add(mouths);
             var scenery = new List<Mesh>();
             TrackDressing.Build(drawn, layout, name, scenery);
             _owned.AddRange(scenery);
@@ -249,6 +262,7 @@ namespace CarRacer.Game.Screens
             DrawOnlyCurrentTrack();
             ShowRampsAndBoosts(RampsAndBoosts != null);
             ShowGorillas(Gorillas != null);
+            ShowPits(PitLane != null);
             return true;
         }
 
@@ -271,6 +285,23 @@ namespace CarRacer.Game.Screens
             Gorillas = on ? Track.Gorillas : null;
         }
 
+        /// <summary>
+        /// Opens the current track's pit lane, or walls its mouths off again, as <see cref="ShowRampsAndBoosts"/> puts
+        /// the ramps out. Every other track's stays walled off.
+        /// </summary>
+        public void ShowPits(bool open)
+        {
+            PitLane = open ? Track.PitLane : null;
+            for (int i = 0; i < _pitMouths.Count; i++)
+            {
+                bool closed = PitLane == null || i != TrackIndex;
+                if (_pitMouths[i] != null && _pitMouths[i].activeSelf != closed)
+                {
+                    _pitMouths[i].SetActive(closed);
+                }
+            }
+        }
+
         private void Update()
         {
             var race = _session != null ? _session.Race : null;
@@ -279,19 +310,21 @@ namespace CarRacer.Game.Screens
                 var next = _session.Settings.Rules;
                 ShowRampsAndBoosts(EventCars.RampsAndBoostsOut(race.Mode, race.Phase, race.Rules, next));
                 ShowGorillas(EventCars.GorillasOut(race.Mode, race.Phase, race.Rules, next));
+                ShowPits(EventCars.PitsOpen(race.Mode, race.Phase, race.Rules, next));
             }
 
             _gorillas.Pose(ClockMs);
         }
 
         /// <summary>
-        /// This phone's own car takes a boost from any pad it is on and is squashed by any hammer that lands on it; the
-        /// host's bots do the same in <c>BotCars</c>.
+        /// This phone's own car takes a boost from any pad it is on, is squashed by any hammer that lands on it and
+        /// stops in the pits if they are open; the host's bots do the same in <c>BotCars</c>.
         /// </summary>
         private void FixedUpdate()
         {
             if (Car != null)
             {
+                Car.PitLane = PitLane;
                 Car.RideBoostPads(RampsAndBoosts);
                 Car.FaceGorillas(Gorillas, ClockMs);
             }
@@ -370,7 +403,7 @@ namespace CarRacer.Game.Screens
             car.Place(position.ToUnity() + Vector3.up * (CarController.SphereRadius + 0.1f), Mathf.Atan2(forward.X, forward.Z));
         }
 
-        private void AddSurface(
+        private GameObject AddSurface(
             Transform parent, string name, MeshData data, Material material, ShadowCastingMode shadows, bool solid = true)
         {
             var mesh = data.ToUnityMesh(name);
@@ -385,6 +418,8 @@ namespace CarRacer.Game.Screens
             {
                 surface.AddComponent<MeshCollider>().sharedMesh = mesh;
             }
+
+            return surface;
         }
 
         private void OnDestroy()

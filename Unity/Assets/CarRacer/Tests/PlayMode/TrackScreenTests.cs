@@ -306,6 +306,55 @@ namespace CarRacer.Tests
             AssertOut("Gorillas", -1);
         }
 
+        [Test]
+        public void ThePitLaneIsWalledOffUntilItOpensAndOnlyOnTheCurrentTrack()
+        {
+            Assert.IsNull(_screen.PitLane, "practice has the pits closed");
+            AssertPitsOpen(-1);
+
+            _screen.ShowPits(true);
+            Assert.AreSame(_screen.Track.PitLane, _screen.PitLane);
+            AssertPitsOpen(0);
+
+            Assert.IsTrue(_screen.UseTrack(3));
+            Assert.AreSame(_screen.Track.PitLane, _screen.PitLane, "it opens on the new track instead");
+            AssertPitsOpen(3);
+
+            _screen.ShowPits(false);
+            Assert.IsNull(_screen.PitLane);
+            AssertPitsOpen(-1);
+        }
+
+        [UnityTest]
+        public IEnumerator ADamagedCarInThePitsIsSlowedStoppedMendedAndLetGo()
+        {
+            _screen.ShowPits(true);
+            var lane = _screen.PitLane;
+            float start = lane.Entry + PitLane.MouthLength;
+            var road = _screen.Track.Spline.SampleAtDistance(start);
+            var at = lane.CentreAt(start) + Vec3.Up;
+            Car.Place(at.ToUnity(), Angles.Heading(road.Forward), road.Forward.ToUnity() * 20f);
+            Car.Damage.MendsItself = false;
+            Car.Damage.Add(0.5f);
+            _input.Input = new CarInput(0f, 1f);
+
+            yield return new WaitForSeconds(0.4f);
+            Assert.IsTrue(Car.PitStop.InLane);
+            Assert.That(Car.ForwardSpeed, Is.LessThan(PitLane.SpeedLimit + 0.2f), "held to the lane's limit");
+
+            yield return WaitUntil(() => Car.PitStop.Servicing, 3f);
+            Assert.IsTrue(Car.PitStop.Servicing, "stopped in the box, though the driver is still on the gas");
+            Assert.That(Car.ForwardSpeed, Is.LessThan(PitStop.StoppedSpeed + 0.1f));
+
+            float seconds = PitStop.BaseSeconds + PitStop.SecondsPerDamage * 0.5f;
+            yield return WaitUntil(() => !Car.PitStop.Holding, seconds + 0.5f);
+            Assert.IsFalse(Car.PitStop.Holding);
+            Assert.That(Car.Damage.Value, Is.EqualTo(0f));
+
+            yield return new WaitForSeconds(0.5f);
+            Assert.That(Car.ForwardSpeed, Is.GreaterThan(3f), "let go, it drives off");
+        }
+
         [UnityTest]
         public IEnumerator AGorillasHammerSquashesACarParkedUnderItThenItDrivesOff()
         {
@@ -480,6 +529,21 @@ namespace CarRacer.Tests
                 Assert.That(root.GetComponentsInChildren<Renderer>(true), Is.Not.Empty, name);
                 bool on = root.gameObject.activeInHierarchy;
                 Assert.AreEqual(i == track, on, $"{viewName} on {name} with track {track} out");
+            }
+        }
+
+        /// <summary>
+        /// Asserts that only track <paramref name="track"/>'s pit lane is open (-1 for none): every other track's has
+        /// its mouths walled off.
+        /// </summary>
+        private void AssertPitsOpen(int track)
+        {
+            for (int i = 0; i < TrackCatalog.Count; i++)
+            {
+                string name = TrackCatalog.Layouts[i].Definition.DisplayName;
+                var mouths = _screen.transform.Find(name).Find(name + " pit mouths");
+                Assert.IsNotNull(mouths, name);
+                Assert.AreEqual(i != track, mouths.gameObject.activeSelf, $"{name}'s pit mouths, track {track} open");
             }
         }
 

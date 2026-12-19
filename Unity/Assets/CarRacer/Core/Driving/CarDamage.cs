@@ -8,6 +8,8 @@ namespace CarRacer.Core.Driving
     /// hard hits on walls and item hits add to it; it takes away up to <see cref="MaxSlowdown"/> of
     /// top speed, acceleration and turn rate, and mends by itself once the car has gone a while without a hit.
     /// At full damage the car is wrecked: it stops for <see cref="WreckSeconds"/>, then is good as new.
+    /// With pit stops on (design doc §13) only the pit crew mends it: it doesn't mend by itself, and a
+    /// wreck is only patched up to <see cref="WreckPatchedTo"/>.
     /// </summary>
     public sealed class CarDamage
     {
@@ -35,6 +37,9 @@ namespace CarRacer.Core.Driving
 
         public const float WreckSeconds = 2f;
 
+        /// <summary>Where damage doesn't mend by itself, a wreck comes back with this much.</summary>
+        public const float WreckPatchedTo = 0.5f;
+
         /// <summary>Damage at or above these shows light or heavy smoke on every phone.</summary>
         public const float LightSmoke = 1f / 3f;
         public const float HeavySmoke = 2f / 3f;
@@ -47,6 +52,11 @@ namespace CarRacer.Core.Driving
         public float WreckSecondsLeft { get; private set; }
 
         public bool Wrecked => WreckSecondsLeft > 0f;
+
+        /// <summary>
+        /// Whether damage mends after a quiet spell and a wreck comes back good as new: off with pit stops on.
+        /// </summary>
+        public bool MendsItself { get; set; } = true;
 
         /// <summary>
         /// The share of top speed, acceleration and turn rate the car has left (1 undamaged; 0.7 at full damage).
@@ -99,7 +109,10 @@ namespace CarRacer.Core.Driving
             return true;
         }
 
-        /// <summary>Moves time on: a wreck counts down and comes back mended; damage otherwise mends after a quiet spell. True on the step a wreck is mended.</summary>
+        /// <summary>
+        /// Moves time on: a wreck counts down and comes back mended (or patched up); damage otherwise mends after a
+        /// quiet spell, if it <see cref="MendsItself"/>. True on the step a wreck is mended.
+        /// </summary>
         public bool Tick(float deltaSeconds)
         {
             if (Wrecked)
@@ -110,13 +123,15 @@ namespace CarRacer.Core.Driving
                     return false;
                 }
 
+                float patched = MendsItself ? 0f : WreckPatchedTo;
                 Reset();
+                Value = patched;
                 return true;
             }
 
             // Only the part of this step after the quiet spell mends.
             _sinceHit += deltaSeconds;
-            float mending = Math.Min(deltaSeconds, _sinceHit - RepairDelaySeconds);
+            float mending = MendsItself ? Math.Min(deltaSeconds, _sinceHit - RepairDelaySeconds) : 0f;
             if (mending > 0f)
             {
                 Value = Math.Max(0f, Value - RepairPerSecond * mending);
@@ -124,6 +139,9 @@ namespace CarRacer.Core.Driving
 
             return false;
         }
+
+        /// <summary>Takes <paramref name="amount"/> of damage away, as the pit crew does.</summary>
+        public void Mend(float amount) => Value = Math.Max(0f, Value - Math.Max(0f, amount));
 
         /// <summary>Good as new, e.g. at a race start.</summary>
         public void Reset()
