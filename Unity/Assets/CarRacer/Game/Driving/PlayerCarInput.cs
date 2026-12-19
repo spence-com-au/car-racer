@@ -218,6 +218,7 @@ namespace CarRacer.Game.Driving
         private static void ReadTouches(List<TouchPoint> touches)
         {
             touches.Clear();
+            AddFakeTouch(touches);
             for (int i = 0; i < Input.touchCount; i++)
             {
                 var touch = Input.GetTouch(i);
