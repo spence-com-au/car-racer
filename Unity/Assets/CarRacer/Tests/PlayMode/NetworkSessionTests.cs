@@ -865,7 +865,6 @@ namespace CarRacer.Tests
             return Vector2.Distance(new Vector2(a.x, a.z), new Vector2(b.x, b.z));
         }
 
-        /// <summary>The button reading <paramref name="text"/> under <paramref name="root"/>, or null.</summary>
         /// <summary>The lobby's layer, once the overlay has drawn it.</summary>
         private VisualElement Lobby()
         {
@@ -916,6 +915,7 @@ namespace CarRacer.Tests
             }
         }
 
+        /// <summary>The button reading <paramref name="text"/> under <paramref name="root"/>, or null.</summary>
         private static Button FindButton(VisualElement root, string text) =>
             root?.Query<Button>().ToList().FirstOrDefault(button => button.text == text);
 
