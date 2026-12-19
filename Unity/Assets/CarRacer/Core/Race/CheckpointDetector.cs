@@ -6,10 +6,10 @@ using CarRacer.Core.Track;
 namespace CarRacer.Core.Race
 {
     /// <summary>
-    /// Runs on each phone for its own car (design doc §7.1): watches for the car crossing the next
-    /// expected checkpoint gate, forwards, between the road edges and near the road's height, and
-    /// reports only that one. The host's <see cref="RaceTracker"/> applies the same ordering rule,
-    /// so a report it rejects can't advance anything.
+    /// Runs on each phone for its own car (design doc §7.1): watches for the car crossing the next expected checkpoint
+    /// gate, forwards, between the road edges (or across the pit lane beside the road) and near the road's height, and
+    /// reports only that one. The host's <see cref="RaceTracker"/> applies the same ordering rule, so a report it
+    /// rejects can't advance anything.
     /// </summary>
     public sealed class CheckpointDetector
     {
@@ -71,7 +71,8 @@ namespace CarRacer.Core.Race
                 return -1;
             }
 
-            var gate = _gates[NextCheckpoint].Sample;
+            var checkpoint = _gates[NextCheckpoint];
+            var gate = checkpoint.Sample;
             Vec3 forward = gate.Forward.Flattened.Normalized;
             Vec3 right = gate.Right.Flattened.Normalized;
             float before = Vec3.Dot((from - gate.Position).Flattened, forward);
@@ -84,9 +85,11 @@ namespace CarRacer.Core.Race
             // Where along the gate line the car crossed it.
             float t = before / (before - after);
             Vec3 crossing = from + (to - from) * t;
-            float lateral = Math.Abs(Vec3.Dot((crossing - gate.Position).Flattened, right));
+            float lateral = Vec3.Dot((crossing - gate.Position).Flattened, right);
+            float pit = Math.Sign(lateral) == checkpoint.PitSide ? checkpoint.PitWidth : 0f;
+            float reach = gate.Width / 2f + EdgeMargin + pit;
             float height = crossing.Y - gate.Position.Y;
-            if (lateral > gate.Width / 2f + EdgeMargin || height < -GateBelow || height > GateAbove)
+            if (Math.Abs(lateral) > reach || height < -GateBelow || height > GateAbove)
             {
                 return -1;
             }

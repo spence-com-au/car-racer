@@ -27,6 +27,8 @@ namespace CarRacer.Game.Screens
     {
         private static readonly Color RoadColour = new Color(0.32f, 0.33f, 0.36f);
         private static readonly Color WallColour = new Color(0.85f, 0.25f, 0.2f);
+        private static readonly Color PitLaneColour = new Color(0.42f, 0.43f, 0.46f);
+        private static readonly Color PitBoxColour = new Color(0.95f, 0.8f, 0.15f);
         private static readonly Color GrassColour = new Color(0.36f, 0.6f, 0.3f);
 
         private readonly List<Object> _owned = new List<Object>();
@@ -175,7 +177,10 @@ namespace CarRacer.Game.Screens
             gameObject.AddComponent<NetworkedCars>().Initialise(this, _session);
         }
 
-        /// <summary>Builds a track's road, walls and its own patch of grass (<see cref="TrackCatalog.Ground"/>).</summary>
+        /// <summary>
+        /// Builds a track's road, walls, pit lane (its mouths walled off) and its own patch of grass
+        /// (<see cref="TrackCatalog.Ground"/>).
+        /// </summary>
         private void BuildTrack(TrackLayout layout)
         {
             string name = layout.Definition.DisplayName;
@@ -193,10 +198,20 @@ namespace CarRacer.Game.Screens
             // grass stays drawn so the world doesn't end at this track's edge.
             var drawn = new GameObject(name).transform;
             drawn.SetParent(transform, false);
-            var meshes = RoadMeshBuilder.Build(layout.Spline, layout.Definition.WallHeight);
+            var meshes = RoadMeshBuilder.Build(layout.Spline, layout.Definition.WallHeight, pit: layout.PitLane);
             AddSurface(drawn, name + " road", meshes.Road, RoadColour);
             AddSurface(drawn, name + " left wall", meshes.LeftWall, WallColour);
             AddSurface(drawn, name + " right wall", meshes.RightWall, WallColour);
+            if (meshes.PitRoad != null)
+            {
+                AddSurface(drawn, name + " pit lane", meshes.PitRoad, PitLaneColour);
+                AddSurface(drawn, name + " pit walls", meshes.PitWalls, WallColour);
+                AddSurface(drawn, name + " pit mouths", meshes.PitMouths, WallColour);
+
+                // Painted just above the lane, so it has nothing for a car to catch on.
+                AddSurface(drawn, name + " pit box", meshes.PitBox, PitBoxColour, solid: false);
+            }
+
             var scenery = new List<Mesh>();
             TrackDressing.Build(drawn, layout, name, scenery);
             _owned.AddRange(scenery);
@@ -356,7 +371,7 @@ namespace CarRacer.Game.Screens
             car.Place(position.ToUnity() + Vector3.up * (CarController.SphereRadius + 0.1f), Mathf.Atan2(forward.X, forward.Z));
         }
 
-        private void AddSurface(Transform parent, string name, MeshData data, Color colour)
+        private void AddSurface(Transform parent, string name, MeshData data, Color colour, bool solid = true)
         {
             var mesh = data.ToUnityMesh(name);
             _owned.Add(mesh);
@@ -364,7 +379,10 @@ namespace CarRacer.Game.Screens
             surface.transform.SetParent(parent, false);
             surface.AddComponent<MeshFilter>().sharedMesh = mesh;
             surface.AddComponent<MeshRenderer>().sharedMaterial = SimpleMaterials.Get(colour);
-            surface.AddComponent<MeshCollider>().sharedMesh = mesh;
+            if (solid)
+            {
+                surface.AddComponent<MeshCollider>().sharedMesh = mesh;
+            }
         }
 
         private void OnDestroy()

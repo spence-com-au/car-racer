@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using CarRacer.Core.Numerics;
 
@@ -21,12 +22,36 @@ namespace CarRacer.Core.Track
         public MeshData Road;
         public MeshData LeftWall;
         public MeshData RightWall;
+
+        /// <summary>
+        /// The pit lane's surface; its outer wall and the back of the pit wall, so that shows from the lane too; and
+        /// its service box. All null on a track without a pit lane.
+        /// </summary>
+        public MeshData PitRoad;
+
+        public MeshData PitWalls;
+        public MeshData PitBox;
+
+        /// <summary>
+        /// The road's wall across the pit lane's mouths, which its own wall leaves out, to close the pits.
+        /// </summary>
+        public MeshData PitMouths;
     }
 
-    /// <summary>Generates the road surface and inward-facing barrier walls along a track spline.</summary>
+    /// <summary>
+    /// Generates the road surface and inward-facing barrier walls along a track spline, and the track's pit lane beside
+    /// them.
+    /// </summary>
     public static class RoadMeshBuilder
     {
-        public static TrackMesh Build(TrackSpline spline, float wallHeight, float spacing = 2f)
+        /// <summary>
+        /// The service box is painted this far in from the lane's sides, and this far above its surface.
+        /// </summary>
+        private const float BoxInset = 0.5f;
+
+        private const float BoxRaise = 0.02f;
+
+        public static TrackMesh Build(TrackSpline spline, float wallHeight, float spacing = 2f, PitLane pit = null)
         {
             var samples = spline.SampleEvenly(spacing);
             // Repeat the first ring (at full lap distance) so UVs run continuously round the loop.
@@ -34,12 +59,21 @@ namespace CarRacer.Core.Track
             closing.Distance = spline.Length;
             samples.Add(closing);
 
-            return new TrackMesh
+            // Where the road's wall on the pit lane's side opens into it, between sample i and the next.
+            bool Mouth(int i) => pit.InMouth(samples[i].Distance) || pit.InMouth(samples[i + 1].Distance);
+            Func<int, bool> Kept(int side) => pit == null || pit.Side != side ? (Func<int, bool>)null : i => !Mouth(i);
+            var mesh = new TrackMesh
             {
                 Road = BuildRoad(samples),
-                LeftWall = BuildWall(samples, wallHeight, leftSide: true),
-                RightWall = BuildWall(samples, wallHeight, leftSide: false),
+                LeftWall = BuildWall(samples, wallHeight, leftSide: true, Kept(-1)),
+                RightWall = BuildWall(samples, wallHeight, leftSide: false, Kept(1)),
             };
+            if (pit != null)
+            {
+                BuildPitLane(mesh, samples, wallHeight, pit, Mouth);
+            }
+
+            return mesh;
         }
 
         private static MeshData BuildRoad(List<TrackSample> samples)
@@ -78,7 +112,10 @@ namespace CarRacer.Core.Track
             return mesh;
         }
 
-        private static MeshData BuildWall(List<TrackSample> samples, float height, bool leftSide)
+        /// <summary>
+        /// A wall along one side of the road, leaving out the stretches <paramref name="kept"/> turns down.
+        /// </summary>
+        private static MeshData BuildWall(List<TrackSample> samples, float height, bool leftSide, Func<int, bool> kept)
         {
             var mesh = new MeshData();
             foreach (var s in samples)
@@ -96,6 +133,11 @@ namespace CarRacer.Core.Track
 
             for (int i = 0; i < samples.Count - 1; i++)
             {
+                if (kept != null && !kept(i))
+                {
+                    continue;
+                }
+
                 int bottom = i * 2;
                 int top = bottom + 1;
                 int nextBottom = bottom + 2;
@@ -111,6 +153,120 @@ namespace CarRacer.Core.Track
             }
 
             return mesh;
+        }
+
+        /// <summary>
+        /// The lane's surface and outer wall beside each stretch of road it runs along, from the same samples as the
+        /// road's own wall so they meet it exactly: where the lane opens out of a mouth, the road's wall across the
+        /// mouth goes in <see cref="TrackMesh.PitMouths"/>; along the pit wall, its back goes in with the lane's walls.
+        /// </summary>
+        private static void BuildPitLane(
+            TrackMesh mesh, List<TrackSample> samples, float wallHeight, PitLane pit, Func<int, bool> mouth)
+        {
+            mesh.PitRoad = new MeshData();
+            mesh.PitWalls = new MeshData();
+            mesh.PitMouths = new MeshData();
+            var rise = Vec3.Up * wallHeight;
+            for (int i = 0; i < samples.Count - 1; i++)
+            {
+                var a = samples[i];
+                var b = samples[i + 1];
+                bool pitWall = pit.Open(a.Distance) >= 1f && pit.Open(b.Distance) >= 1f;
+                if (!pitWall && !mouth(i))
+                {
+                    continue;
+                }
+
+                var innerA = pit.Edge(a);
+                var innerB = pit.Edge(b);
+                var outerA = innerA + pit.Across(a) * pit.WidthAt(a.Distance);
+                var outerB = innerB + pit.Across(b) * pit.WidthAt(b.Distance);
+                if (pit.Side > 0)
+                {
+                    AddFloor(mesh.PitRoad, innerA, outerA, innerB, outerB);
+                }
+                else
+                {
+                    AddFloor(mesh.PitRoad, outerA, innerA, outerB, innerB);
+                }
+
+                // Walls face the lane: its outer one back towards the road, and the pit wall's back away from it.
+                var towardsRoad = a.Right * -pit.Side;
+                AddWall(
+                    mesh.PitWalls, outerA, outerA + rise, outerB, outerB + rise, towardsRoad, facesRight: pit.Side < 0);
+                var edgeA = a.Position + a.Right * (pit.Side * a.Width / 2f);
+                var edgeB = b.Position + b.Right * (pit.Side * b.Width / 2f);
+                var topA = edgeA + a.Up * wallHeight;
+                var topB = edgeB + b.Up * wallHeight;
+                if (pitWall)
+                {
+                    AddWall(mesh.PitWalls, edgeA, topA, edgeB, topB, -towardsRoad, facesRight: pit.Side > 0);
+                }
+                else
+                {
+                    AddWall(mesh.PitMouths, edgeA, topA, edgeB, topB, towardsRoad, facesRight: pit.Side < 0);
+                }
+            }
+
+            mesh.PitBox = BuildBox(pit);
+        }
+
+        /// <summary>The service box, painted on the lane a metre at a time.</summary>
+        private static MeshData BuildBox(PitLane pit)
+        {
+            var box = new MeshData();
+            var (left, right) = BoxSides(pit, pit.BoxStart);
+            for (int metre = 1; metre <= (int)MathF.Ceiling(PitLane.BoxLength); metre++)
+            {
+                float along = pit.BoxStart + Math.Min(metre, PitLane.BoxLength);
+                var (nextLeft, nextRight) = BoxSides(pit, along);
+                AddFloor(box, left, right, nextLeft, nextRight);
+                (left, right) = (nextLeft, nextRight);
+            }
+
+            return box;
+        }
+
+        /// <summary>
+        /// The box's left and right sides (looking along the road), <paramref name="along"/> the lane.
+        /// </summary>
+        private static (Vec3 Left, Vec3 Right) BoxSides(PitLane pit, float along)
+        {
+            var road = pit.Road(along);
+            var lift = Vec3.Up * BoxRaise;
+            var inner = pit.Edge(road) + pit.Across(road) * BoxInset + lift;
+            var outer = pit.Edge(road) + pit.Across(road) * (PitLane.Width - BoxInset) + lift;
+            return pit.Side > 0 ? (inner, outer) : (outer, inner);
+        }
+
+        /// <summary>
+        /// A quad of floor facing up, between its <paramref name="left"/> and <paramref name="right"/> sides (looking
+        /// along the road) at one end and theirs at the next.
+        /// </summary>
+        private static void AddFloor(MeshData mesh, Vec3 left, Vec3 right, Vec3 nextLeft, Vec3 nextRight)
+        {
+            int start = mesh.Vertices.Count;
+            mesh.Vertices.AddRange(new[] { left, right, nextLeft, nextRight });
+            mesh.Normals.AddRange(new[] { Vec3.Up, Vec3.Up, Vec3.Up, Vec3.Up });
+            mesh.Uvs.AddRange(new[] { new Vec2(0f, 0f), new Vec2(1f, 0f), new Vec2(0f, 1f), new Vec2(1f, 1f) });
+            mesh.Triangles.AddRange(new[] { start, start + 2, start + 3, start, start + 3, start + 1 });
+        }
+
+        /// <summary>
+        /// A quad of wall from <paramref name="bottom"/> to <paramref name="nextBottom"/> along the road and up to
+        /// their tops, seen from the side <paramref name="normal"/> points to: the road's right if <paramref
+        /// name="facesRight"/>, as a left-hand wall is.
+        /// </summary>
+        private static void AddWall(
+            MeshData mesh, Vec3 bottom, Vec3 top, Vec3 nextBottom, Vec3 nextTop, Vec3 normal, bool facesRight)
+        {
+            int start = mesh.Vertices.Count;
+            mesh.Vertices.AddRange(new[] { bottom, top, nextBottom, nextTop });
+            mesh.Normals.AddRange(new[] { normal, normal, normal, normal });
+            mesh.Uvs.AddRange(new[] { new Vec2(0f, 0f), new Vec2(0f, 1f), new Vec2(1f, 0f), new Vec2(1f, 1f) });
+            mesh.Triangles.AddRange(facesRight
+                ? new[] { start, start + 1, start + 3, start, start + 3, start + 2 }
+                : new[] { start, start + 3, start + 1, start, start + 2, start + 3 });
         }
     }
 }

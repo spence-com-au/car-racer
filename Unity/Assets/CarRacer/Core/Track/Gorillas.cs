@@ -87,11 +87,13 @@ namespace CarRacer.Core.Track
         private const float OtherRoadAlong = 40f;
 
         /// <summary>
-        /// Keep this far along the road from an item box row, a boost pad, and a ramp's run-up and landing.
+        /// Keep this far along the road from an item box row, a boost pad, the pit lane and a ramp's run-up and
+        /// landing.
         /// </summary>
         private const float BoxClear = 12f;
 
         private const float PadClear = 12f;
+        private const float PitClear = 5f;
         private const float RampRunUpClear = 25f;
         private const float RampLandingClear = 55f;
 
@@ -223,7 +225,7 @@ namespace CarRacer.Core.Track
 
         /// <summary>
         /// The spans of the lap (as a start distance and length) a gorilla keeps out of: the item box rows, the pads,
-        /// and each ramp's run-up and landing.
+        /// each ramp's run-up and landing and the pit lane.
         /// </summary>
         private static List<(float From, float Length)> KeepClear(TrackLayout layout)
         {
@@ -244,6 +246,12 @@ namespace CarRacer.Core.Track
             {
                 float foot = spline.FindNearestDistance(ramp.Centre);
                 spans.Add((foot - RampRunUpClear, RampRunUpClear + RampLandingClear));
+            }
+
+            var pits = layout.PitLane;
+            if (pits != null)
+            {
+                spans.Add((pits.Entry - PitClear, pits.Length + 2f * PitClear));
             }
 
             return spans;
