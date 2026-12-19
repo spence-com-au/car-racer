@@ -21,16 +21,16 @@ namespace CarRacer.Core.Tests
         }
 
         [Fact]
-        public void TheGolfBuggyArmyTankAndSemiTrailerAreDealtRoundTheLobby()
+        public void TheGolfBuggyArmyTankSemiTrailerAndToiletAreDealtRoundTheLobby()
         {
             var names = SillyVehicles.All.Select(CarModels.DisplayName);
-            Assert.Equal(new[] { "Golf buggy", "Army tank", "Semi trailer" }, names);
+            Assert.Equal(new[] { "Golf buggy", "Army tank", "Semi trailer", "Toilet" }, names);
 
             // Players on the same garage car get different vehicles, and changing car changes vehicle.
-            Assert.Equal(3, Enumerable.Range(0, 3).Select(id => SillyVehicles.For(id, 5)).Distinct().Count());
+            Assert.Equal(4, Enumerable.Range(0, 4).Select(id => SillyVehicles.For(id, 5)).Distinct().Count());
             Assert.NotSame(SillyVehicles.For(2, 5), SillyVehicles.For(2, 6));
             Assert.Same(SillyVehicles.For(2, 5), SillyVehicles.For(2, 5));
-            Assert.Same(SillyVehicles.For(200, 11), SillyVehicles.All[(200 + 11) % 3]);
+            Assert.Same(SillyVehicles.For(200, 11), SillyVehicles.All[(200 + 11) % 4]);
         }
 
         [Fact]
@@ -48,6 +48,9 @@ namespace CarRacer.Core.Tests
             Assert.True(SillyVehicles.GolfBuggy.Weight < 1f);
             Assert.True(SillyVehicles.SemiTrailer.Weight > 1f);
             Assert.True(SillyVehicles.ArmyTank.Weight > SillyVehicles.SemiTrailer.Weight);
+            float lightest = SillyVehicles.GolfBuggy.Weight;
+            float heaviest = SillyVehicles.ArmyTank.Weight;
+            Assert.All(SillyVehicles.All, v => Assert.InRange(v.Weight, lightest, heaviest));
             Assert.Equal(SillyVehicles.SemiTrailer.Stats.TopSpeed, SillyVehicles.All.Max(v => v.Stats.TopSpeed));
             Assert.Equal(SillyVehicles.GolfBuggy.Stats.Steering, SillyVehicles.All.Max(v => v.Stats.Steering));
         }

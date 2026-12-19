@@ -6,12 +6,12 @@ namespace CarRacer.Core.Art
 {
     /// <summary>
     /// The silly vehicles (design doc §11): with the host's Vehicles rule on, every car is drawn as a golf buggy, an
-    /// army tank or a semi trailer instead of its garage body, painted in its player's colour. Which one is dealt from
-    /// the player and their garage body, so every phone draws the same without being told, and changing car in the
-    /// lobby changes vehicle. Each has its own handling ratings and <see cref="CarModel.Weight"/>: the buggy is nimble
-    /// and gets knocked about, the tank shrugs off bumps and blasts, and the semi sits between them. They are built in
-    /// code from boxes and cylinders, each face one flat cell of the cars' shared palette, to real sizes rather than
-    /// the garage bodies' common length.
+    /// army tank, a semi trailer or a toilet instead of its garage body, painted in its player's colour. Which one is
+    /// dealt from the player and their garage body, so every phone draws the same without being told, and changing car
+    /// in the lobby changes vehicle. Each has its own handling ratings and <see cref="CarModel.Weight"/>: the buggy is
+    /// nimble and gets knocked about, the tank shrugs off bumps and blasts, and the semi and the toilet sit between
+    /// them. They are built in code from boxes and cylinders, each face one flat cell of the cars' shared palette, to
+    /// real sizes rather than the garage bodies' common length.
     /// </summary>
     public static class SillyVehicles
     {
@@ -42,7 +42,11 @@ namespace CarRacer.Core.Art
             "semi-trailer", Paint, 1f, new CarStats(topSpeed: 5, steering: 1, acceleration: 3), "Semi trailer",
             BuildSemiTrailer, weight: 2f);
 
-        public static readonly CarModel[] All = { GolfBuggy, ArmyTank, SemiTrailer };
+        public static readonly CarModel Toilet = new CarModel(
+            "toilet", Paint, 1f, new CarStats(topSpeed: 3, steering: 4, acceleration: 2), "Toilet", BuildToilet,
+            weight: 1.2f);
+
+        public static readonly CarModel[] All = { GolfBuggy, ArmyTank, SemiTrailer, Toilet };
 
         /// <summary>
         /// The vehicle dealt to <paramref name="playerId"/> driving garage body <paramref name="bodyIndex"/>.
@@ -140,6 +144,44 @@ namespace CarRacer.Core.Art
                 model.Cylinder(new Vec3(0.5f, 0.3f, z), new Vec3(0.72f, 0.3f, z), 0.3f, Tyre);
             }
 
+            return model.Finish();
+        }
+
+        /// <summary>
+        /// A white toilet bolted to a go-kart: its seat in the player's paint and its lid up, a spare roll on the
+        /// cistern, a steering column to drive it by and a plunger stuck on the back.
+        /// </summary>
+        private static ObjModel BuildToilet()
+        {
+            var model = new Blocks();
+            model.Box(new Vec3(-0.5f, 0.15f, -1.15f), new Vec3(0.5f, 0.3f, 1.1f), PaintDark, PaintLight);
+            model.Box(new Vec3(-0.45f, 0.17f, 1.1f), new Vec3(0.45f, 0.27f, 1.16f), Chrome);
+            foreach (float side in new[] { -1f, 1f })
+            {
+                foreach (float z in new[] { -0.8f, 0.8f })
+                {
+                    model.Cylinder(new Vec3(side * 0.5f, 0.2f, z), new Vec3(side * 0.68f, 0.2f, z), 0.2f, Tyre);
+                }
+            }
+
+            // The pan on its pedestal, the seat round the water, and the lid up against the cistern.
+            model.Cylinder(new Vec3(0f, 0.3f, 0.25f), new Vec3(0f, 0.45f, 0.25f), 0.26f, White);
+            model.Cylinder(new Vec3(0f, 0.45f, 0.25f), new Vec3(0f, 0.78f, 0.25f), 0.4f, White);
+            model.Cylinder(new Vec3(0f, 0.78f, 0.25f), new Vec3(0f, 0.84f, 0.25f), 0.44f, PaintDark);
+            model.Cylinder(new Vec3(0f, 0.84f, 0.27f), new Vec3(0f, 0.86f, 0.27f), 0.3f, Glass);
+            model.Cylinder(new Vec3(0f, 1.24f, -0.15f), new Vec3(0f, 1.24f, -0.11f), 0.38f, PaintLight);
+
+            // The cistern, its flush lever and the spare roll on top.
+            model.Box(new Vec3(-0.4f, 0.7f, -0.5f), new Vec3(0.4f, 1.4f, -0.16f), White);
+            model.Box(new Vec3(-0.43f, 1.4f, -0.53f), new Vec3(0.43f, 1.47f, -0.13f), White);
+            model.Box(new Vec3(0.22f, 1.3f, -0.16f), new Vec3(0.36f, 1.34f, -0.12f), Chrome);
+            model.Cylinder(new Vec3(-0.2f, 1.47f, -0.33f), new Vec3(-0.2f, 1.6f, -0.33f), 0.11f, White);
+
+            // A steering column up from the nose, and the plunger.
+            model.Cylinder(new Vec3(0f, 0.3f, 1.0f), new Vec3(0f, 0.95f, 0.8f), 0.03f, Steel);
+            model.Cylinder(new Vec3(0f, 0.94f, 0.79f), new Vec3(0f, 0.99f, 0.76f), 0.17f, Steel);
+            model.Cylinder(new Vec3(0f, 0.3f, -0.95f), new Vec3(0f, 0.42f, -0.95f), 0.13f, Red);
+            model.Cylinder(new Vec3(0f, 0.42f, -0.95f), new Vec3(0f, 1.2f, -1.1f), 0.035f, Seat);
             return model.Finish();
         }
 

@@ -707,7 +707,8 @@ namespace CarRacer.Game.Net
             panel.Add(UiKit.EvenRow(ramps, gorillas, vehicles));
             panel.Add(UiKit.Hint(
                 "Ramps adds jumps and boost pads to race tracks; gorillas beside them smash hammers down on the road. "
-                + "Vehicles swaps every car for a golf buggy, army tank or semi trailer: change car to change yours. "
+                + "Vehicles swaps every car for a golf buggy, army tank, semi trailer or toilet: change car to change "
+                + "yours. "
                 + "Try them here first."));
         }
 
