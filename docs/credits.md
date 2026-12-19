@@ -2,7 +2,8 @@
 
 ## Models
 
-From Kenney's [Car Kit](https://kenney.nl/assets/car-kit), released under
+From version 3.1 of Kenney's [Car Kit](https://kenney.nl/assets/car-kit) (also on
+[OpenGameArt](https://opengameart.org/sites/default/files/kenney_car-kit_3.1.zip)), released under
 [CC0 1.0](http://creativecommons.org/publicdomain/zero/1.0/), unchanged except for the `.bytes` extension, so Unity
 treats them as plain data.
 
