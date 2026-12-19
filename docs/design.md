@@ -588,17 +588,17 @@ looks like an item box) and **Seeker** (hunts the leader).
    event.
    - **Silly vehicles** (`SillyVehicles`): a golf buggy, an army tank, a semi trailer, a toilet and a bus, each painted
      in its player's colour. Which one a car gets is dealt from its player id and garage body (`SillyVehicles.For`), so
-     every phone draws the same with nothing more on the wire, players on the same body get different vehicles, and
-     changing car in the lobby changes vehicle; the "Your car" panel names the vehicle. Each has handling ratings adding
-     up to 9 like a garage body's (buggy: slow, sharp steering; tank: quick off the line; semi: fastest, steers worst;
-     toilet: turns well but slow off the line; bus: fast but steers heavily) and a weight, the mass of its physics
-     sphere: the buggy 0.6, the toilet 1.2, the semi 2, the bus 2.5, the tank 3. Weight divides every push a car takes,
-     from a bump or a blast, and the damage, crunch and buzz a bump gives, so the tank shoves the buggy aside and barely
-     notices. Each phone applies its own car's weight (the host its bots'), and sizes a bump with another phone's car by
-     both cars' weights (§2.2), so two tanks bounce apart as hard as two garage cars. They are built in code from boxes
-     and cylinders (`CarModel.Build`), each face one flat cell of the cars' palette, at their own sizes rather than the
-     garage's common length: the semi is over 5 m long, but none is taller than 1.7 m, so the chase camera sees the road
-     over it.
+     every phone draws the same with nothing more on the wire, players on the same body get different vehicles (bar a
+     sixth, who matches the first, as there are five), and changing car in the lobby changes vehicle; the "Your car"
+     panel names the vehicle. Each has handling ratings adding up to 9 like a garage body's (buggy: slow, sharp
+     steering; tank: quick off the line; semi: fastest, steers worst; toilet: turns well but slow off the line; bus:
+     fast but steers heavily) and a weight, the mass of its physics sphere: the buggy 0.6, the toilet 1.2, the semi 2,
+     the bus 2.5, the tank 3. Weight divides every push a car takes, from a bump or a blast, and the damage, crunch and
+     buzz a bump gives, so the tank shoves the buggy aside and barely notices. Each phone applies its own car's weight
+     (the host its bots'), and sizes a bump with another phone's car by both cars' weights (§2.2), so two tanks bounce
+     apart as hard as two garage cars. They are built in code from boxes and cylinders (`CarModel.Build`), each face one
+     flat cell of the cars' palette, at their own sizes rather than the garage's common length: the semi is over 5 m
+     long, but none is taller than 1.7 m, so the chase camera sees the road over it.
 5. Guests tap **Ready**; the host taps **Start** to begin a synced countdown.
 6. After an event: results, then **back to the same lobby** for a one-tap rematch.
 

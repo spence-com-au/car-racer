@@ -26,7 +26,7 @@ namespace CarRacer.Core.Tests
             var names = SillyVehicles.All.Select(CarModels.DisplayName);
             Assert.Equal(new[] { "Golf buggy", "Army tank", "Semi trailer", "Toilet", "Bus" }, names);
 
-            // Players on the same garage car get different vehicles, and changing car changes vehicle.
+            // The first five players on the same garage car get different vehicles, and changing car changes vehicle.
             int count = SillyVehicles.All.Length;
             Assert.Equal(count, Enumerable.Range(0, count).Select(id => SillyVehicles.For(id, 5)).Distinct().Count());
             Assert.NotSame(SillyVehicles.For(2, 5), SillyVehicles.For(2, 6));
