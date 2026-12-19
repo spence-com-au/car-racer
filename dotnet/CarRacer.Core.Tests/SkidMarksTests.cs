@@ -11,6 +11,9 @@ namespace CarRacer.Core.Tests
     {
         private const float Step = SkidMarks.StepMetres;
 
+        /// <summary>How long a wheel takes to roll half a step: 12.5 m/s, a frame each at 50 frames a second.</summary>
+        private const float Frame = 0.02f;
+
         [Fact]
         public void ACarMarksTheGroundOnlyWhenItSlipsSidewaysOrDrifts()
         {
@@ -79,7 +82,7 @@ namespace CarRacer.Core.Tests
             for (int k = 0; k <= 24; k++)
             {
                 float angle = k * Step / 2f / 5f;
-                marks.Roll(0, new Vec3(5f * MathF.Cos(angle), 0f, 5f * MathF.Sin(angle)), 1f, 0f);
+                marks.Roll(0, new Vec3(5f * MathF.Cos(angle), 0f, 5f * MathF.Sin(angle)), 1f, k * Frame);
             }
 
             Assert.True(marks.Version >= 6, $"{marks.Version} quads");
@@ -108,17 +111,17 @@ namespace CarRacer.Core.Tests
         public void AStripStartsSoftlyThenFadesAwayWithAge()
         {
             var marks = new SkidMarks(64, 1);
-            Drive(marks, 0, from: 0f, to: 1f, slide: 0.8f, now: 5f);
+            float laid = Drive(marks, 0, from: 0f, to: 1f, slide: 0.8f, now: 5f);
 
-            Assert.Equal(0f, marks.Opacity(0, 5f));
-            Assert.Equal(0f, marks.Opacity(1, 5f));
-            Assert.Equal(0.8f, marks.Opacity(2, 5f), 4);
-            Assert.Equal(0.8f, marks.Opacity(6, 5f + SkidMarks.LifeSeconds - SkidMarks.FadeSeconds), 4);
-            Assert.Equal(0.4f, marks.Opacity(6, 5f + SkidMarks.LifeSeconds - SkidMarks.FadeSeconds / 2f), 4);
-            Assert.True(marks.Showing(5f + SkidMarks.LifeSeconds - 0.01f));
+            Assert.Equal(0f, marks.Opacity(0, laid));
+            Assert.Equal(0f, marks.Opacity(1, laid));
+            Assert.Equal(0.8f, marks.Opacity(2, laid), 4);
+            Assert.Equal(0.8f, marks.Opacity(6, laid + SkidMarks.LifeSeconds - SkidMarks.FadeSeconds), 4);
+            Assert.Equal(0.4f, marks.Opacity(6, laid + SkidMarks.LifeSeconds - SkidMarks.FadeSeconds / 2f), 4);
+            Assert.True(marks.Showing(laid + SkidMarks.LifeSeconds - 0.01f));
 
-            Assert.Equal(0f, marks.Opacity(6, 5f + SkidMarks.LifeSeconds));
-            Assert.False(marks.Showing(5f + SkidMarks.LifeSeconds));
+            Assert.Equal(0f, marks.Opacity(6, laid + SkidMarks.LifeSeconds));
+            Assert.False(marks.Showing(laid + SkidMarks.LifeSeconds));
             Assert.False(new SkidMarks(8, 1).Showing(0f));
         }
 
@@ -126,16 +129,29 @@ namespace CarRacer.Core.Tests
         public void AWheelThatStopsSlidingOrJumpsStartsANewStrip()
         {
             var marks = new SkidMarks(64, 1);
-            Drive(marks, 0, from: 0f, to: 1f, slide: 1f, now: 0f);
-            marks.Roll(0, At(1.25f), 0f, 0f);
-            Drive(marks, 0, from: 1.5f, to: 2.5f, slide: 1f, now: 0f);
+            float now = Drive(marks, 0, from: 0f, to: 1f, slide: 1f, now: 0f);
+            marks.Roll(0, At(1.25f), 0f, now + Frame);
+            now = Drive(marks, 0, from: 1.5f, to: 2.5f, slide: 1f, now: now + 2f * Frame);
 
             // Two quads a strip, and the second strip starts afresh where its wheel came down again.
             Assert.Equal(4, marks.Version);
             Assert.Equal(1.5f, marks.Positions[8].Z, 4);
-            Assert.Equal(0f, marks.Opacity(8, 0f));
+            Assert.Equal(0f, marks.Opacity(8, now));
 
-            marks.Roll(0, At(2.5f + SkidMarks.JumpMetres + 1f), 1f, 0f);
+            // Further in a frame than any car could go: a respawn, say.
+            marks.Roll(0, At(2.5f + SkidMarks.JumpSpeed * Frame + 1f), 1f, now + Frame);
+            Assert.Equal(4, marks.Version);
+        }
+
+        [Fact]
+        public void AFastSlideAtAFewFramesASecondStillLaysAStrip()
+        {
+            var marks = new SkidMarks(64, 1);
+            for (int k = 0; k <= 4; k++)
+            {
+                marks.Roll(0, At(k * 9f), 1f, k / 3f);
+            }
+
             Assert.Equal(4, marks.Version);
         }
 
@@ -145,8 +161,8 @@ namespace CarRacer.Core.Tests
             var marks = new SkidMarks(64, 2);
             for (int k = 0; k <= 4; k++)
             {
-                marks.Roll(0, At(k * Step), 1f, 0f);
-                marks.Roll(1, At(k * Step) + new Vec3(1f, 0f, 0f), 1f, 0f);
+                marks.Roll(0, At(k * Step), 1f, k * 2f * Frame);
+                marks.Roll(1, At(k * Step) + new Vec3(1f, 0f, 0f), 1f, k * 2f * Frame);
             }
 
             var quads = Enumerable.Range(0, marks.Version).Select(q => marks.Positions[q * 4]).ToArray();
@@ -167,13 +183,18 @@ namespace CarRacer.Core.Tests
 
         private static Vec3 At(float z) => new Vec3(0f, 0f, z);
 
-        /// <summary>Rolls <paramref name="wheel"/> along +Z in half steps, so it lays a quad each whole one.</summary>
-        private static void Drive(SkidMarks marks, int wheel, float from, float to, float slide, float now)
+        /// <summary>
+        /// Rolls <paramref name="wheel"/> along +Z in half steps, a <see cref="Frame"/> apart from
+        /// <paramref name="now"/>, so it lays a quad each whole step; returns the time of the last.
+        /// </summary>
+        private static float Drive(SkidMarks marks, int wheel, float from, float to, float slide, float now)
         {
-            for (float z = from; z <= to + 1e-4f; z += Step / 2f)
+            for (float z = from; z <= to + 1e-4f; z += Step / 2f, now += Frame)
             {
                 marks.Roll(wheel, At(z), slide, now);
             }
+
+            return now - Frame;
         }
     }
 }

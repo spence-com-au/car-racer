@@ -26,10 +26,11 @@ namespace CarRacer.Core.Driving
         public const float TextureMetres = 1.5f;
 
         /// <summary>
-        /// A wheel that moves further than this between two steps has been put somewhere new, as a respawn does, so
-        /// its strip starts again there rather than drawing a line across.
+        /// The fastest a wheel moves, in m/s, well over any car's top speed: one that seems to have gone faster since
+        /// its last step has been put somewhere new, as a respawn does, so its strip starts again there rather than
+        /// drawing a line across. A speed rather than a distance, so a slow frame doesn't break a strip.
         /// </summary>
-        public const float JumpMetres = 4f;
+        public const float JumpSpeed = 60f;
 
         /// <summary>How slowly a car can slide and still mark the ground, in m/s.</summary>
         public const float MinSpeed = 4f;
@@ -137,7 +138,8 @@ namespace CarRacer.Core.Driving
         {
             ref var w = ref _wheels[wheel];
             var step = (contact - w.At).Flattened;
-            if (slide <= 0f || !w.Down || step.LengthSquared > JumpMetres * JumpMetres)
+            float reach = JumpSpeed * (now - w.Time);
+            if (slide <= 0f || !w.Down || step.LengthSquared > reach * reach)
             {
                 w = new Wheel { Down = slide > 0f, At = contact, Time = now };
                 return;
