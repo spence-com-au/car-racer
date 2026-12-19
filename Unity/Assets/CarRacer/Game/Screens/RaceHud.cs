@@ -20,7 +20,7 @@ namespace CarRacer.Game.Screens
     /// The driving HUD (design doc §5, §6), on a UI Toolkit layer under the session screens: the
     /// touch controls and the steering thumb's gauge, a drift charge meter, the "Wrong way!"
     /// warning, a mini-map with a dot for every car, arrows at the screen's edge for cars behind or
-    /// beside you, a warning when a Missile is chasing you, and a top bar with the speed, Back and
+    /// beside you, a warning when a Missile is chasing you and a top bar with the speed, Back and
     /// quick toggles. Shapes are drawn with the vector painter on one full-screen canvas, repainted
     /// every frame; text is labels. Works alone and in a session.
     /// </summary>
@@ -473,7 +473,7 @@ namespace CarRacer.Game.Screens
 
         /// <summary>
         /// The steering thumb's gauge (design doc §5): a bar from full left lock to full right at the thumb's height, a
-        /// tick at straight ahead, the steer filled in from there in the accent colour once past the dead zone, and a
+        /// tick at straight ahead, the steer filled in from there in the accent colour once past the dead zone and a
         /// knob under the thumb. Sized from the buttons, so it grows with large controls.
         /// </summary>
         private void DrawSteeringGauge(Painter2D paint)

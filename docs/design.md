@@ -305,7 +305,7 @@ performance readout.
 - **Left half of the screen: analog steering** (the right half, left-handed; see Accessibility). Touch anywhere and drag
   left or right; the centre is wherever the thumb first lands, and dragging past full lock drags it along. A **gauge**
   under the thumb shows the steering (`RaceHud`): a bar from full left lock to full right at the thumb's height, a tick
-  at straight ahead, the steer filled in yellow once past the 6% dead zone, and a knob under the thumb.
+  at straight ahead, the steer filled in yellow once past the 6% dead zone and a knob under the thumb.
 - **Steering sensitivity** (Settings, "Sensitivity" beside tilt steering; `SteeringSensitivity`): Low, Normal (the
   default) or High. For full lock the thumb drags 0.8, 0.6 or 0.45 inches and, with tilt steering, the phone turns 40°,
   30° or 22.5°; tilt's dead zone stays 3°. Every step still reaches full lock, so none limits how hard the car turns,
@@ -313,7 +313,7 @@ performance readout.
 - **Right half:** large **Drift** and **Brake/Reverse** buttons; item use is also on the right.
 - **Auto-accelerate on by default** (settings toggle).
 - **Tilt steering** is optional in settings (off by default; `TiltSteering`): turn the phone like a steering wheel, full
-  lock at 30° (at Normal sensitivity), with 3° of dead zone, and straight ahead while the phone lies flat. It reads
+  lock at 30° (at Normal sensitivity), with 3° of dead zone and straight ahead while the phone lies flat. It reads
   gravity in screen axes, so either landscape way round works, and it is one more device: the strongest steer wins, so
   the left thumb can still correct it.
 - **Gamepad support** through the Input System: left stick steers, A or the right trigger accelerates, B or the left
@@ -837,7 +837,7 @@ looks like an item box), **Seeker** (hunts the leader) and **Nails** (a dropped 
 | **M19: TV viewer**                            | Cast the room to a Chromecast from a Linux server: a 2D broadcast view drawn on the server and streamed with ffmpeg to the Default Media Receiver, a Cast to TV button for the room leader, and optional TV music.                                                                                                    |
 | **M20: Silly settings**                       | Ramps and boost pads on the tracks (protocol 30), gorillas that smash hammers down on the road (protocol 31) and silly vehicles for cars (protocol 33), each silly setting a toggle of its own in the host's rules.                                                                                                   |
 | **M21: Realistic look**                       | Asphalt, grass and painted barrier textures drawn in code in place of flat colours, under a procedural sky with haze and sun shadows by quality level.                                                                                                                                                                |
-| **M22: Steering**                             | A gauge under the steering thumb, and a steering sensitivity setting for the thumb's drag and the tilt.                                                                                                                                                                                                               |
+| **M22: Steering**                             | A gauge under the steering thumb and a steering sensitivity setting for the thumb's drag and the tilt.                                                                                                                                                                                                                |
 | Later                                         | A custom Cast receiver drawing the viewer on the TV.                                                                                                                                                                                                                                                                  |
 
 Not planned: internet play, accounts, analytics, host migration, publishing to Google Play (releases go to GitHub
