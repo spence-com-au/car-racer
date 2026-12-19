@@ -101,6 +101,9 @@ namespace CarRacer.Game.Driving
 
                 _mesh.vertices = _vertices;
                 _mesh.uv = _uvs;
+
+                // Only assigning triangles recomputes the bounds, and they were assigned before any mark was laid.
+                _mesh.RecalculateBounds();
                 _sent = _marks.Version;
             }
 
