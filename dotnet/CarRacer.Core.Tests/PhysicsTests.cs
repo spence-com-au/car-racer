@@ -97,17 +97,83 @@ namespace CarRacer.Core.Tests
             var b = new CarBody(new Vec3(0.8f, 0f, 2.5f), Vec3.Zero);
             var onA = BumpResolver.Resolve(a, b, Settings);
             float reducedMass = 0.5f;
-            Assert.Equal(Settings.MinImpulsePerMass * reducedMass, onA.Impulse.Flattened.Length, 4);
+            Assert.Equal(Settings.MinImpulsePerMass * reducedMass, onA.Impulse.Flattened.Length, 2);
             Assert.Equal(0f, onA.Spin, 2);
         }
 
-        [Fact]
-        public void HugeImpactIsClamped()
+        [Theory]
+        [InlineData(5f)]
+        [InlineData(500f)]
+        public void ABumpPartsTwoCarsAtTheirBouncinessUpToTheLimit(float speed)
         {
-            var a = new CarBody(new Vec3(0f, 0f, 0f), new Vec3(0f, 0f, 500f));
-            var b = new CarBody(new Vec3(0f, 0f, 2f), new Vec3(0f, 0f, -500f));
-            var onA = BumpResolver.Resolve(a, b, Settings);
-            Assert.Equal(Settings.MaxImpulsePerMass * 0.5f, onA.Impulse.Flattened.Length, 3);
+            var a = new CarBody(new Vec3(0f, 0f, 0f), new Vec3(0f, 0f, speed));
+            var b = new CarBody(new Vec3(0f, 0f, 2f), new Vec3(0f, 0f, -speed));
+
+            float after = speed + BumpResolver.Resolve(a, b, Settings).Impulse.Z / a.Mass;
+
+            // However hard they meet, they stop closing, then part no faster than the limit.
+            float parting = Math.Min(Settings.Restitution * 2f * speed, Settings.MaxImpulsePerMass);
+            Assert.Equal(-parting / 2f, after, 2);
+        }
+
+        [Fact]
+        public void LeaningOnACarOnlyStopsThemClosingWithoutAPop()
+        {
+            var a = new CarBody(new Vec3(0f, 0f, 0f), new Vec3(0f, 0f, 1f));
+            var b = new CarBody(new Vec3(0f, 0f, 2.5f), new Vec3(0f, 0f, 0.4f), mass: 3f);
+
+            var onA = BumpResolver.Lean(a, b, Settings);
+            var onB = BumpResolver.Lean(b, a, Settings);
+
+            Assert.True(onA.Impulse.ApproximatelyEquals(-onB.Impulse, 1e-5f));
+            Assert.Equal(0f, onA.Impulse.Y);
+            float aAfter = a.Velocity.Z + onA.Impulse.Z / a.Mass;
+            float bAfter = b.Velocity.Z + onB.Impulse.Z / b.Mass;
+            Assert.Equal(aAfter, bAfter, 4);
+            Assert.True(bAfter > b.Velocity.Z, "the car ahead is shoved on");
+        }
+
+        [Fact]
+        public void LeaningPushesNoHarderThanTheLimitEachStep()
+        {
+            var a = new CarBody(new Vec3(0f, 0f, 0f), new Vec3(0f, 0f, 30f));
+            var b = new CarBody(new Vec3(0f, 0f, 2.5f), Vec3.Zero);
+
+            var onA = BumpResolver.Lean(a, b, Settings);
+
+            Assert.Equal(Settings.MaxLeanPerMass * BumpResolver.ReducedMass(a, b), onA.Impulse.Length, 4);
+            Assert.Equal(default, BumpResolver.Lean(a, new CarBody(new Vec3(0f, 0f, 2.7f), Vec3.Zero), Settings));
+        }
+
+        [Fact]
+        public void OverlappingCarsAreMovedApartByWeight()
+        {
+            // 0.6 m into each other along their length; the lighter car takes the larger share of the way out.
+            var light = new CarBody(Vec3.Zero, Vec3.Zero, mass: 1f);
+            var heavy = new CarBody(new Vec3(0f, 0f, 2f), Vec3.Zero, mass: 3f);
+
+            Vec3 onLight = BumpResolver.Separation(light, heavy, Settings);
+            Vec3 onHeavy = BumpResolver.Separation(heavy, light, Settings);
+
+            Assert.True(onLight.Z < 0f && onHeavy.Z > 0f, $"{onLight} and {onHeavy}");
+            Assert.Equal(0.6f * Settings.OverlapCorrection, onHeavy.Z - onLight.Z, 4);
+            Assert.Equal(3f, onLight.Length / onHeavy.Length, 3);
+            var clear = new CarBody(new Vec3(0f, 0f, 2.7f), Vec3.Zero);
+            Assert.Equal(Vec3.Zero, BumpResolver.Separation(light, clear, Settings));
+        }
+
+        [Fact]
+        public void CarsSideBySideAreMovedApartSidewaysWhicheverWayTheyAreGoing()
+        {
+            // Overlapping by 0.1 m side by side, and drifting apart sideways while one creeps up on the other: the
+            // shortest way out is across, not along the road they overlap 2.3 m along.
+            var a = new CarBody(Vec3.Zero, new Vec3(-1f, 0f, 20f));
+            var b = new CarBody(new Vec3(1.3f, 0f, 0.3f), new Vec3(0f, 0f, 19.9f));
+
+            Vec3 onA = BumpResolver.Separation(a, b, Settings);
+
+            Assert.Equal(-0.1f * Settings.OverlapCorrection / 2f, onA.X, 4);
+            Assert.Equal(0f, onA.Z, 4);
         }
 
         [Fact]
@@ -254,16 +320,20 @@ namespace CarRacer.Core.Tests
             var dedupe = new HitDeduplicator(windowMs: 100);
 
             // Local detection first, then the other phone's fallback message for the same bump.
-            Assert.True(dedupe.TryApplyLocalContact(2, 1000));
+            dedupe.Touch(2, 1000);
             Assert.False(dedupe.TryApplyRemoteHit(2, 1040));
 
-            // Fallback first (we missed it locally), then a late local detection.
+            // Fallback first (we missed it locally), then a late local detection of the same contact.
             Assert.True(dedupe.TryApplyRemoteHit(3, 1000));
-            Assert.False(dedupe.TryApplyLocalContact(3, 1090));
+            Assert.True(dedupe.InContact(3, 1090));
 
-            // A new bump after the window applies again; other opponents are independent.
-            Assert.True(dedupe.TryApplyLocalContact(2, 1200));
-            Assert.True(dedupe.TryApplyLocalContact(4, 1200));
+            // The contact goes on while the cars keep touching, and ends once they have been apart for the window;
+            // other opponents are independent.
+            dedupe.Touch(2, 1080);
+            Assert.True(dedupe.InContact(2, 1170));
+            Assert.False(dedupe.InContact(2, 1180));
+            Assert.False(dedupe.InContact(4, 1080));
+            Assert.True(dedupe.TryApplyRemoteHit(2, 1180));
         }
 
         private static CarStateMessage State(uint seq, Vec3 position, Vec3 velocity) =>

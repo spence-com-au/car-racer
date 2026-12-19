@@ -138,7 +138,7 @@ namespace CarRacer.Game.Driving
             var drawn = new GameObject(_mesh.name);
             drawn.AddComponent<MeshFilter>().sharedMesh = _mesh;
             _renderer = drawn.AddComponent<MeshRenderer>();
-            _renderer.sharedMaterial = TrackSurfaces.SkidMark();
+            _renderer.sharedMaterial = Surfaces.SkidMark();
             _renderer.shadowCastingMode = ShadowCastingMode.Off;
             _renderer.receiveShadows = false;
         }

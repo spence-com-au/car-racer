@@ -23,9 +23,9 @@ namespace CarRacer.Game.Driving
     /// In Monster Jam (design doc §7.0) it handles as a monster truck: it feels less gravity in the
     /// air, and it reports its landings, for the stunt scores. Cars pass through each other in the
     /// physics engine (<see cref="Layer"/>): a <c>BumpMonitor</c> resolves every car-to-car contact,
-    /// pushing and turning the car through <see cref="AddImpulse"/>. It steps after the scripts that
-    /// bump it, so both cars of a pair this phone simulates are judged on the velocities they met at,
-    /// before either takes its push.
+    /// pushing and turning the car through <see cref="AddImpulse"/> and <see cref="Lean"/>, and moving it
+    /// out of the other through <see cref="Shift"/>. It steps after the scripts that bump it, so both cars
+    /// of a pair this phone simulates are judged on the velocities they met at, before either takes its push.
     /// </summary>
     [DefaultExecutionOrder(100)]
     [RequireComponent(typeof(Rigidbody))]
@@ -154,6 +154,7 @@ namespace CarRacer.Game.Driving
         private Transform _visual;
         private Vector3 _pendingImpulse;
         private float _pendingSpin;
+        private Vector3 _pendingShift;
         private CarState _state;
         private Vector3 _spawnPosition;
         private float _spawnHeading;
@@ -228,9 +229,27 @@ namespace CarRacer.Game.Driving
         /// </summary>
         public void AddImpulse(Vector3 impulse, float spin = 0f)
         {
+            Lean(impulse, spin);
+            Pushed?.Invoke(impulse / _body.mass);
+        }
+
+        /// <summary>
+        /// Pushes and turns the car like <see cref="AddImpulse"/>, but as it leans on a car it is still touching after
+        /// a bump rather than bumps it: no <see cref="Pushed"/>, so no crunch or buzz.
+        /// </summary>
+        public void Lean(Vector3 impulse, float spin)
+        {
             _pendingImpulse += impulse;
             _pendingSpin += spin;
-            Pushed?.Invoke(impulse / _body.mass);
+        }
+
+        /// <summary>
+        /// Moves the car by <paramref name="offset"/> at the start of the next physics step, out of another car it
+        /// overlaps. A squashed car stays where the hammer left it.
+        /// </summary>
+        public void Shift(Vector3 offset)
+        {
+            _pendingShift += offset;
         }
 
         /// <summary>Starts a boost (the Boost item) of <paramref name="speed"/> extra top speed for <paramref name="seconds"/>.</summary>
@@ -354,6 +373,7 @@ namespace CarRacer.Game.Driving
         {
             _pendingImpulse = Vector3.zero;
             _pendingSpin = 0f;
+            _pendingShift = Vector3.zero;
             _airSeconds = 0f;
             _body.position = _spawnPosition;
             transform.position = _spawnPosition;
@@ -368,6 +388,12 @@ namespace CarRacer.Game.Driving
 
         private void FixedUpdate()
         {
+            if (_pendingShift != Vector3.zero && !_state.Squashed)
+            {
+                _body.position += _pendingShift;
+            }
+
+            _pendingShift = Vector3.zero;
             bool wasGrounded = Grounded;
             Grounded = Physics.Raycast(_body.position, Vector3.down, SphereRadius + GroundProbe, GroundLayers, QueryTriggerInteraction.Ignore);
             if (!Grounded)
