@@ -92,25 +92,38 @@ guests. `HostSession` and `GuestSession` (`Core/Session`) implement the protocol
 
 Contact must feel instant and fair for both drivers, even though no single machine sees both cars exactly.
 
-1. Remote cars are shown at their predicted positions **with no PhysX collider**, so they never act as immovable walls.
-   Each physics step, `BumpMonitor` checks this phone's car against them, using a 1 m contact radius per car (a little
-   larger than the 0.6 m physics sphere).
-2. When a phone detects contact between **its own car** and a remote car, it calls
-   `BumpResolver.ComputeSelfImpulse(self, other)` and applies the result **only to its own car**. The formula is
-   antisymmetric on the ground plane, so the other phone computes the equal and opposite push for its car from its own
-   view. In the common case no message is needed.
-   - Impulse = (1 + restitution) × approach speed ÷ (1/m₁ + 1/m₂) × exaggeration (arcade), clamped to [min, max] ×
-     reduced mass, plus a small equal upward "pop". m₁ and m₂ are the cars' weights (§11), which every phone knows from
-     the roster and the event's rules, so both size the bump alike.
-3. **Fallback:** if A detects contact that B might miss because of timing, A sends `HitMessage` with the impulse for B.
-   B applies it unless it already handled contact with A in the last **100 ms** (`HitDeduplicator`), so contacts are
-   neither missed nor doubled. B clamps the impulse to the same max × reduced mass (and matching pop), drops a
-   non-finite one, ignores one from a car it last saw more than **8 m** away (`BumpMonitor.FallbackReach`), and takes at
-   most one from the same car every **1.5 s** (`BumpMonitor.FallbackCooldownMs`), by when the hardest bump has worn off.
-   So a modified phone can't fling other cars off the map, from afar or by bumping over and over. The cost is a second
-   contact with the same car within 1.5 s that B also missed, which only A's car then feels.
-4. Feel helpers that hide small disagreements: slightly larger car-to-car colliders, a short wobble or spin-out, crunch
-   sound scaled by impact, screen shake, and haptics.
+1. Cars never meet in the physics engine. Remote cars are shown at their predicted positions **with no PhysX collider**,
+   so they never act as immovable walls, and the cars a phone simulates (the host's own and its bots) are on a layer
+   that doesn't collide with itself (`CarController.Layer`). Each physics step, a `BumpMonitor` per simulated car checks
+   it against every other car, each a **2.6 × 1.4 m rectangle** on the ground plane turned to its heading
+   (`BumpResolver.HalfLength` and `HalfWidth`, a little larger than the drawn bodies). Cars step after the monitors, so
+   both cars of a pair one phone simulates are judged on the velocities they met at.
+2. When a monitor detects contact between **its car** and another, it calls `BumpResolver.Resolve(self, other)` and
+   applies the result **only to its car**. The formula is antisymmetric on the ground plane, so the other car's monitor,
+   on its own phone or the same one, computes the equal and opposite push for that car from its own view. In the common
+   case no message is needed.
+   - **Where they touch:** a swept separating-axis test picks the face they met on (the axis they began overlapping on
+     most recently), and the contact point is halfway into the overlap of the two cars' edges there.
+   - **Push:** a rigid-body impulse at that point: (1 + restitution) × the cars' centres' approach speed along the face
+     × exaggeration (arcade), divided by the sum of each car's 1/m and how hard it is to turn about that point, then
+     clamped between a minimum and a maximum × reduced mass, plus a small equal upward "pop". m is each car's weight
+     (§11), which every phone knows from the roster and the event's rules, so both size the bump alike.
+   - **Turn:** the push also turns each car by arm × push ÷ (mass × `BumpSettings.YawInertia`), at most
+     `BumpSettings.MaxSpin` (5 rad/s), so the two turns keep angular momentum. Running into one corner of a car's tail
+     slews it away from that side, shoving its tail sideways swings its nose toward the shove, and a square hit turns
+     neither car. The turn goes into `CarState.KnockYawRate`, which turns the car's heading but not its momentum, so it
+     slides off its line; it dies away (`CarTuning.KnockYawDecay`) and loosens the tyres toward drift grip while it
+     lasts (`CarTuning.KnockLooseYawRate`), so the driver can catch it with the steering.
+3. **Fallback:** if A detects contact that B might miss because of timing, A sends `HitMessage` with the push and turn
+   for B (the turn since protocol 32); only a car on another phone needs one. B applies it unless it already handled
+   contact with A in the last **100 ms** (`HitDeduplicator`), so contacts are neither missed nor doubled. B clamps the
+   push to the same max × reduced mass (and matching pop) and the turn to the same `MaxSpin`, drops a non-finite one,
+   ignores one from a car it last saw more than **8 m** away (`BumpMonitor.FallbackReach`), and takes at most one from
+   the same car every **1.5 s** (`BumpMonitor.FallbackCooldownMs`), by when the hardest bump has worn off. So a modified
+   phone can't fling other cars off the map or spin them round and round, from afar or by bumping over and over. The
+   cost is a second contact with the same car within 1.5 s that B also missed, which only A's car then feels.
+4. Feel helpers that hide small disagreements: slightly larger contact footprints than the drawn cars, a short wobble or
+   spin-out, crunch sound scaled by impact, screen shake, and haptics.
 
 Accepted trade-off: after a hard hit the two phones may briefly disagree by a fraction of a metre, then converge within
 a few frames.
@@ -257,9 +270,8 @@ performance readout.
   meter kept where the car is simulated (its owner's phone, or the host for a bot).
 
   - **What damages a car:** a bump with another car does 2–12% by how hard it was (the same range `BumpSettings` uses),
-    whether `BumpMonitor` resolved it or the physics engine did (on the host, its car and the bots); a wall hit does
-    3–20% by the speed straight into the wall, from 6 m/s up to 26 m/s, so scraping along a wall is free; an item hit
-    that lands does 25% (a Shield's soak costs nothing).
+    as `BumpMonitor` resolved it; a wall hit does 3–20% by the speed straight into the wall, from 6 m/s up to 26 m/s, so
+    scraping along a wall is free; an item hit that lands does 25% (a Shield's soak costs nothing).
   - **What damage does:** it takes away up to 15% of top speed and acceleration (`CarModel.Step`'s performance factor;
     boosts still add their full speed). At 100% the car is **wrecked**: it gets no input and slides to a stop, with
     "Wrecked! n" on its phone, a bang, and heavy smoke, then after 2 s it is mended where it stands, so a wreck costs
@@ -384,10 +396,10 @@ performance readout.
     scene (`ArenaVenues`: dirt floor, a 3 m wall, wedge ramps with colliders). From the countdown to the results every
     car is drawn as a truck (`CarBodies` builds and shares a truck mesh per body) and goes back to a car in the lobby.
     The phone's own truck and the host's bots get the truck handling (`CarController.MonsterTruck`), report landings
-    (`Landed`) and touches (`TouchedCar` for physics cars, the bump monitor for remote ones), and the trucks' bumps use
-    the heavier exaggeration. The chase camera stays on, to see the jumps; the mini-map and wrong-way warning are
-    hidden. The HUD shows place, points and the time left, a scored stunt pops up ("Big air! +12", "Crush! +25"), and
-    the results show points.
+    (`Landed`) and, through their bump monitors, the trucks they touch, and the trucks' bumps use the heavier
+    exaggeration. The chase camera stays on, to see the jumps; the mini-map and wrong-way warning are hidden. The HUD
+    shows place, points and the time left, a scored stunt pops up ("Big air! +12", "Crush! +25"), and the results show
+    points.
 - **Placings:** survivors first (most lives first), then everyone else in reverse order of going out, each with the time
   they lasted. An event with one player lasts until they are out.
 - **Start:** cars start evenly round a circle at 70% of the arena's radius, facing the centre.
@@ -491,8 +503,8 @@ looks like an item box) and **Seeker** (hunts the leader).
   aimed at a bot stays on the host (`HostSession.BotHitReceived`).
 - **On the track** (`BotCars`, host only): each bot gets a real car, with physics and walls like anyone's (no haptics),
   driven by its `BotDriver`. The host lines it up on its grid slot and holds it through the countdown, reports its
-  checkpoints, picks up and uses its items, bumps it off other phones' cars with a `BumpMonitor` per bot (the host's own
-  car and other bots collide physically), applies item hits through its own `Shield`, and sends its state at 30 Hz with
+  checkpoints, picks up and uses its items, bumps it off the other cars (other phones', the host's own and the other
+  bots) with a `BumpMonitor` per bot, applies item hits through its own `Shield`, and sends its state at 30 Hz with
   `BotControlled`. Other phones see bots as ordinary remote cars. The lobby's **Bots** button cycles off / fill to 4 /
   fill to 6, with Very easy / Easy / Normal / Hard beside it; both are remembered.
 - Behaviour: follow the racing line generated from track data, avoid walls, ram nearby rivals, use items
@@ -579,7 +591,7 @@ looks like an item box) and **Seeker** (hunts the leader).
    **silly** rules, each off until the host turns it on: **Ramps** puts jumps and boost pads on the tracks (§13; races
    only, protocol 30), **Gorillas** puts gorillas beside them that smash hammers down on the road (§13; races only,
    protocol 31), and **Vehicles** swaps every car for a silly vehicle (every mode but Monster Jam, whose cars are
-   trucks; protocol 32). While the next event has a silly rule on, the lobby has it out too, so everyone can try it
+   trucks; protocol 33). While the next event has a silly rule on, the lobby has it out too, so everyone can try it
    before the countdown. During a race the corner shows what's off and what's silly ("Rules: no damage, equal cars.
    Silly: ramps, gorillas"). **The host decides**, but guests can vote for the track: a "Vote for a track" button steps
    through the tracks and back to no vote (`VoteTrackMessage`), every lobby shows the count ("Votes: Canyon 2 · Oval 1",
@@ -594,11 +606,11 @@ looks like an item box) and **Seeker** (hunts the leader).
      steering; tank: quick off the line; semi: fastest, steers worst; toilet: turns well but slow off the line; bus:
      fast but steers heavily) and a weight, the mass of its physics sphere: the buggy 0.6, the toilet 1.2, the semi 2,
      the bus 2.5, the tank 3. Weight divides every push a car takes, from a bump or a blast, and the damage, crunch and
-     buzz a bump gives, so the tank shoves the buggy aside and barely notices. Each phone applies its own car's weight
-     (the host its bots'), and sizes a bump with another phone's car by both cars' weights (§2.2), so two tanks bounce
-     apart as hard as two garage cars. They are built in code from boxes and cylinders (`CarModel.Build`), each face one
-     flat cell of the cars' palette, at their own sizes rather than the garage's common length: the semi is over 5 m
-     long, but none is taller than 1.7 m, so the chase camera sees the road over it.
+     buzz a bump gives, so the tank shoves the buggy aside and barely notices. Each phone applies the weight of the cars
+     it simulates (its own, and the host its bots') and sizes every bump by both cars' weights (§2.2), so two tanks
+     bounce apart as hard as two garage cars. They are built in code from boxes and cylinders (`CarModel.Build`), each
+     face one flat cell of the cars' palette, at their own sizes rather than the garage's common length: the semi is
+     over 5 m long, but none is taller than 1.7 m, so the chase camera sees the road over it.
 5. Guests tap **Ready**; the host taps **Start** to begin a synced countdown.
 6. After an event: results, then **back to the same lobby** for a one-tap rematch.
 
@@ -770,7 +782,7 @@ looks like an item box) and **Seeker** (hunts the leader).
 | **M17: More tracks and cars**                 | Six more Car Kit bodies (sedan, SUV, taxi, pickup, delivery truck and a kart), each with its own handling (protocol 23); three more tracks, Dune Jumps, Carousel Ring and Ridge Run, each with its own tune and in both cups (protocol 24).                                                                           |
 | **M18: Monster Jam**                          | A fourth event type: monster trucks in a stunt stadium with ramps, scoring air time and crushes. Rules, scoring, messages (protocol 25), the truck model and bots; the stadium, truck handling and looks, stunt reporting, HUD and lobby.                                                                             |
 | **M19: TV viewer**                            | Cast the room to a Chromecast from a Linux server: a 2D broadcast view drawn on the server and streamed with ffmpeg to the Default Media Receiver, a Cast to TV button for the room leader, and optional TV music.                                                                                                    |
-| **M20: Silly settings**                       | Ramps and boost pads on the tracks (protocol 30), gorillas that smash hammers down on the road (protocol 31) and silly vehicles for cars (protocol 32), each silly setting a toggle of its own in the host's rules.                                                                                                   |
+| **M20: Silly settings**                       | Ramps and boost pads on the tracks (protocol 30), gorillas that smash hammers down on the road (protocol 31) and silly vehicles for cars (protocol 33), each silly setting a toggle of its own in the host's rules.                                                                                                   |
 | Later                                         | A custom Cast receiver drawing the viewer on the TV.                                                                                                                                                                                                                                                                  |
 
 Not planned: internet play, accounts, analytics, host migration, publishing to Google Play (releases go to GitHub

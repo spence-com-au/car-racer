@@ -20,7 +20,7 @@ namespace CarRacer.Game.Bots
     /// The host's bots on the track (design doc §9). Each bot in the roster gets a real car, with
     /// physics and walls like anyone's, driven by a <see cref="BotDriver"/>. The host lines it up
     /// on the grid and holds it through the countdown, reports its checkpoints, picks up and uses
-    /// its items, bumps it off other phones' cars, applies the item hits aimed at it, and sends its
+    /// its items, bumps it off the other cars, applies the item hits aimed at it, and sends its
     /// state to everyone at 30 Hz with the <see cref="CarStateFlags.BotControlled"/> flag. A bot
     /// that takes over a player who left mid-race (design doc §12) carries on from where their car
     /// was, at its speed and with its laps. In Sumo and Battle an <see cref="ArenaBotDriver"/> drives
@@ -124,6 +124,21 @@ namespace CarRacer.Game.Bots
             return false;
         }
 
+        /// <summary>Adds every bot's car but <paramref name="car"/> to <paramref name="others"/>, for a bump monitor to check <paramref name="car"/> against.</summary>
+        public void AddCarsBesides(CarController car, List<OtherCar> others)
+        {
+            foreach (var bot in _bots.Values)
+            {
+                if (bot.Car != car)
+                {
+                    var botCar = bot.Car;
+                    others.Add(new OtherCar(
+                        bot.PlayerId, botCar.BodyPosition.ToCore(), botCar.BodyVelocity.ToCore(), botCar.State.Heading,
+                        botCar.Mass));
+                }
+            }
+        }
+
         /// <summary>Where every bot is and its colour, for the mini-map.</summary>
         public IEnumerable<(Vector3 Position, Color Colour)> Dots
         {
@@ -156,7 +171,18 @@ namespace CarRacer.Game.Bots
 
         private void FixedUpdate()
         {
-            if (_session.Ended || _phase != RacePhase.Racing)
+            if (_session.Ended)
+            {
+                return;
+            }
+
+            // In every phase, as the cars they meet bump off them, so a push is never one-sided.
+            foreach (var bot in _bots.Values)
+            {
+                ResolveBumps(bot);
+            }
+
+            if (_phase != RacePhase.Racing)
             {
                 return;
             }
@@ -165,7 +191,6 @@ namespace CarRacer.Game.Bots
             var items = (HostItems)_session.Items;
             foreach (var bot in _bots.Values)
             {
-                ResolveBumps(bot);
                 FollowArenaState(bot, race);
                 bot.Car.RideBoostPads(_screen.RampsAndBoosts);
                 bot.Car.FaceGorillas(_screen.Gorillas, _screen.ClockMs);
@@ -261,13 +286,10 @@ namespace CarRacer.Game.Bots
             return _rivals;
         }
 
-        /// <summary>
-        /// Bumps a bot off other phones' cars. This phone's own car and the other bots are real
-        /// physics bodies, so the physics engine handles those.
-        /// </summary>
+        /// <summary>Bumps a bot off the other cars: other phones', this phone's own and the other bots.</summary>
         private void ResolveBumps(Bot bot)
         {
-            foreach (var other in _cars.BumpOffRemotes(bot.Car, bot.PlayerId, bot.Bumps))
+            foreach (var other in _cars.BumpOffOthers(bot.Car, bot.PlayerId, bot.Bumps))
             {
                 ReportCrush(bot, bot.Car.BodyVelocity.ToCore(), other.PlayerId, other.Position, other.Velocity);
             }
@@ -493,8 +515,6 @@ namespace CarRacer.Game.Bots
                     car.InputSource = bot;
                     car.PlayerId = player.PlayerId;
                     car.Landed += seconds => OnBotLanded(bot, seconds);
-                    // A physics contact has already been resolved by now, so judge it on the speeds both cars hit at.
-                    car.TouchedCar += other => ReportCrush(bot, car.PreImpactVelocity.ToCore(), other.PlayerId, other.BodyPosition.ToCore(), other.PreImpactVelocity.ToCore());
                     if (_cars.TryTakeOverRemote(player.PlayerId, out var at, out float heading, out var velocity))
                     {
                         TakeOver(bot, at, heading, velocity);

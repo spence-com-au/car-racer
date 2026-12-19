@@ -283,10 +283,10 @@ namespace CarRacer.Game.Net
                     car.TakeItemHit();
                     break;
                 default:
-                    if (bumps.OnHit(hit, playerId, NetworkSession.NowMs, out var impulse))
+                    if (bumps.OnHit(hit, playerId, NetworkSession.NowMs, out var bump))
                     {
-                        car.AddImpulse(impulse.ToUnity());
-                        car.TakeBump(impulse.ToUnity());
+                        car.AddImpulse(bump.Impulse.ToUnity(), bump.Spin);
+                        car.TakeBump(bump.Impulse.ToUnity());
                     }
 
                     break;
@@ -348,7 +348,7 @@ namespace CarRacer.Game.Net
                 return;
             }
 
-            foreach (var other in BumpOffRemotes(car, _me, _bumpMonitor))
+            foreach (var other in BumpOffOthers(car, _me, _bumpMonitor))
             {
                 ReportCrush(car.BodyVelocity.ToCore(), other.PlayerId, other.Position, other.Velocity);
             }
@@ -373,32 +373,48 @@ namespace CarRacer.Game.Net
         }
 
         /// <summary>
-        /// Pushes <paramref name="playerId"/>'s car, this phone's own or a bot's, off the other phones' cars it touches,
-        /// which have no collider here (design doc §2.2), and tells their phones in case they missed the contact. Returns
-        /// the cars it bumped, for Monster Jam's crushes, in a list the next call reuses.
+        /// Pushes and turns <paramref name="playerId"/>'s car, this phone's own or a bot's, off the other cars it touches
+        /// (design doc §2.2): other phones' cars, which have no collider here, and on the host the other cars it
+        /// simulates, its own and the bots, which pass through each other in the physics engine. Each of those takes its
+        /// own share of a bump from its own monitor; another phone is told in case it missed the contact. Returns the
+        /// cars it bumped, for Monster Jam's crushes, in a list the next call reuses.
         /// </summary>
-        public List<OtherCar> BumpOffRemotes(CarController car, byte playerId, BumpMonitor monitor)
+        public List<OtherCar> BumpOffOthers(CarController car, byte playerId, BumpMonitor monitor)
         {
             _others.Clear();
             foreach (var pair in _remotes)
             {
                 if (pair.Value.HasState)
                 {
-                    var position = pair.Value.transform.position.ToCore();
-                    _others.Add(new OtherCar(pair.Key, position, pair.Value.Velocity.ToCore(), MassOf(pair.Key)));
+                    var remote = pair.Value;
+                    _others.Add(new OtherCar(
+                        pair.Key, remote.transform.position.ToCore(), remote.Velocity.ToCore(), remote.HeadingRadians,
+                        MassOf(pair.Key)));
                 }
             }
 
+            var own = _screen.Car;
+            if (own != null && own != car)
+            {
+                _others.Add(new OtherCar(
+                    _me, own.BodyPosition.ToCore(), own.BodyVelocity.ToCore(), own.State.Heading, own.Mass));
+            }
+
+            _botCars?.AddCarsBesides(car, _others);
             _bumps.Clear();
             _bumped.Clear();
             monitor.Step(
-                playerId, car.Mass, car.BodyPosition.ToCore(), car.BodyVelocity.ToCore(), _others, NetworkSession.NowMs,
-                _bumps);
+                playerId, car.Mass, car.BodyPosition.ToCore(), car.BodyVelocity.ToCore(), car.State.Heading, _others,
+                NetworkSession.NowMs, _bumps);
             foreach (var bump in _bumps)
             {
-                car.AddImpulse(bump.SelfImpulse.ToUnity());
-                car.TakeBump(bump.SelfImpulse.ToUnity());
-                _session.SendHit(bump.Fallback);
+                car.AddImpulse(bump.Self.Impulse.ToUnity(), bump.Self.Spin);
+                car.TakeBump(bump.Self.Impulse.ToUnity());
+                if (_remotes.ContainsKey(bump.OtherPlayerId))
+                {
+                    _session.SendHit(bump.Fallback);
+                }
+
                 foreach (var other in _others)
                 {
                     if (other.PlayerId == bump.OtherPlayerId)
@@ -438,15 +454,6 @@ namespace CarRacer.Game.Net
             if (points > 0)
             {
                 StuntScored?.Invoke($"Big air! +{points}");
-            }
-        }
-
-        /// <summary>A physics contact has already been resolved by now, so judge it on the speeds both cars hit at.</summary>
-        private void OnTouchedCar(CarController other)
-        {
-            if (_screen.Car != null)
-            {
-                ReportCrush(_screen.Car.PreImpactVelocity.ToCore(), other.PlayerId, other.BodyPosition.ToCore(), other.PreImpactVelocity.ToCore());
             }
         }
 
@@ -602,7 +609,6 @@ namespace CarRacer.Game.Net
                         _screen.SpawnLocalCar(player.PlayerId, colour, body);
                         _screen.Car.PlayerId = player.PlayerId;
                         _screen.Car.Landed += OnLanded;
-                        _screen.Car.TouchedCar += OnTouchedCar;
                         if (truck)
                         {
                             _screen.ReplaceLocalCarBody(colour, body, true);

@@ -22,6 +22,8 @@ namespace CarRacer.Game.Driving
         {
             var root = new GameObject(name);
             root.transform.SetParent(parent, false);
+            root.layer = CarController.Layer;
+            Physics.IgnoreLayerCollision(CarController.Layer, CarController.Layer);
 
             var sphereBody = root.AddComponent<Rigidbody>();
             sphereBody.mass = 1f;

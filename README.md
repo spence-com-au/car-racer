@@ -23,6 +23,16 @@ multiplayer for 2–6 phones, with bots filling empty slots:
 - A dedicated host on a Linux server (Docker or a tarball) can cast the race to a Chromecast.
 - The engine-independent core (protocol, rules, physics, tracks, bots, scoring) is unit tested with `dotnet test`.
 
+## Installing
+
+Each release's APK is on the [Releases page](https://github.com/spence-com-au/car-racer/releases/latest) as
+`CarRacer.apk`. To be offered every new one, install [Obtainium](https://obtainium.imranr.dev/) and open
+[this link][obtainium-add] on the phone, or download [`docs/obtainium.json`](docs/obtainium.json) and import it from
+Obtainium's **Import/Export** page.
+
+Releases are signed with a different key from development builds, so a phone switching from one to the other has to
+uninstall the game first.
+
 ## Layout
 
 ```
@@ -55,3 +65,5 @@ seconds. If it isn't (some networks block discovery), type the address shown in 
 Extract the APK from the artifact zip before tapping it; installing from inside the zip fails. Development builds are
 signed with a shared debug key (`Unity/Keystores/debug.keystore`), so newer ones install over older ones. Builds made
 before that key existed must be uninstalled once.
+
+[obtainium-add]: https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22io.github.joshuaspence.carracer%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fspence-com-au%2Fcar-racer%22%2C%22author%22%3A%22spence-com-au%22%2C%22name%22%3A%22Car%20Racer%22%2C%22additionalSettings%22%3A%22%7B%7D%22%7D
