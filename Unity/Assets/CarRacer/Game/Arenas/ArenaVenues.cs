@@ -18,12 +18,11 @@ namespace CarRacer.Game.Arenas
         private const float PlatformThickness = 1f;
         private const float CatchFloorDepth = 30f;
         private const int BowlWallSegments = 40;
+        private const float BowlWallHeight = 1.6f;
+        private const float StadiumWallHeight = 3f;
 
         /// <summary>How much wider a wall segment is than its share of the ring, so it leaves no gaps.</summary>
         private const float WallOverlap = 1.08f;
-
-        private const float BowlWallHeight = 1.6f;
-        private const float StadiumWallHeight = 3f;
 
         private static readonly Color PlatformEdgeColour = new Color(0.9f, 0.3f, 0.25f);
         private static readonly Color RampColour = new Color(0.78f, 0.6f, 0.38f);
