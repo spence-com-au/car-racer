@@ -208,9 +208,10 @@ namespace CarRacer.Core.Tests
             Assert.InRange(MeanLuma(SmokePuff, SmokeSize, 24, 40, 24, 40), 0.7, 1.0);
 
             // A billow, not a disc: halfway out, it is thick in some directions and thin in others.
+            const double halfway = 0.3 * SmokeSize;
             var ring = Enumerable.Range(0, 32)
                 .Select(k => k * Math.PI / 16)
-                .Select(angle => Alpha(middle + 0.3 * SmokeSize * Math.Cos(angle), middle + 0.3 * SmokeSize * Math.Sin(angle)))
+                .Select(angle => Alpha(middle + halfway * Math.Cos(angle), middle + halfway * Math.Sin(angle)))
                 .ToArray();
             Assert.True(ring.Max() - ring.Min() > 0.3, $"halfway out {ring.Min():F2} to {ring.Max():F2}");
         }

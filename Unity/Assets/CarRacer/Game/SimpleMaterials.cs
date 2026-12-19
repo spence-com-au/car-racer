@@ -35,7 +35,13 @@ namespace CarRacer.Game
         public const string BlendedShaderName = "Legacy Shaders/Particles/Alpha Blended";
 
         /// <summary>Every shader these materials use.</summary>
-        public static readonly string[] ShaderNames = { ShaderName, GlossyShaderName, DarkeningShaderName, BlendedShaderName };
+        public static readonly string[] ShaderNames =
+        {
+            ShaderName,
+            GlossyShaderName,
+            DarkeningShaderName,
+            BlendedShaderName,
+        };
 
         private static readonly Dictionary<Color, Material> Cache = new Dictionary<Color, Material>();
         private static readonly Dictionary<string, Material> Templates = new Dictionary<string, Material>();
@@ -64,8 +70,8 @@ namespace CarRacer.Game
             new Material(Template(DarkeningShaderName)) { name = texture.name, mainTexture = texture };
 
         /// <summary>
-        /// A new material that blends <paramref name="texture"/>, tinted by its vertices' colour, over what is drawn under
-        /// it, as strongly as their alpha and the texture's say, e.g. the smoke.
+        /// A new material that blends <paramref name="texture"/>, tinted by its vertices' colour, over what is drawn
+        /// under it, as strongly as their alpha and the texture's say, e.g. the smoke.
         /// </summary>
         public static Material Blended(Texture2D texture) =>
             new Material(Template(BlendedShaderName)) { name = texture.name, mainTexture = texture };

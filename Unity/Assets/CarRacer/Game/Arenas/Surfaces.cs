@@ -109,8 +109,8 @@ namespace CarRacer.Game.Arenas
         }
 
         /// <summary>
-        /// A puff of smoke, which <c>CarSmoke</c> draws facing the camera, tinted by each puff's colour and blended over
-        /// what is behind it.
+        /// A puff of smoke, which <c>CarSmoke</c> draws facing the camera, tinted by each puff's colour and blended
+        /// over what is behind it.
         /// </summary>
         public static Material SmokePuff()
         {

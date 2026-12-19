@@ -36,7 +36,7 @@ namespace CarRacer.Game.Net
         /// <summary>The car's heading as of the last frame, in radians.</summary>
         public float HeadingRadians => _heading;
 
-        /// <param name="footprint">The outline of its body, which places the marks its tyres leave and its smoke.</param>
+        /// <param name="footprint">The outline of its body, which places its smoke and its tyres' marks.</param>
         public void Initialise(byte playerId, Color colour, Transform visual, Footprint footprint)
         {
             PlayerId = playerId;

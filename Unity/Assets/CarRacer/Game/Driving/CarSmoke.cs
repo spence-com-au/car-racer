@@ -8,21 +8,25 @@ namespace CarRacer.Game.Driving
     /// <summary>
     /// Smoke from a damaged car (design doc §4), so everyone can see who is hurting: thin pale wisps at light damage,
     /// thick dark billows at heavy damage or while wrecked. Unity's particle system draws it as soft puffs facing the
-    /// camera, rising off the bonnet. The puffs are left in the world, so a moving car trails a plume: each keeps a little
-    /// of the car's speed, slows in the air, swells, turns and wanders as it rises on a light breeze and thins away.
-    /// Whoever owns the car sets <see cref="Level"/> each frame.
+    /// camera, rising off the bonnet. The puffs are left in the world, so a moving car trails a plume: each keeps a
+    /// little of the car's speed, slows in the air, swells, turns and wanders as it rises on a light breeze and thins
+    /// away. Whoever owns the car sets <see cref="Level"/> each frame.
     /// </summary>
     public sealed class CarSmoke : MonoBehaviour
     {
         /// <summary>The most puffs a car has at once: heavy smoke at top speed needs about 90.</summary>
         private const int MaxPuffs = 100;
 
-        /// <summary>Where the puffs rise from: this high off the ground, and this share of the car's half length ahead.</summary>
+        /// <summary>
+        /// Where the puffs rise from: this high off the ground, and this share of the car's half length ahead.
+        /// </summary>
         private const float BonnetHeight = 0.7f;
 
         private const float BonnetShare = 0.5f;
 
-        /// <summary>How much of the car's speed a puff keeps, and how quickly the air takes that away (per second).</summary>
+        /// <summary>
+        /// How much of the car's speed a puff keeps, and how quickly the air takes that away (per second).
+        /// </summary>
         private const float CarriedShare = 0.25f;
 
         private const float Drag = 1.5f;
@@ -72,8 +76,8 @@ namespace CarRacer.Game.Driving
 
         private void Update()
         {
-            // The emitter is a child of the car, so it moves with the car wherever this frame puts it; only where on the
-            // car it sits comes from the body's turn, which may be a frame behind.
+            // The emitter is a child of the car, so it moves with the car wherever this frame puts it; only where on
+            // the car it sits comes from the body's turn, which may be a frame behind.
             var bonnet = _visual.TransformPoint(new Vector3(0f, BonnetHeight, Footprint.HalfLength * BonnetShare));
             _puffs.transform.localPosition = transform.InverseTransformPoint(bonnet);
         }
@@ -97,7 +101,9 @@ namespace CarRacer.Game.Driving
             main.startSize = new ParticleSystem.MinMaxCurve(0.75f * look.Size, 1.25f * look.Size);
         }
 
-        /// <summary>A particle system on <paramref name="emitter"/> that puffs smoke, emitting nothing until shown.</summary>
+        /// <summary>
+        /// A particle system on <paramref name="emitter"/> that puffs smoke, emitting nothing until shown.
+        /// </summary>
         private static ParticleSystem Puffs(GameObject emitter)
         {
             var puffs = emitter.AddComponent<ParticleSystem>();
@@ -145,7 +151,10 @@ namespace CarRacer.Game.Driving
             // Each puff swells quickly at first, then more slowly, to its full start size.
             var swell = puffs.sizeOverLifetime;
             swell.enabled = true;
-            swell.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(new Keyframe(0f, 0.25f, 1.5f, 1.5f), new Keyframe(1f, 1f, 0f, 0f)));
+            var growth = new AnimationCurve(
+                new Keyframe(0f, 0.25f, 1.5f, 1.5f),
+                new Keyframe(1f, 1f, 0f, 0f));
+            swell.size = new ParticleSystem.MinMaxCurve(1f, growth);
 
             var turn = puffs.rotationOverLifetime;
             turn.enabled = true;
@@ -154,8 +163,18 @@ namespace CarRacer.Game.Driving
             // Each puff appears quickly, then thins away, paling as it spreads.
             var thin = new Gradient();
             thin.SetKeys(
-                new[] { new GradientColorKey(new Color(0.85f, 0.85f, 0.85f), 0f), new GradientColorKey(Color.white, 1f) },
-                new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.1f), new GradientAlphaKey(0.7f, 0.45f), new GradientAlphaKey(0f, 1f) });
+                new[]
+                {
+                    new GradientColorKey(new Color(0.85f, 0.85f, 0.85f), 0f),
+                    new GradientColorKey(Color.white, 1f),
+                },
+                new[]
+                {
+                    new GradientAlphaKey(0f, 0f),
+                    new GradientAlphaKey(1f, 0.1f),
+                    new GradientAlphaKey(0.7f, 0.45f),
+                    new GradientAlphaKey(0f, 1f),
+                });
             var fade = puffs.colorOverLifetime;
             fade.enabled = true;
             fade.color = thin;
@@ -167,8 +186,10 @@ namespace CarRacer.Game.Driving
             renderer.shadowCastingMode = ShadowCastingMode.Off;
             renderer.receiveShadows = false;
 
-            // A puff the chase camera flies through would otherwise fill the screen, and every layer of it costs a phone.
+            // A puff the chase camera flies through would otherwise fill the screen, and every layer of it costs a
+            // phone.
             renderer.maxParticleSize = 0.35f;
+
             return puffs;
         }
 
