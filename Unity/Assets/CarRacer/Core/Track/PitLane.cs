@@ -30,9 +30,11 @@ namespace CarRacer.Core.Track
         public const float Width = 6f;
 
         /// <summary>
-        /// How far along the road each mouth runs, as the lane opens out from the road's edge to its width.
+        /// How far along the road each mouth runs, as the lane opens out from the road's edge to its width: far enough
+        /// that its wall is never more than about 17° off the road's line, so a player can turn in and out of the lane
+        /// without steering hard.
         /// </summary>
-        public const float MouthLength = 12f;
+        public const float MouthLength = 30f;
 
         /// <summary>How long the service box is, halfway along the lane.</summary>
         public const float BoxLength = 10f;
@@ -138,6 +140,16 @@ namespace CarRacer.Core.Track
         public Vec3 Across(TrackSample road) => road.Right.Flattened.Normalized;
 
         /// <summary>
+        /// The line through the lane beside <paramref name="road"/>: the lane's middle where it is open, and
+        /// <paramref name="margin"/> inside the road's edge where it isn't, easing between the two over the mouths.
+        /// </summary>
+        public Vec3 Line(TrackSample road, float margin)
+        {
+            float open = Open(road.Distance);
+            return Edge(road) + Across(road) * (open * Width / 2f - (1f - open) * margin);
+        }
+
+        /// <summary>
         /// Whether a car whose sphere is centred at <paramref name="position"/> is in the lane or its box.
         /// </summary>
         public PitSpot Locate(Vec3 position)
@@ -146,7 +158,7 @@ namespace CarRacer.Core.Track
             var road = _spline.SampleAtDistance(distance);
             var offset = position - road.Position;
             float along = Along(distance);
-            float past = Vec3.Dot(offset, Across(road)) - road.Width / 2f;
+            float past = Vec3.Dot(position - Edge(road), Across(road));
             float above = offset.Y;
             bool pastEdge = along <= Length
                 && past > 0f && past <= WidthAt(distance) + EdgeClear

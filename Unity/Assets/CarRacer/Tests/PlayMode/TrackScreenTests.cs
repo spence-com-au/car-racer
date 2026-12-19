@@ -333,7 +333,7 @@ namespace CarRacer.Tests
         {
             _screen.ShowPits(true);
             var lane = _screen.PitLane;
-            float start = lane.Entry + PitLane.MouthLength;
+            float start = lane.Entry + lane.BoxStart - 9f;
             var road = _screen.Track.Spline.SampleAtDistance(start);
             var at = lane.CentreAt(start) + Vec3.Up;
             Car.Place(at.ToUnity(), Angles.Heading(road.Forward), road.Forward.ToUnity() * 20f);
@@ -363,9 +363,9 @@ namespace CarRacer.Tests
         {
             _screen.ShowPits(true);
             var lane = _screen.PitLane;
-            float start = lane.Entry + PitLane.MouthLength;
-            var road = _screen.Track.Spline.SampleAtDistance(start);
-            Car.Place((lane.CentreAt(start) + Vec3.Up).ToUnity(), Angles.Heading(road.Forward));
+            float middle = lane.Entry + lane.Length / 2f;
+            var road = _screen.Track.Spline.SampleAtDistance(middle);
+            Car.Place((lane.CentreAt(middle) + Vec3.Up).ToUnity(), Angles.Heading(road.Forward));
             var hit = new HitMessage { AttackerId = 1, Impulse = new Vec3(0f, 3f, 10f), Item = ItemKind.Missile };
             var shield = new Shield();
             shield.Raise();
