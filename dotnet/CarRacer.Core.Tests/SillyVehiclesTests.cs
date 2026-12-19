@@ -4,6 +4,7 @@ using CarRacer.Core.Art;
 using CarRacer.Core.Driving;
 using CarRacer.Core.Numerics;
 using CarRacer.Core.Physics;
+using CarRacer.Core.Session;
 using Xunit;
 
 namespace CarRacer.Core.Tests
@@ -26,20 +27,33 @@ namespace CarRacer.Core.Tests
         {
             var names = SillyVehicles.All.Select(CarModels.DisplayName);
             Assert.Equal(new[] { "Golf buggy", "Army tank", "Semi trailer", "Toilet", "Bus" }, names);
+            Assert.Equal(LobbyRoster.SillyVehicleCount, SillyVehicles.All.Length);
 
-            // The first five players on the same garage car get different vehicles, and changing car changes vehicle.
-            int count = SillyVehicles.All.Length;
-            Assert.Equal(count, Enumerable.Range(0, count).Select(id => SillyVehicles.For(id, 5)).Distinct().Count());
-            Assert.NotSame(SillyVehicles.For(2, 5), SillyVehicles.For(2, 6));
-            Assert.Same(SillyVehicles.For(2, 5), SillyVehicles.For(2, 5));
-            Assert.Same(SillyVehicles.For(200, 11), SillyVehicles.All[(200 + 11) % count]);
+            // The first five players, bots too, get different vehicles whatever their cars; a sixth matches the first.
+            var roster = new LobbyRoster();
+            roster.Add("Host", isHost: true, new CarChoice(3, 0));
+            roster.Add("Alice", car: new CarChoice(3, 1));
+            for (int i = roster.Count; i < LobbyRoster.MaxPlayers; i++)
+            {
+                roster.AddBot();
+            }
+
+            var dealt = roster.Players
+                .Select(p => SillyVehicles.BodyFor(p.BodyIndex, p.SillyVehicle, silly: true))
+                .ToList();
+            Assert.Equal(LobbyRoster.MaxPlayers, dealt.Count);
+            Assert.Equal(SillyVehicles.All, dealt.Take(SillyVehicles.All.Length));
+            Assert.Same(dealt[0], dealt[5]);
         }
 
         [Fact]
-        public void APlayerDrivesTheirGarageCarUnlessTheSillyVehiclesAreOut()
+        public void APlayerDrivesTheirSillyVehicleWhileTheyAreOutUnlessTheyPickedTheirOwnCar()
         {
-            Assert.Same(CarModels.ForIndex(4), SillyVehicles.BodyFor(1, 4, silly: false));
-            Assert.Same(SillyVehicles.For(1, 4), SillyVehicles.BodyFor(1, 4, silly: true));
+            Assert.Same(CarModels.ForIndex(4), SillyVehicles.BodyFor(4, 1, silly: false));
+            Assert.Same(SillyVehicles.ArmyTank, SillyVehicles.BodyFor(4, 1, silly: true));
+            Assert.Same(CarModels.ForIndex(4), SillyVehicles.BodyFor(4, CarChoice.OwnCar, silly: true));
+            byte stray = LobbyRoster.SillyVehicleCount + 1;
+            Assert.Same(SillyVehicles.ArmyTank, SillyVehicles.BodyFor(4, stray, silly: true));
         }
 
         [Fact]

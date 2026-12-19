@@ -582,7 +582,7 @@ namespace CarRacer.Game.Net
                 && EventCars.SillyVehiclesOut(race.Mode, race.Phase, race.Rules, _session.Settings.Rules);
             foreach (var player in _session.Players)
             {
-                var body = SillyVehicles.BodyFor(player.PlayerId, player.BodyIndex, silly);
+                var body = SillyVehicles.BodyFor(player.BodyIndex, player.SillyVehicle, silly);
                 var look = (body, player.ColourIndex, truck);
                 var colour = CarColours.ForIndex(player.ColourIndex);
                 bool restyled = _looks.TryGetValue(player.PlayerId, out var had) && had != look;

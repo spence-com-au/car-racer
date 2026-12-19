@@ -323,7 +323,8 @@ namespace CarRacer.Game.Net
             foreach (var p in _session.Players)
             {
                 _signature.Append(p.PlayerId).Append(p.Name).Append(p.ColourIndex).Append(p.BodyIndex)
-                    .Append(p.Ready).Append(p.IsHost).Append(p.IsBot).Append(p.TrackVote).Append('|');
+                    .Append(p.SillyVehicle).Append(p.Ready).Append(p.IsHost).Append(p.IsBot).Append(p.TrackVote)
+                    .Append('|');
             }
 
             var settings = _session.Settings;
@@ -471,9 +472,9 @@ namespace CarRacer.Game.Net
         }
 
         /// <summary>
-        /// Changing car without leaving the lobby (design doc §11): arrows through the bodies and a
-        /// swatch per colour. Colours other players have are drawn small and can't be picked. The
-        /// car changes once the host's roster comes back with it.
+        /// Changing car without leaving the lobby (design doc §11): arrows through the bodies, or with the silly
+        /// vehicles out, through them and then the bodies, and a swatch per colour. Colours other players have are
+        /// drawn small and can't be picked. The car changes once the host's roster comes back with it.
         /// </summary>
         private void AddCarPicker(VisualElement side, byte me)
         {
@@ -485,12 +486,14 @@ namespace CarRacer.Game.Net
             const int perRow = 4;
             var panel = UiKit.Panel();
             panel.Add(UiKit.Hint("Your car"));
-            var body = SillyVehicles.BodyFor(me, mine.BodyIndex, _session.Settings.Rules.SillyVehicles);
+            var car = new CarChoice(mine.BodyIndex, mine.ColourIndex, mine.SillyVehicle);
+            bool silly = _session.Settings.Rules.SillyVehicles;
+            var body = SillyVehicles.BodyFor(car.Body, car.SillyVehicle, silly);
             panel.Add(UiKit.Text(CarModels.DisplayName(body), 20, Color.white));
             panel.Add(CarStatsView.Build(body.Stats, compact: true));
             panel.Add(UiKit.EvenRow(
-                UiKit.Button("<", () => _session.ChangeCar(new CarChoice((byte)((mine.BodyIndex + LobbyRoster.BodyCount - 1) % LobbyRoster.BodyCount), mine.ColourIndex))),
-                UiKit.Button(">", () => _session.ChangeCar(new CarChoice((byte)((mine.BodyIndex + 1) % LobbyRoster.BodyCount), mine.ColourIndex)))));
+                UiKit.Button("<", () => _session.ChangeCar(car.Step(-1, silly))),
+                UiKit.Button(">", () => _session.ChangeCar(car.Step(1, silly)))));
             for (int row = 0; row * perRow < LobbyRoster.ColourCount; row++)
             {
                 var swatches = UiKit.Row();
@@ -499,7 +502,9 @@ namespace CarRacer.Game.Net
                     byte colour = (byte)i;
                     bool chosen = i == mine.ColourIndex;
                     bool taken = !chosen && ColourTaken(colour, me);
-                    swatches.Add(UiKit.Swatch(CarColours.ForIndex(i), chosen, taken, () => _session.ChangeCar(new CarChoice(mine.BodyIndex, colour)), size: 44f));
+                    var recoloured = new CarChoice(car.Body, colour, car.SillyVehicle);
+                    swatches.Add(UiKit.Swatch(
+                        CarColours.ForIndex(i), chosen, taken, () => _session.ChangeCar(recoloured), size: 44f));
                 }
 
                 panel.Add(swatches);

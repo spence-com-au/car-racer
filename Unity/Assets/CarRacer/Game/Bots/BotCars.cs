@@ -34,6 +34,7 @@ namespace CarRacer.Game.Bots
         {
             public byte PlayerId;
             public byte BodyIndex;
+            public byte SillyVehicle;
             public byte ColourIndex;
             public Color Colour;
             public CarController Car;
@@ -418,7 +419,7 @@ namespace CarRacer.Game.Bots
             var race = _session.Race;
             bool truck = EventCars.AreTrucks(race.Mode, race.Phase);
             bool silly = EventCars.SillyVehiclesOut(race.Mode, race.Phase, race.Rules, _session.Settings.Rules);
-            var body = SillyVehicles.BodyFor(bot.PlayerId, bot.BodyIndex, silly);
+            var body = SillyVehicles.BodyFor(bot.BodyIndex, bot.SillyVehicle, silly);
             bot.Car.MonsterTruck = truck;
             if (body == bot.Body && truck == bot.Truck)
             {
@@ -447,6 +448,7 @@ namespace CarRacer.Game.Bots
             }
 
             bot.BodyIndex = player.BodyIndex;
+            bot.SillyVehicle = player.SillyVehicle;
 
             // Replacing the body resets the handling to the body's own, so the event's rules go back on after it.
             if (Dress(bot))
@@ -497,6 +499,7 @@ namespace CarRacer.Game.Bots
                     {
                         PlayerId = player.PlayerId,
                         BodyIndex = player.BodyIndex,
+                        SillyVehicle = player.SillyVehicle,
                         ColourIndex = player.ColourIndex,
                         Colour = colour,
                         Body = CarModels.ForIndex(player.BodyIndex),
