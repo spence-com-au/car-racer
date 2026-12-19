@@ -10,6 +10,10 @@ namespace CarRacer.Core.Track
         /// <summary>Distance along the centre line from the start/finish line, in metres.</summary>
         public float Distance;
 
+        /// <summary>
+        /// The middle of the road's surface: on the curve through the track's points, but raised where the road is
+        /// banked, if it must be, so its low edge stays above the ground.
+        /// </summary>
         public Vec3 Position;
 
         /// <summary>Unit racing direction.</summary>
@@ -25,14 +29,19 @@ namespace CarRacer.Core.Track
     }
 
     /// <summary>
-    /// Closed Catmull-Rom spline through a track's control points, re-parameterised by arc
-    /// length so callers work in metres along the track.
+    /// Closed Catmull-Rom spline through a track's control points, re-parameterised by arc length so callers work in
+    /// metres along the track. The ground is at height 0, and a road whose points are on or above it never dips into
+    /// it: its height between two points never goes past either, and a banked road is raised to keep its low edge out
+    /// of it.
     /// </summary>
     public sealed class TrackSpline
     {
         private const int SamplesPerSegment = 32;
 
+        private const float RadiansPerDegree = MathF.PI / 180f;
+
         private readonly TrackPoint[] _points;
+        private readonly Vec3[] _tangents;
         private readonly float[] _tableT;
         private readonly float[] _tableDistance;
         private readonly Vec3[] _tablePosition;
@@ -46,18 +55,19 @@ namespace CarRacer.Core.Track
             }
 
             _points = definition.Points;
+            _tangents = CatmullRomTangents(_points);
             int count = _points.Length * SamplesPerSegment;
             _tableT = new float[count + 1];
             _tableDistance = new float[count + 1];
             _tablePosition = new Vec3[count + 1];
 
-            Vec3 previous = EvaluatePosition(0f);
+            Vec3 previous = Evaluate(0f).Position;
             _tablePosition[0] = previous;
             float total = 0f;
             for (int i = 1; i <= count; i++)
             {
                 float t = (float)i / SamplesPerSegment;
-                Vec3 p = EvaluatePosition(t);
+                Vec3 p = Evaluate(t).Position;
                 total += Vec3.Distance(previous, p);
                 _tableT[i] = t;
                 _tableDistance[i] = total;
@@ -87,24 +97,23 @@ namespace CarRacer.Core.Track
         public TrackSample SampleAtDistance(float distance)
         {
             float d = WrapDistance(distance);
-            float t = DistanceToT(d);
-            Vec3 position = EvaluatePosition(t);
-            Vec3 forward = EvaluateTangent(t).Normalized;
-            float width = InterpolateScalar(t, p => p.Width);
-            float bankRadians = InterpolateScalar(t, p => p.BankDegrees) * (MathF.PI / 180f);
+            var road = Evaluate(DistanceToT(d));
+            Vec3 forward = road.Tangent.Normalized;
 
+            // Banking turns the road about its direction of travel, lowering its right edge.
             Vec3 flatRight = Vec3.Cross(Vec3.Up, forward).Normalized;
-            Vec3 right = (flatRight * MathF.Cos(bankRadians) - Vec3.Up * MathF.Sin(bankRadians)).Normalized;
+            Vec3 level = Vec3.Cross(forward, flatRight);
+            Vec3 right = (flatRight * MathF.Cos(road.Bank) - level * MathF.Sin(road.Bank)).Normalized;
             Vec3 up = Vec3.Cross(forward, right).Normalized;
 
             return new TrackSample
             {
                 Distance = d,
-                Position = position,
+                Position = road.Position,
                 Forward = forward,
                 Right = right,
                 Up = up,
-                Width = width,
+                Width = road.Width,
             };
         }
 
@@ -211,37 +220,109 @@ namespace CarRacer.Core.Track
             return _tableT[i] + (_tableT[i + 1] - _tableT[i]) * u;
         }
 
+        /// <summary>
+        /// Each control point's Catmull-Rom tangent, half the way from the point before it to the one after.
+        /// </summary>
+        private static Vec3[] CatmullRomTangents(TrackPoint[] points)
+        {
+            int n = points.Length;
+            var tangents = new Vec3[n];
+            for (int i = 0; i < n; i++)
+            {
+                tangents[i] = (points[(i + 1) % n].Position - points[(i - 1 + n) % n].Position) / 2f;
+            }
+
+            return tangents;
+        }
+
+        /// <summary>
+        /// The middle of the road's surface at <paramref name="t"/>, and its tangent, width and bank in radians. Where
+        /// the road is banked its middle is raised, if it must be, to <see cref="Drop"/> above the ground, so its low
+        /// edge never dips below it.
+        /// </summary>
+        private (Vec3 Position, Vec3 Tangent, float Width, float Bank) Evaluate(float t)
+        {
+            Vec3 position = EvaluatePosition(t);
+            Vec3 tangent = EvaluateTangent(t);
+            var width = InterpolateScalar(t, p => p.Width);
+            var bank = InterpolateScalar(t, p => p.BankDegrees * RadiansPerDegree);
+            var drop = Drop(t, width, bank);
+            if (drop.Value > position.Y)
+            {
+                position.Y = drop.Value;
+                tangent.Y = drop.Rate;
+            }
+
+            return (position, tangent, width.Value, bank.Value);
+        }
+
+        /// <summary>
+        /// How far a banked road's low edge is below its middle, and how fast that changes with <paramref name="t"/>.
+        /// Between two points banked opposite ways it eases from one's to the other's instead, so where the bank turns
+        /// over the road isn't dropped to the ground and straight back up.
+        /// </summary>
+        private (float Value, float Rate) Drop(float t, (float Value, float Rate) width, (float Value, float Rate) bank)
+        {
+            GetSegment(t, out int i, out int j, out _);
+            if (_points[i].BankDegrees * _points[j].BankDegrees < 0f)
+            {
+                return InterpolateScalar(t, p => p.Width / 2f * MathF.Abs(MathF.Sin(p.BankDegrees * RadiansPerDegree)));
+            }
+
+            float sin = MathF.Abs(MathF.Sin(bank.Value));
+            float sinRate = MathF.Sign(bank.Value) * MathF.Cos(bank.Value) * bank.Rate;
+            return (width.Value / 2f * sin, (width.Rate * sin + width.Value * sinRate) / 2f);
+        }
+
         private Vec3 EvaluatePosition(float t)
         {
-            GetSegment(t, out var p0, out var p1, out var p2, out var p3, out float u);
+            GetSegment(t, out int i, out int j, out float u);
+            SegmentTangents(i, j, out var leaving, out var arriving);
             float u2 = u * u;
             float u3 = u2 * u;
-            return 0.5f * (
-                2f * p1.Position
-                + (p2.Position - p0.Position) * u
-                + (2f * p0.Position - 5f * p1.Position + 4f * p2.Position - p3.Position) * u2
-                + (3f * p1.Position - p0.Position - 3f * p2.Position + p3.Position) * u3);
+            return _points[i].Position * (2f * u3 - 3f * u2 + 1f) + leaving * (u3 - 2f * u2 + u)
+                + _points[j].Position * (3f * u2 - 2f * u3) + arriving * (u3 - u2);
         }
 
         private Vec3 EvaluateTangent(float t)
         {
-            GetSegment(t, out var p0, out var p1, out var p2, out var p3, out float u);
+            GetSegment(t, out int i, out int j, out float u);
+            SegmentTangents(i, j, out var leaving, out var arriving);
             float u2 = u * u;
-            return 0.5f * (
-                (p2.Position - p0.Position)
-                + 2f * (2f * p0.Position - 5f * p1.Position + 4f * p2.Position - p3.Position) * u
-                + 3f * (3f * p1.Position - p0.Position - 3f * p2.Position + p3.Position) * u2);
+            return (_points[j].Position - _points[i].Position) * (6f * u - 6f * u2)
+                + leaving * (3f * u2 - 4f * u + 1f) + arriving * (3f * u2 - 2f * u);
         }
 
-        /// <summary>Smoothstep between the two control points of the current segment (no Catmull-Rom overshoot).</summary>
-        private float InterpolateScalar(float t, Func<TrackPoint, float> selector)
+        /// <summary>
+        /// The curve's tangents leaving point <paramref name="i"/> and arriving at the next, <paramref name="j"/>:
+        /// their Catmull-Rom ones, but rising the way the segment does and by no more than three times as much
+        /// (Fritsch and Carlson's condition for a monotone cubic), so its height never goes past either point's. A
+        /// segment between points at the same height is level, even where the road climbs either side of it.
+        /// </summary>
+        private void SegmentTangents(int i, int j, out Vec3 leaving, out Vec3 arriving)
         {
-            GetSegment(t, out _, out var p1, out var p2, out _, out float u);
-            float s = u * u * (3f - 2f * u);
-            return selector(p1) + (selector(p2) - selector(p1)) * s;
+            float rise = _points[j].Position.Y - _points[i].Position.Y;
+            float low = Math.Min(0f, 3f * rise);
+            float high = Math.Max(0f, 3f * rise);
+            leaving = _tangents[i];
+            arriving = _tangents[j];
+            leaving.Y = Math.Clamp(leaving.Y, low, high);
+            arriving.Y = Math.Clamp(arriving.Y, low, high);
         }
 
-        private void GetSegment(float t, out TrackPoint p0, out TrackPoint p1, out TrackPoint p2, out TrackPoint p3, out float u)
+        /// <summary>
+        /// Smoothstep between the two control points of the current segment (no Catmull-Rom overshoot), and how fast
+        /// it changes with <paramref name="t"/>.
+        /// </summary>
+        private (float Value, float Rate) InterpolateScalar(float t, Func<TrackPoint, float> selector)
+        {
+            GetSegment(t, out int i, out int j, out float u);
+            float change = selector(_points[j]) - selector(_points[i]);
+            return (selector(_points[i]) + change * u * u * (3f - 2f * u), change * 6f * u * (1f - u));
+        }
+
+        /// <summary>The control points <paramref name="t"/> lies between, and how far it is from the first.</summary>
+        private void GetSegment(float t, out int i, out int j, out float u)
         {
             int n = _points.Length;
             float wrapped = t % n;
@@ -250,17 +331,9 @@ namespace CarRacer.Core.Track
                 wrapped += n;
             }
 
-            int i = (int)MathF.Floor(wrapped);
-            if (i >= n)
-            {
-                i = n - 1;
-            }
-
+            i = Math.Min((int)MathF.Floor(wrapped), n - 1);
             u = wrapped - i;
-            p0 = _points[(i - 1 + n) % n];
-            p1 = _points[i];
-            p2 = _points[(i + 1) % n];
-            p3 = _points[(i + 2) % n];
+            j = (i + 1) % n;
         }
     }
 }
