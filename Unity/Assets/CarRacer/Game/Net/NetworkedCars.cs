@@ -392,11 +392,11 @@ namespace CarRacer.Game.Net
             foreach (var bump in _bumps)
             {
                 car.Shift(bump.Separation.ToUnity());
-                var other = Other(bump.OtherPlayerId);
-                bool remote = _remotes.TryGetValue(bump.OtherPlayerId, out var remoteCar);
+                bool remote = _remotes.TryGetValue(bump.OtherCar.PlayerId, out var remoteCar);
                 if (remote)
                 {
-                    remoteCar.Push(bump.Other.Impulse.ToUnity() / other.Mass, bump.Other.Spin, !bump.Leaning, now);
+                    var push = bump.Other.Impulse.ToUnity() / bump.OtherCar.Mass;
+                    remoteCar.Push(push, bump.Other.Spin, !bump.Leaning, now);
                 }
 
                 if (bump.Leaning)
@@ -407,7 +407,7 @@ namespace CarRacer.Game.Net
 
                 car.AddImpulse(bump.Self.Impulse.ToUnity(), bump.Self.Spin);
                 car.TakeBump(bump.Self.Impulse.ToUnity());
-                _bumped.Add(other);
+                _bumped.Add(bump.OtherCar);
                 if (remote)
                 {
                     _session.SendHit(bump.Fallback);
@@ -415,22 +415,6 @@ namespace CarRacer.Game.Net
             }
 
             return _bumped;
-        }
-
-        /// <summary>
-        /// <paramref name="playerId"/>'s car among the others the last <see cref="BumpOffOthers"/> checked.
-        /// </summary>
-        private OtherCar Other(byte playerId)
-        {
-            foreach (var other in _others)
-            {
-                if (other.PlayerId == playerId)
-                {
-                    return other;
-                }
-            }
-
-            return default;
         }
 
         /// <summary>

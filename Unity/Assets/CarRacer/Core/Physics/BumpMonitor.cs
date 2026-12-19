@@ -57,7 +57,7 @@ namespace CarRacer.Core.Physics
     /// </summary>
     public struct Bump
     {
-        public byte OtherPlayerId;
+        public OtherCar OtherCar;
         public BumpResponse Self;
         public HitMessage Fallback;
 
@@ -171,7 +171,7 @@ namespace CarRacer.Core.Physics
 
                 var bump = new Bump
                 {
-                    OtherPlayerId = otherCar.PlayerId,
+                    OtherCar = otherCar,
                     Self = response,
                     Other = leaning
                         ? BumpResolver.Lean(other, self, _settings)

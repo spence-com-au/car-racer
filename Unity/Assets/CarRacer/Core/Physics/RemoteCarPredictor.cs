@@ -39,12 +39,12 @@ namespace CarRacer.Core.Physics
     public sealed class RemoteCarPredictor
     {
         private readonly PredictionSettings _settings;
-
-        /// <summary>The pushes this phone gave the car that no state shows yet, oldest first.</summary>
-        private readonly List<PendingPush> _pushes = new List<PendingPush>();
         private CarStateMessage _latest;
         private long _latestReceivedMs;
         private Vec3 _errorOffset;
+
+        /// <summary>The pushes this phone gave the car that no state shows yet, oldest first.</summary>
+        private readonly List<PendingPush> _pushes = new List<PendingPush>();
 
         /// <summary>
         /// What <see cref="CarStateMessage.Pushes"/> was when this phone bumped the car, while a bump is pending.
