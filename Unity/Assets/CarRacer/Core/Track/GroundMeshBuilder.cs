@@ -14,7 +14,10 @@ namespace CarRacer.Core.Track
         /// <summary>The largest a cell gets along X or Z, in metres.</summary>
         public const float CellMetres = 30f;
 
-        /// <summary>A grid at <paramref name="height"/> over <paramref name="minX"/>..<paramref name="maxX"/> by <paramref name="minZ"/>..<paramref name="maxZ"/>.</summary>
+        /// <summary>
+        /// A grid at <paramref name="height"/> over <paramref name="minX"/>..<paramref name="maxX"/> by
+        /// <paramref name="minZ"/>..<paramref name="maxZ"/>.
+        /// </summary>
         public static MeshData Build(float minX, float maxX, float minZ, float maxZ, float height)
         {
             int cellsX = Math.Max(1, (int)Math.Ceiling((maxX - minX) / CellMetres));
@@ -38,7 +41,8 @@ namespace CarRacer.Core.Track
                 for (int i = 0; i < cellsX; i++)
                 {
                     int corner = j * row + i;
-                    mesh.Triangles.AddRange(new[] { corner, corner + row, corner + 1, corner + 1, corner + row, corner + row + 1 });
+                    int above = corner + row;
+                    mesh.Triangles.AddRange(new[] { corner, above, corner + 1, corner + 1, above, above + 1 });
                 }
             }
 

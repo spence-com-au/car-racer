@@ -15,7 +15,7 @@ namespace CarRacer.Core.Track
         /// <summary>Each track's grass reaches this far beyond its road.</summary>
         public const float GroundMargin = 60f;
 
-        /// <summary>How far the cameras see, in metres, so how far the grass under the whole scene reaches past it.</summary>
+        /// <summary>How far the cameras see, in metres, so how far the grass under the scene reaches past it.</summary>
         public const float ViewDistance = 600f;
 
         /// <summary>Where each of <see cref="SampleTracks.All"/> is moved to, in the same order.</summary>
