@@ -330,7 +330,7 @@ namespace CarRacer.Tests
         {
             _screen.ShowPits(true);
             var lane = _screen.PitLane;
-            float start = lane.Entry + PitLane.MouthLength;
+            float start = lane.Entry + lane.BoxStart - 9f;
             var road = _screen.Track.Spline.SampleAtDistance(start);
             var at = lane.CentreAt(start) + Vec3.Up;
             Car.Place(at.ToUnity(), Angles.Heading(road.Forward), road.Forward.ToUnity() * 20f);

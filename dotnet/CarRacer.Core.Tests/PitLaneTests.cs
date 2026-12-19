@@ -15,15 +15,15 @@ namespace CarRacer.Core.Tests
     {
         private const float Dt = 0.02f;
 
-        /// <summary>How high above the surface a car's sphere is centred.</summary>
-        private const float Ride = 0.6f;
+        /// <summary>The radius of a car's sphere, so how high above the surface it is centred.</summary>
+        private const float Radius = 0.6f;
 
         public static IEnumerable<object[]> Tracks =>
             Enumerable.Range(0, TrackCatalog.Count).Select(i => new object[] { i });
 
         private static TrackLayout Oval => TrackCatalog.Layouts[0];
 
-        private static Vec3 Raised(Vec3 spot) => spot + new Vec3(0f, Ride, 0f);
+        private static Vec3 Raised(Vec3 spot) => spot + new Vec3(0f, Radius, 0f);
 
         [Theory]
         [MemberData(nameof(Tracks))]
@@ -146,7 +146,7 @@ namespace CarRacer.Core.Tests
                     var beside = layout.Spline.SampleAtDistance(layout.Spline.FindNearestDistance(way.Position));
                     float across = Vec3.Dot(way.Position - beside.Position, beside.Right);
                     Assert.InRange(across, 1f, beside.Width / 2f - 2f);
-                    Assert.InRange(Math.Abs(way.Position.Y - beside.Position.Y), 0f, 0.5f);
+                    Assert.InRange(Math.Abs(Vec3.Dot(way.Position - beside.Position, beside.Up)), 0f, 0.1f);
                     Assert.True(Vec3.Dot(way.Forward, beside.Forward) > 0.99f, where);
                 }
             }
@@ -301,19 +301,42 @@ namespace CarRacer.Core.Tests
                 Assert.True(run.Served, $"{name}: never served");
                 Assert.Equal(0f, run.Damage);
                 Assert.True(run.FastestInLane <= PitLane.SpeedLimit + 0.01f, $"{name}: {run.FastestInLane:0.0} m/s");
-                Assert.True(run.Margin >= 0f, $"{name}: went {-run.Margin:0.0} m off the road or lane");
-                Assert.False(run.ThroughTheWall, $"{name}: drove through the pit wall");
+                Assert.True(run.Clearance >= Radius, $"{name}: {run.Clearance:0.0} m from a wall {run.Closest:0} m in");
                 Assert.True(run.Rejoined, $"{name}: never got back on the road");
             }
         }
 
-        [Fact]
-        public void ABotThatDoesNotWantToPitDrivesPastTheLane()
+        [Theory]
+        [MemberData(nameof(Tracks))]
+        public void ABotThatDoesNotWantToPitDrivesPastTheLane(int track)
         {
-            var run = PitBot(Oval, BotDifficulty.Normal, wantsPit: false);
-            Assert.False(run.Served);
-            Assert.Equal(0f, run.FastestInLane);
-            Assert.True(run.Rejoined);
+            foreach (var difficulty in LobbySettings.BotDifficulties)
+            {
+                var layout = TrackCatalog.Layouts[track];
+                var run = PitBot(layout, difficulty, wantsPit: false);
+                string name = $"{layout.Definition.Id} {difficulty}";
+                Assert.False(run.Served, name);
+                Assert.True(run.FastestInLane == 0f, $"{name}: in the lane at {run.FastestInLane:0.0} m/s");
+                Assert.True(run.Rejoined, name);
+            }
+        }
+
+        [Theory]
+        [MemberData(nameof(Tracks))]
+        public void APlayerWhoSteersLateAndGentlyGetsInAndOutWithoutTouchingAWall(int track)
+        {
+            // The mouths ease the lane in and out gently enough that a player needn't steer like a bot.
+            var layout = TrackCatalog.Layouts[track];
+            foreach (float speed in new[] { 15f, CarTuning.BaseMaxSpeed })
+            {
+                var player = new Player(layout);
+                var run = DriveThroughThePits(
+                    layout, speed, damaged: true, (state, position, damage) => player.Drive(state, position));
+                string name = $"{layout.Definition.Id} from {speed:0} m/s";
+                Assert.True(run.Served, $"{name}: never served");
+                Assert.True(run.Clearance >= Radius, $"{name}: {run.Clearance:0.0} m from a wall {run.Closest:0} m in");
+                Assert.True(run.Rejoined, $"{name}: never got back on the road");
+            }
         }
 
         private static List<string> Triangles(MeshData mesh)
@@ -339,33 +362,41 @@ namespace CarRacer.Core.Tests
             }
         }
 
-        /// <summary>
-        /// Drives a badly damaged bot from 80 m before the line to 40 m past the lane's exit, as the host would: the
-        /// bot drives, the pit stop takes over in the box and the car model holds it to the stop's speed limit. There
-        /// are no walls, so <c>Margin</c> is how close it came to leaving the road or the open lane, and the run notes
-        /// whether it crossed the line of the pit wall.
-        /// </summary>
         private static PitRun PitBot(TrackLayout layout, BotDifficulty difficulty, bool wantsPit = true)
+        {
+            var driver = new BotDriver(layout.Spline, BotSkill.For(difficulty), new CarTuning(), 1, layout.PitLane);
+            return DriveThroughThePits(layout, 15f, damaged: wantsPit, (state, position, damage) =>
+            {
+                driver.WantsPit = wantsPit && PitStop.BotWants(damage.Value, 0, 3);
+                return driver.Drive(state, position, Dt, null);
+            });
+        }
+
+        /// <summary>
+        /// Drives a car from 80 m before the line, in the road's middle at <paramref name="speed"/>, to 40 m past the
+        /// lane's exit, as its phone (or, for a bot, the host) would: <paramref name="drive"/> works the controls, the
+        /// pit stop takes over in the box and the car model holds it to the stop's speed limit. The car starts badly
+        /// damaged if <paramref name="damaged"/>. There are no walls, so the run notes how close it came to one.
+        /// </summary>
+        private static PitRun DriveThroughThePits(
+            TrackLayout layout, float speed, bool damaged, Func<CarState, Vec3, CarDamage, CarInput> drive)
         {
             var spline = layout.Spline;
             var lane = layout.PitLane;
             var tuning = new CarTuning();
-            var driver = new BotDriver(spline, BotSkill.For(difficulty), tuning, 1, lane);
             var damage = new CarDamage { MendsItself = false };
-            damage.Add(wantsPit ? 0.6f : 0f);
+            damage.Add(damaged ? 0.6f : 0f);
             var stop = new PitStop();
             var start = spline.SampleAtDistance(-80f);
             var state = new CarState { Heading = MathF.Atan2(start.Forward.X, start.Forward.Z) };
-            state.Velocity = start.Forward.Flattened.Normalized * 15f;
+            state.Velocity = start.Forward.Flattened.Normalized * speed;
             var position = Raised(start.Position);
-            var run = new PitRun { Margin = float.PositiveInfinity };
-            bool? inLane = null;
+            float distance = start.Distance;
+            var run = new PitRun { Clearance = float.PositiveInfinity };
             for (float t = 0f; t < 60f; t += Dt)
             {
-                float speed = Vec3.Dot(state.Velocity, state.Forward);
-                run.Served |= stop.Step(lane, position, speed, damage, Dt);
-                driver.WantsPit = wantsPit && PitStop.BotWants(damage.Value, 0, 3);
-                var input = driver.Drive(state, position, Dt, null);
+                run.Served |= stop.Step(lane, position, Vec3.Dot(state.Velocity, state.Forward), damage, Dt);
+                var input = drive(state, position, damage);
                 state = CarModel.Step(state, stop.Holding ? default : input, true, Dt, tuning, damage.PerformanceFactor,
                     stop.SpeedLimit);
                 if (stop.InLane)
@@ -375,22 +406,24 @@ namespace CarRacer.Core.Tests
 
                 position += state.Velocity * Dt;
 
-                var road = spline.SampleAtDistance(driver.TrackDistance);
-                float lateral = Vec3.Dot((position - road.Position).Flattened, lane.Across(road));
-                float far = lateral > 0f ? road.Width / 2f + lane.WidthAt(road.Distance) : road.Width / 2f;
-                run.Margin = Math.Min(run.Margin, far - Math.Abs(lateral));
-                bool beyond = lateral > road.Width / 2f;
-                run.ThroughTheWall |= lane.Open(road.Distance) >= 1f && inLane.HasValue && inLane != beyond;
-                inLane = beyond;
-                float floor = beyond ? lane.Edge(road).Y : road.Position.Y;
-                position = new Vec3(position.X, floor + Ride, position.Z);
+                distance = spline.FindNearestDistance(position, distance);
+                var road = spline.SampleAtDistance(distance);
+                float along = lane.Along(distance);
+                float clearance = Clearance(lane, road, position);
+                if (clearance < run.Clearance)
+                {
+                    run.Clearance = clearance;
+                    run.Closest = along;
+                }
 
-                float along = lane.Along(road.Distance);
+                float past = Vec3.Dot(position - lane.Edge(road), lane.Across(road));
+                float floor = past > 0f ? lane.Edge(road).Y : road.Position.Y;
+                position = new Vec3(position.X, floor + Radius, position.Z);
+
                 if (along > lane.Length + 40f && along < spline.Length / 2f)
                 {
-                    run.Damage = damage.Value;
-                    run.Rejoined = Math.Abs(lateral) < road.Width / 2f;
-                    return run;
+                    run.Rejoined = clearance > 0f;
+                    break;
                 }
             }
 
@@ -398,14 +431,81 @@ namespace CarRacer.Core.Tests
             return run;
         }
 
+        /// <summary>
+        /// How much room a car whose middle is at <paramref name="position"/>, beside <paramref name="road"/>, has to
+        /// the nearest wall standing there: the road's own, the lane's outer wall where the lane is open, and either
+        /// face of the pit wall between the mouths. Negative once it is through one.
+        /// </summary>
+        private static float Clearance(PitLane lane, TrackSample road, Vec3 position)
+        {
+            var across = lane.Across(road);
+            float past = Vec3.Dot(position - lane.Edge(road), across);
+            float left = Vec3.Dot(position - (road.Position - road.Right * (road.Width / 2f)), across);
+            float outer = lane.WidthAt(road.Distance) - past;
+            if (lane.Along(road.Distance) > lane.Length)
+            {
+                return Math.Min(left, -past);
+            }
+
+            if (lane.InMouth(road.Distance))
+            {
+                return Math.Min(left, outer);
+            }
+
+            return past < 0f ? Math.Min(left, -past) : Math.Min(past, outer);
+        }
+
         private struct PitRun
         {
             public bool Served;
             public float Damage;
             public float FastestInLane;
-            public float Margin;
-            public bool ThroughTheWall;
             public bool Rejoined;
+
+            /// <summary>The least room the car's middle had to a wall.</summary>
+            public float Clearance;
+
+            /// <summary>How far into the lane the car was when it had the least room.</summary>
+            public float Closest;
+        }
+
+        /// <summary>
+        /// A player making for the pits less precisely than a bot: flat out, as on auto-accelerate, and steering for
+        /// the line into the lane a pitting bot takes, where the car will be in <see cref="LookSeconds"/>, but reacting
+        /// <see cref="ReactSteps"/> physics steps late and never past <see cref="SteerLimit"/> of full lock.
+        /// </summary>
+        private sealed class Player
+        {
+            private const float LookSeconds = 0.8f;
+            private const int ReactSteps = 10;
+            private const float SteerLimit = 0.5f;
+
+            private readonly TrackSpline _spline;
+            private readonly PitLane _lane;
+            private readonly Queue<float> _steering = new Queue<float>();
+            private float? _distance;
+
+            public Player(TrackLayout layout)
+            {
+                _spline = layout.Spline;
+                _lane = layout.PitLane;
+            }
+
+            public CarInput Drive(CarState state, Vec3 position)
+            {
+                _distance = _spline.FindNearestDistance(position, _distance);
+                float speed = Vec3.Dot(state.Velocity, state.Forward);
+                var ahead = _spline.SampleAtDistance(_distance.Value + Math.Max(4f, speed * LookSeconds));
+
+                // The lane's middle where it is open, easing out to a bot's margin inside the road's edge where it isn't.
+                float open = _lane.Open(ahead.Distance);
+                float across = open * PitLane.Width / 2f - (1f - open) * BotDriver.EdgeMargin;
+                var aim = _lane.Edge(ahead) + _lane.Across(ahead) * across;
+                float turn = Angles.WrapSigned(Angles.Heading(aim - position) - state.Heading);
+                _steering.Enqueue(Math.Clamp(turn / BotDriver.FullLockAngle, -SteerLimit, SteerLimit));
+                float steer = _steering.Count > ReactSteps ? _steering.Dequeue() : 0f;
+                return new CarInput(steer, 1f);
+            }
         }
     }
 }
