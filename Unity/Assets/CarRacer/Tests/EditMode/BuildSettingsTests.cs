@@ -53,7 +53,8 @@ namespace CarRacer.Tests
                 Assert.IsNotNull(template, path);
                 StringAssert.Contains("/Resources/", path);
                 Assert.AreEqual(shader, template.shader.name);
-                CollectionAssert.AreEquivalent(SimpleMaterials.NewTemplate(shader).shaderKeywords, template.shaderKeywords, shader);
+                var keywords = SimpleMaterials.NewTemplate(shader).shaderKeywords;
+                CollectionAssert.AreEquivalent(keywords, template.shaderKeywords, shader);
             }
         }
 

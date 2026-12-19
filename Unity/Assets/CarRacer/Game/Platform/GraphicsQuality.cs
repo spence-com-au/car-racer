@@ -37,7 +37,9 @@ namespace CarRacer.Game.Platform
             Apply();
         }
 
-        /// <summary>The sun's shadows at the current level, which <see cref="Apply"/> also sets on the sun there is.</summary>
+        /// <summary>
+        /// The sun's shadows at the current level, which <see cref="Apply"/> also sets on the sun there is.
+        /// </summary>
         public static LightShadows SunShadows => QualityPresets.For(Current).Shadows switch
         {
             ShadowLevel.Soft => LightShadows.Soft,

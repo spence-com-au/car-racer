@@ -5,9 +5,9 @@ namespace CarRacer.Game
 {
     /// <summary>
     /// Flat-coloured and textured materials, and collider-free primitive parts for placeholder geometry, drawn with the
-    /// Universal Render Pipeline's shaders. A build keeps only the shaders and shader variants its assets use, and these
-    /// materials are made in code, so <c>RenderPipelineSetup</c> saves a template of each shader's into the build's
-    /// resources (<see cref="NewTemplate"/>).
+    /// Universal Render Pipeline's shaders. A build keeps only the shaders and shader variants its assets use, and
+    /// these materials are made in code, so <c>RenderPipelineSetup</c> saves a template of each shader's into the
+    /// build's resources (<see cref="NewTemplate"/>).
     /// </summary>
     public static class SimpleMaterials
     {

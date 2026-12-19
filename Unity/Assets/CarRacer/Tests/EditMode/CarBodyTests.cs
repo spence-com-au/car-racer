@@ -28,7 +28,8 @@ namespace CarRacer.Tests
 
                 var material = body.GetComponent<MeshRenderer>().sharedMaterial;
                 Assert.AreEqual(SimpleMaterials.GlossyShaderName, material.shader.name);
-                Assert.IsTrue(material.IsKeywordEnabled("_SMOOTHNESS_TEXTURE_ALBEDO_CHANNEL_A"), "smoothness from the alpha");
+                Assert.IsTrue(
+                    material.IsKeywordEnabled("_SMOOTHNESS_TEXTURE_ALBEDO_CHANNEL_A"), "smoothness from the alpha");
                 Assert.IsNotNull(material.mainTexture);
                 Assert.AreEqual(512, material.mainTexture.width);
             }
