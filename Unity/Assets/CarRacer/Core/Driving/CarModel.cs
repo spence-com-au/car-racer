@@ -91,6 +91,12 @@ namespace CarRacer.Core.Driving
 
         /// <summary>How long a gorilla's hammer leaves a car squashed flat, stopped and out of control.</summary>
         public float SquashSeconds = 1.5f;
+
+        /// <summary>How quickly the turn a bump gave the car dies away as its tyres bite (per second, exponential).</summary>
+        public float KnockYawDecay = 5f;
+
+        /// <summary>A bump turning the car this fast (rad/s) breaks its tyres loose to drift grip; a gentler one loosens them in proportion.</summary>
+        public float KnockLooseYawRate = 3f;
     }
 
     /// <summary>The handling state that persists between steps (and is sent over the network as flags).</summary>
@@ -113,6 +119,12 @@ namespace CarRacer.Core.Driving
 
         /// <summary>Seconds left of an item hit's spin-out; 0 when in control.</summary>
         public float SpinSecondsLeft;
+
+        /// <summary>
+        /// How fast bumps are turning the car (rad/s, clockwise from above like <see cref="Heading"/>), on top of
+        /// its steering; <see cref="CarTuning.KnockYawDecay"/> takes it away.
+        /// </summary>
+        public float KnockYawRate;
 
         public bool SpunOut => SpinSecondsLeft > 0f;
 
@@ -164,7 +176,9 @@ namespace CarRacer.Core.Driving
     /// Arcade handling for the sphere-based car (design doc §4). Each fixed physics step the Unity
     /// layer feeds in the rigidbody's current horizontal velocity, applies the returned velocity
     /// and heading, and leaves vertical motion to gravity. Velocity is read back every step, so
-    /// bumps and collisions change it naturally and grip then pulls the car straight again.
+    /// bumps and collisions change it naturally and grip then pulls the car straight again. A bump
+    /// off the car's middle also turns it (<see cref="CarState.KnockYawRate"/>), loosening its grip
+    /// while it swings, so it veers off its line unless the driver steers against it.
     /// </summary>
     public static class CarModel
     {
@@ -186,11 +200,16 @@ namespace CarRacer.Core.Driving
 
             if (state.SquashSecondsLeft > 0f)
             {
-                // Squashed flat: stuck where the hammer left it until it pops back up.
+                // Squashed flat: stuck where the hammer left it, whatever bumps it, until it pops back up.
                 state.SquashSecondsLeft = Math.Max(0f, state.SquashSecondsLeft - deltaSeconds);
                 state.Velocity = Vec3.Zero;
+                state.KnockYawRate = 0f;
                 return state;
             }
+
+            // A bump's turn swings the car but not its momentum, so it slides off its line until grip catches up.
+            state.Heading = Angles.WrapPositive(state.Heading + state.KnockYawRate * deltaSeconds);
+            state.KnockYawRate *= MathF.Exp(-tuning.KnockYawDecay * deltaSeconds);
 
             if (state.SpinSecondsLeft > 0f)
             {
@@ -225,6 +244,8 @@ namespace CarRacer.Core.Driving
             state.Heading = Angles.WrapPositive(state.Heading + yawRate * Math.Sign(forwardSpeed) * deltaSeconds);
 
             float grip = state.Drifting ? tuning.DriftGrip : tuning.Grip;
+            float loose = Math.Min(1f, Math.Abs(state.KnockYawRate) / tuning.KnockLooseYawRate);
+            grip = Interpolation.Lerp(grip, Math.Min(grip, tuning.DriftGrip), loose);
             sideSpeed *= MathF.Exp(-grip * deltaSeconds);
 
             // Re-express the kept momentum along the new heading so the car carves rather than skids.
