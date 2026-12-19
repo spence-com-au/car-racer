@@ -119,6 +119,12 @@ Contact must feel instant and fair for both drivers, even though no single machi
      turns neither car. The turn goes into `CarState.KnockYawRate`, which turns the car's heading but not its momentum,
      so it slides off its line; it dies away (`CarTuning.KnockYawDecay`) and loosens the tyres toward drift grip while
      it lasts (`CarTuning.KnockLooseYawRate`), so the driver can catch it with the steering.
+   - **Slide:** a bump also breaks the tyres loose (`CarModel.Shove`), so a car it sends sideways slides on at the speed
+     the bump left it, slowing at `CarTuning.SlideDeceleration` (24 m/s², about three-quarters of braking) until grip
+     catches up. Grip alone (`CarTuning.Grip`) slows a slide by 10 m/s² for each m/s of it, which would stop a car
+     T-boned at 20 m/s within 2 m; it slides about 5 m instead. A shove too gentle to outrun the grip is gripped as
+     before. Nothing but a bump breaks the tyres loose: leaning on a car leaves its grip alone, so no car can drive
+     another sideways faster and faster, and slides off walls and slopes are gripped as before.
    - **Staying in touch:** a contact lasts while the cars keep touching, and until they have been apart for **250 ms**
      (`HitDeduplicator`), so a scrape or a shove that has them parting and meeting again is still one contact. Only its
      first touch is a bump, with its crunch, buzz, damage and fallback. After that they **lean** on each other

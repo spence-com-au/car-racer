@@ -8,8 +8,8 @@ using Xunit;
 namespace CarRacer.Core.Tests
 {
     /// <summary>
-    /// Two cars driven by <see cref="CarModel"/> into each other, each pushed, turned and moved apart by its own
-    /// <see cref="BumpMonitor"/> as the game does every physics step, wherever the car is simulated.
+    /// Two cars driven by <see cref="CarModel"/> into each other, each pushed, turned, shoved loose and moved apart by
+    /// its own <see cref="BumpMonitor"/> as the game does every physics step, wherever the car is simulated.
     /// </summary>
     public class CarCollisionTests
     {
@@ -106,6 +106,11 @@ namespace CarRacer.Core.Tests
         {
             car.State.Velocity += bump.Self.Impulse.Flattened / car.Mass;
             car.State.KnockYawRate += bump.Self.Spin;
+            if (!bump.Leaning && bump.Self.Impulse != Vec3.Zero)
+            {
+                car.State = CarModel.Shove(car.State);
+            }
+
             car.State = CarModel.Step(car.State, car.Input, grounded: true, Dt, Tuning);
             car.Position += bump.Separation + car.State.Velocity * Dt;
         }
@@ -205,6 +210,45 @@ namespace CarRacer.Core.Tests
             Assert.Equal(1, scraping.Bumps);
             Assert.True(steady.DeepestAfterImpact < 0.05f, $"{steady.DeepestAfterImpact} m into each other");
             Assert.True(steady.Position.X > 1.6f, "the steady car was shoved aside");
+        }
+
+        [Fact]
+        public void RunningIntoACarsSideSendsItSlidingAwayUntilItsTyresCatchUp()
+        {
+            Car Rammed(float seconds)
+            {
+                // Square into the side of a parked car at 20 m/s, lifting off.
+                var parked = new Car(1, Vec3.Zero, 0f, heading: MathF.PI / 2f);
+                var ramming = new Car(2, new Vec3(0f, 0f, -3f), 20f);
+                Drive(parked, ramming, seconds);
+                Assert.True(parked.Bumps > 0, "they met");
+                return parked;
+            }
+
+            float sliding = Rammed(0.3f).State.Velocity.Z;
+            Assert.True(sliding > 5f, $"still sliding at {sliding} m/s a quarter of a second on");
+            var slid = Rammed(1.5f);
+            Assert.True(slid.Position.Z > 3f, $"slid {slid.Position.Z} m");
+            Assert.True(Math.Abs(slid.State.Velocity.Z) < 0.1f, $"still sliding at {slid.State.Velocity.Z} m/s");
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void LeaningOnACarsSideCannotDriveItSidewaysFasterAndFaster(bool boosting)
+        {
+            // Nose against the side of a parked car, foot down, as long as a boost lasts.
+            var parked = new Car(1, Vec3.Zero, 0f, heading: MathF.PI / 2f);
+            var pushing = new Car(2, new Vec3(0f, 0f, -2f), 3f, new CarInput(0f, 1f));
+            if (boosting)
+            {
+                pushing.State = CarModel.Boost(pushing.State, Tuning.ItemBoostSpeed, Tuning.ItemBoostDuration);
+            }
+
+            Drive(parked, pushing, Tuning.ItemBoostDuration);
+
+            Assert.True(parked.Bumps > 0, "they met");
+            Assert.True(parked.State.Velocity.Z < 3f, $"shoved sideways at {parked.State.Velocity.Z} m/s");
         }
 
         [Fact]
