@@ -87,6 +87,38 @@ namespace CarRacer.Core.Tests
 
         [Theory]
         [MemberData(nameof(Tracks))]
+        public void NoRoadIsBelowTheGround(string id)
+        {
+            // The grass is just below the ground, so it would cover any road below it.
+            foreach (var s in Layout(id).Spline.SampleEvenly(1f))
+            {
+                var half = s.Right * (s.Width / 2f);
+                float low = Math.Min((s.Position - half).Y, (s.Position + half).Y);
+                Assert.True(low >= -1e-3f, $"{id}: the road's edge is {-low:0.00} m underground at {s.Distance:0} m");
+            }
+        }
+
+        [Theory]
+        [MemberData(nameof(Tracks))]
+        public void TheGradeChangesGently(string id)
+        {
+            var samples = Layout(id).Spline.SampleEvenly(1f);
+            float Grade(int i)
+            {
+                var a = samples[i % samples.Count];
+                var b = samples[(i + 1) % samples.Count];
+                return (b.Position.Y - a.Position.Y) / (b.Position - a.Position).Flattened.Length;
+            }
+
+            for (int i = 0; i < samples.Count; i++)
+            {
+                float change = Math.Abs(Grade(i + 1) - Grade(i));
+                Assert.True(change <= 0.06f, $"{id}: the grade changes by {change:P0} at {samples[i].Distance:0} m");
+            }
+        }
+
+        [Theory]
+        [MemberData(nameof(Tracks))]
         public void NoBendIsTooTight(string id)
         {
             var spline = Layout(id).Spline;

@@ -63,7 +63,10 @@ namespace CarRacer.Core.Tests
                 var road = lane.Road(along);
                 var edge = lane.Edge(road);
                 var outer = edge + lane.Across(road) * PitLane.Width;
-                Assert.InRange(edge.Y, PitLane.Floor, PitLane.Floor + 0.35f);
+
+                // On the ground, but for the start of a mouth on the outside of a banked bend, where the road's edge is
+                // raised: on the figure-eight the bend before the line banks away from the lane.
+                Assert.InRange(edge.Y, 0f, along < PitLane.MouthLength / 2f ? 1f : 0.35f);
                 Assert.InRange(outer.X, ground.MinX, ground.MaxX);
                 Assert.InRange(outer.Z, ground.MinZ, ground.MaxZ);
                 foreach (var other in others)
@@ -238,7 +241,7 @@ namespace CarRacer.Core.Tests
                 {
                     // Where the lane has no width, at the tip of each mouth, a triangle has no area to face either way.
                     Assert.True(Vec3.Cross(b - a, c - a).Y >= -1e-4f, "a floor triangle faces down");
-                    Assert.True(Math.Min(a.Y, Math.Min(b.Y, c.Y)) >= PitLane.Floor);
+                    Assert.True(Math.Min(a.Y, Math.Min(b.Y, c.Y)) >= 0f, "a floor triangle is below the ground");
                 });
             }
 

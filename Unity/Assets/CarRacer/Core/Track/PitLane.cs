@@ -46,12 +46,6 @@ namespace CarRacer.Core.Track
         public const float SpeedLimit = 12f;
 
         /// <summary>
-        /// The lane never dips below this height, so the scene's grass (just under it) never covers it, even where the
-        /// road's edge beside it does.
-        /// </summary>
-        public const float Floor = 0f;
-
-        /// <summary>
         /// A car is in the lane once its centre is this far past the road's edge, so its whole sphere is; one brushing
         /// past a mouth isn't.
         /// </summary>
@@ -127,14 +121,10 @@ namespace CarRacer.Core.Track
         }
 
         /// <summary>
-        /// Where the lane's surface meets the road at <paramref name="road"/>: at the road's right edge, but no lower
-        /// than <see cref="Floor"/>. The lane is level across from there.
+        /// Where the lane's surface meets the road at <paramref name="road"/>: at the road's right edge. The lane is
+        /// level across from there.
         /// </summary>
-        public Vec3 Edge(TrackSample road)
-        {
-            var edge = road.Position + road.Right * (road.Width / 2f);
-            return new Vec3(edge.X, Math.Max(edge.Y, Floor), edge.Z);
-        }
+        public Vec3 Edge(TrackSample road) => road.Position + road.Right * (road.Width / 2f);
 
         /// <summary>Flat and across the road, from the road towards the lane, at <paramref name="road"/>.</summary>
         public Vec3 Across(TrackSample road) => road.Right.Flattened.Normalized;

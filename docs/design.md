@@ -715,6 +715,11 @@ looks like an item box), **Seeker** (hunts the leader) and **Nails** (a dropped 
 - **Everything else is generated** from it: road, wall and pit lane meshes (`RoadMeshBuilder`), checkpoint gates, start
   grid (two staggered columns behind the line), item box positions and the bot racing line (`TrackLayout`). Arenas will
   work the same way (platform shape + edge type).
+- **No road is below the ground** (`TrackSpline`), which is at height 0 with the grass just under it, so the grass never
+  covers any. The road's height between two points never goes past either's, so it is level between two points at the
+  same height, even where it climbs either side of them; and a banked road is raised, where it must be, so its low edge
+  stays on the ground and its high one is lifted. Between two points banked opposite ways it eases from one's rise to
+  the other's rather than drop to the ground and straight back up where the bank turns over.
 - Content: **8 tracks** and **3 arenas** (Sumo platform, Battle bowl, Monster Jam stadium):
   - **Pebble Oval** (`oval`, ~390 m): an easy rounded rectangle.
   - **Canyon Hairpins** (`canyon`, ~590 m): a jump over a crest on the opening straight, two hairpins, a chicane and a
@@ -760,7 +765,8 @@ looks like an item box), **Seeker** (hunts the leader) and **Nails** (a dropped 
   (`NetworkSession.HostNowMs`, each guest's clock offset from the session's clock sync), so every phone sees them in
   step. As with every hit on a car, each phone squashes its own car and the host its bots, and the car state carries it
   to everyone else (`CarStateFlags.Squashed`; the flags grew to 16 bits for it, protocol 31). The gorillas are drawn
-  from primitives (`GorillasView`) and collide with nothing.
+  from primitives (`GorillasView`) and collide with nothing. A ramp's run-up and landing are measured straight on from
+  it, as a car flies, whichever way the road bends.
 - **Pit lane** (`PitLane`, `PitStop`, the Pit stops rule in §11): every track has one, 6 m wide, on the right of the
   start straight, from 26–30 m before the line to 40–44 m after it (`TrackDefinition.PitEntry` and `PitExit`; at least
   70 m long). It leaves the road through a 30 m mouth in the road's wall, opening out on a smooth curve whose wall is

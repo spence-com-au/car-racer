@@ -86,14 +86,20 @@ namespace CarRacer.Core.Track
 
         private const float OtherRoadAlong = 40f;
 
-        /// <summary>
-        /// Keep this far along the road from an item box row, a boost pad, and a ramp's run-up and landing.
-        /// </summary>
+        /// <summary>Keep this far along the road from an item box row and a boost pad.</summary>
         private const float BoxClear = 12f;
 
         private const float PadClear = 12f;
+
+        /// <summary>
+        /// Keep out of a ramp's run-up and where a jump off it comes down, within <see cref="RampReach"/> of it: from
+        /// this far before it to this far past it, measured straight on from it, as a car flies whichever way the road
+        /// bends.
+        /// </summary>
         private const float RampRunUpClear = 25f;
+
         private const float RampLandingClear = 55f;
+        private const float RampReach = 60f;
 
         /// <summary>Keep this far along the road from either end of the pit lane.</summary>
         private const float PitClear = 5f;
@@ -193,6 +199,7 @@ namespace CarRacer.Core.Track
             var spline = layout.Spline;
             var road = spline.SampleEvenly(4f);
             var keepClear = KeepClear(layout);
+            var ramps = layout.RampsAndBoosts.Ramps;
             float first = StartAhead;
             float usable = spline.Length - GridBehind - first;
             int count = Math.Clamp((int)MathF.Round(spline.Length / LapPerGorilla), MinCount, MaxCount);
@@ -206,7 +213,7 @@ namespace CarRacer.Core.Track
                 float reach = usable / count / 2f;
                 for (float offset = 0f; offset <= reach; offset += Step)
                 {
-                    bool Try(float at) => TryPlace(placed, spline, road, keepClear, chosen, at, preferred);
+                    bool Try(float at) => TryPlace(placed, spline, road, keepClear, ramps, chosen, at, preferred);
                     if (Try(target + offset) || (offset > 0f && Try(target - offset)))
                     {
                         break;
@@ -225,8 +232,8 @@ namespace CarRacer.Core.Track
         }
 
         /// <summary>
-        /// The spans of the lap (as a start distance and length) a gorilla keeps out of: the item box rows, the pads,
-        /// each ramp's run-up and landing and the pit lane.
+        /// The spans of the lap (as a start distance and length) a gorilla keeps out of: the item box rows, the pads
+        /// and the pit lane.
         /// </summary>
         private static List<(float From, float Length)> KeepClear(TrackLayout layout)
         {
@@ -241,12 +248,6 @@ namespace CarRacer.Core.Track
             foreach (var pad in extras.Pads)
             {
                 spans.Add((spline.FindNearestDistance(pad.Centre) - PadClear, 2f * PadClear));
-            }
-
-            foreach (var ramp in extras.Ramps)
-            {
-                float foot = spline.FindNearestDistance(ramp.Centre);
-                spans.Add((foot - RampRunUpClear, RampRunUpClear + RampLandingClear));
             }
 
             var pits = layout.PitLane;
@@ -267,6 +268,7 @@ namespace CarRacer.Core.Track
             TrackSpline spline,
             List<TrackSample> road,
             List<(float From, float Length)> keepClear,
+            IReadOnlyList<RoadSpot> ramps,
             List<float> chosen,
             float distance,
             int preferred)
@@ -298,18 +300,33 @@ namespace CarRacer.Core.Track
                 }
 
                 var stand = edge.Flattened + s.Right.Flattened.Normalized * (side * StandOut);
-                if (!ClearOfOtherRoad(spline, road, distance, stand))
+                var strike = s.Position + s.Right * (side * s.Width / 4f);
+                if (!ClearOfOtherRoad(spline, road, distance, stand) || !ClearOfRamps(ramps, strike))
                 {
                     continue;
                 }
 
-                var strike = s.Position + s.Right * (side * s.Width / 4f);
                 placed._all.Add(new Gorilla { Stand = stand, Strike = strike, Up = s.Up });
                 chosen.Add(distance);
                 return true;
             }
 
             return false;
+        }
+
+        private static bool ClearOfRamps(IReadOnlyList<RoadSpot> ramps, Vec3 strike)
+        {
+            foreach (var ramp in ramps)
+            {
+                float along = Vec3.Dot(strike - ramp.Centre, ramp.Forward);
+                bool onItsLine = along >= -RampRunUpClear && along <= RampLandingClear;
+                if (onItsLine && Vec3.WithinFlat(strike, ramp.Centre, RampReach))
+                {
+                    return false;
+                }
+            }
+
+            return true;
         }
 
         private static bool ClearOfOtherRoad(TrackSpline spline, List<TrackSample> road, float distance, Vec3 stand)

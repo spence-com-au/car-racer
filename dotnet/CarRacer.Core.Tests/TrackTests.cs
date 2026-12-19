@@ -93,7 +93,7 @@ namespace CarRacer.Core.Tests
         }
 
         [Fact]
-        public void BankingRaisesTheLeftEdge()
+        public void BankingRaisesTheLeftEdgeAndKeepsTheRightOnTheGround()
         {
             var def = SampleTracks.Oval();
             foreach (var p in def.Points)
@@ -103,6 +103,19 @@ namespace CarRacer.Core.Tests
 
             var s = new TrackSpline(def).SampleAtDistance(0f);
             Assert.True(s.Right.Y < -0.1f, "right edge is lower");
+            Assert.Equal(0f, (s.Position + s.Right * (s.Width / 2f)).Y, 3);
+            Assert.Equal(s.Width * MathF.Sin(10f * MathF.PI / 180f), (s.Position - s.Right * (s.Width / 2f)).Y, 3);
+        }
+
+        [Fact]
+        public void TheRoadBetweenTwoPointsAtTheSameHeightIsLevel()
+        {
+            // The dunes' start straight runs from the line to a point 40 m on, where it starts to climb to a crest.
+            var spline = new TrackSpline(SampleTracks.Dunes());
+            for (float distance = 0f; distance <= 39f; distance += 1f)
+            {
+                Assert.Equal(0f, spline.SampleAtDistance(distance).Position.Y, 4);
+            }
         }
 
         [Fact]
