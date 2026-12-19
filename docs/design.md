@@ -781,17 +781,17 @@ looks like an item box), **Seeker** (hunts the leader) and **Nails** (a dropped 
   for C#, `ruff`, `mdformat`, `shellcheck`, `actionlint`) and `dotnet test` on every push and PR. Unity-only C# (`Game`,
   `Editor`, Unity tests) can't be compiled outside Unity, so it gets only the whitespace check; the analyser and naming
   rules cover `Core` and its tests.
-- **`Build` workflow** (GameCI): Unity tests and a **development APK artifact** on every PR. Needs `UNITY_LICENSE`,
-  `UNITY_EMAIL` and `UNITY_PASSWORD`, and fails without them rather than skipping, since its jobs are required checks
-  and a skipped job would pass one.
+- **`Build` workflow** (GameCI): Unity tests and a **development APK artifact** on every PR that changes `Unity/`,
+  `server/` or the workflow; any other PR skips its jobs. Needs `UNITY_LICENSE`, `UNITY_EMAIL` and `UNITY_PASSWORD`, and
+  fails without them rather than skipping, since its jobs are required checks and a skipped job would pass one.
 - **`Release` workflow:** pushing a `v*` tag (or running it by hand with a version, which tags `master`) builds a
   **release-signed APK** and publishes it to **GitHub Releases** (Obtainium-friendly). Needs the Android keystore
   secrets too. Releases are immutable, so the assets go up to a draft that the workflow publishes last.
-- **Linux server** (§2.3, [`server.md`](server.md)): the `Build` workflow builds the Linux player on every PR and starts
-  it with `-server` for a few seconds to check it hosts; a release adds a tarball to the release and pushes a Docker
-  image to GHCR (`server/Dockerfile`, run with host networking so discovery reaches the LAN). It's the plain Linux
-  player run with `-batchmode -nographics -server`, not Unity's Dedicated Server subtarget, whose editor module the CI
-  images may lack.
+- **Linux server** (§2.3, [`server.md`](server.md)): the `Build` workflow builds the Linux player alongside the APK and
+  starts it with `-server` for a few seconds to check it hosts; a release adds a tarball to the release and pushes a
+  Docker image to GHCR (`server/Dockerfile`, run with host networking so discovery reaches the LAN). It's the plain
+  Linux player run with `-batchmode -nographics -server`, not Unity's Dedicated Server subtarget, whose editor module
+  the CI images may lack.
 - Setup: [`ci-setup.md`](ci-setup.md).
 
 ## 16. Milestones
