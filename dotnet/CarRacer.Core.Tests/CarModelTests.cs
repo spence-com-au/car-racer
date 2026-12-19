@@ -26,6 +26,9 @@ namespace CarRacer.Core.Tests
 
         private static float ForwardSpeed(CarState s) => Vec3.Dot(s.Velocity, s.Forward);
 
+        private static void AssertFacing(float heading, CarState s) =>
+            Assert.Equal(0f, Angles.WrapSigned(s.Heading - heading), 4);
+
         [Fact]
         public void AcceleratesToTopSpeedAndNoFurther()
         {
@@ -124,7 +127,7 @@ namespace CarRacer.Core.Tests
         {
             // An item hit pushes the car, then spins it out for longer than its slide lasts.
             var s = CarModel.Shove(new CarState { Velocity = new Vec3(10f, 0f, 10f) });
-            s = CarModel.SpinOut(s, Tuning);
+            s = CarModel.SpinOut(s, Tuning, wrongWayRound: false);
             s = Run(s, default, Tuning.SpinOutSeconds + 0.1f);
             Assert.False(s.SpunOut);
             Assert.Equal(0f, s.SlideSpeed);
@@ -248,7 +251,7 @@ namespace CarRacer.Core.Tests
         public void ASpinOutTakesControlAwayThenGivesItBack()
         {
             var s = new CarState { Velocity = new Vec3(0f, 0f, 20f), BoostSpeed = 8f, BoostSecondsLeft = 1f, Drifting = true, DriftDirection = 1, DriftSeconds = 2f };
-            s = CarModel.SpinOut(s, Tuning);
+            s = CarModel.SpinOut(s, Tuning, wrongWayRound: false);
             Assert.True(s.SpunOut);
             Assert.False(s.Drifting);
             Assert.Equal(0f, s.BoostSecondsLeft);
@@ -274,6 +277,28 @@ namespace CarRacer.Core.Tests
             Assert.True(Vec3.Dot(s.Velocity, s.Forward) > speedBefore, "accelerates again once back in control");
         }
 
+        [Theory]
+        [InlineData(false, 0f)]
+        [InlineData(true, MathF.PI)]
+        public void ASpinOutEndsFacingTheWayTheCarWasOrTheWrongWayRound(bool wrongWayRound, float turnedBy)
+        {
+            var s = CarModel.SpinOut(new CarState { Heading = 1f, Velocity = new Vec3(0f, 0f, 20f) }, Tuning, wrongWayRound);
+            s = Run(s, default, Tuning.SpinOutSeconds + 0.1f);
+            Assert.False(s.SpunOut);
+            AssertFacing(1f + turnedBy, s);
+        }
+
+        [Fact]
+        public void TwoWrongWayHitsInOneSpinLeaveTheCarTheRightWayRound()
+        {
+            var s = CarModel.SpinOut(Moving(20f), Tuning, wrongWayRound: true);
+            s = Run(s, default, Tuning.SpinOutSeconds / 2f);
+            s = CarModel.SpinOut(s, Tuning, wrongWayRound: true);
+            s = Run(s, default, Tuning.SpinOutSeconds + 0.1f);
+            Assert.False(s.SpunOut);
+            AssertFacing(0f, s);
+        }
+
         [Fact]
         public void ASquashStopsTheCarDeadAndHoldsItUntilItPopsUp()
         {
@@ -286,10 +311,12 @@ namespace CarRacer.Core.Tests
                 DriftDirection = 1,
                 DriftSeconds = 2f,
                 SpinSecondsLeft = 0.5f,
+                SpinRadiansLeft = MathF.PI,
             };
             s = CarModel.Squash(s, Tuning);
             Assert.True(s.Squashed);
             Assert.False(s.SpunOut);
+            Assert.Equal(0f, s.SpinRadiansLeft);
             Assert.False(s.Drifting);
             Assert.Equal(0f, s.BoostSecondsLeft);
             Assert.Equal(Vec3.Zero, s.Velocity);
@@ -345,9 +372,9 @@ namespace CarRacer.Core.Tests
         [Fact]
         public void BeingHitAgainDoesNotShortenASpin()
         {
-            var s = CarModel.SpinOut(new CarState(), Tuning);
+            var s = CarModel.SpinOut(new CarState(), Tuning, wrongWayRound: false);
             s.SpinSecondsLeft = 2f;
-            Assert.Equal(2f, CarModel.SpinOut(s, Tuning).SpinSecondsLeft);
+            Assert.Equal(2f, CarModel.SpinOut(s, Tuning, wrongWayRound: false).SpinSecondsLeft);
         }
 
         [Fact]
@@ -542,10 +569,10 @@ namespace CarRacer.Core.Tests
             var flying = CarModel.Step(Knocked(20f, 2f), default, false, Dt, Tuning);
             Assert.True(flying.Heading > 0f);
 
-            var spinning = CarModel.SpinOut(Knocked(20f, -2f), Tuning);
+            var spinning = CarModel.SpinOut(Knocked(20f, -2f), Tuning, wrongWayRound: false);
             float before = spinning.Heading;
             spinning = CarModel.Step(spinning, default, true, Dt, Tuning);
-            float spinOnly = Tuning.SpinTurnsPerSecond * 2f * MathF.PI * Dt;
+            float spinOnly = Tuning.SpinTurns * 2f * MathF.PI * Dt / Tuning.SpinOutSeconds;
             Assert.True(Angles.WrapSigned(spinning.Heading - before) < spinOnly);
         }
 

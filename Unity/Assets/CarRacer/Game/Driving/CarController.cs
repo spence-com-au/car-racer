@@ -310,10 +310,12 @@ namespace CarRacer.Game.Driving
             SquashedNow?.Invoke();
         }
 
-        /// <summary>Spins the car out (an item hit): no control for a moment.</summary>
+        /// <summary>
+        /// Spins the car out (an item hit): no control for a moment, and by chance it comes out the wrong way round.
+        /// </summary>
         public void SpinOut()
         {
-            _state = CarModel.SpinOut(_state, Tuning);
+            _state = CarModel.SpinOut(_state, Tuning, Random.value < Tuning.SpinWrongWayChance);
         }
 
         /// <summary>
