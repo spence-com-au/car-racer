@@ -85,6 +85,28 @@ namespace CarRacer.Core.Tests
                 }
             }
         }
+
+        [Fact]
+        public void TheWorldsGrassReachesAsFarAsTheCamerasSeePastEveryTrackAndArena()
+        {
+            var world = TrackCatalog.WorldGround();
+            var areas = TrackCatalog.Layouts.Select(TrackCatalog.Ground).ToList();
+            foreach (var mode in new[] { GameMode.Sumo, GameMode.Battle, GameMode.Monster })
+            {
+                var centre = ArenaLayout.CentreFor(mode);
+                float reach = ArenaLayout.GroundReach(mode);
+                areas.Add((centre.X - reach, centre.X + reach, centre.Z - reach, centre.Z + reach));
+            }
+
+            const float sight = TrackCatalog.ViewDistance - 0.01f;
+            foreach (var area in areas)
+            {
+                Assert.True(area.MinX - world.MinX >= sight, $"{area} in {world}");
+                Assert.True(world.MaxX - area.MaxX >= sight, $"{area} in {world}");
+                Assert.True(area.MinZ - world.MinZ >= sight, $"{area} in {world}");
+                Assert.True(world.MaxZ - area.MaxZ >= sight, $"{area} in {world}");
+            }
+        }
     }
 
     public class TrackChoiceTests

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using CarRacer.Core.Arena;
 using CarRacer.Core.Numerics;
 
 namespace CarRacer.Core.Track
@@ -13,6 +14,9 @@ namespace CarRacer.Core.Track
     {
         /// <summary>Each track's grass reaches this far beyond its road.</summary>
         public const float GroundMargin = 60f;
+
+        /// <summary>How far the cameras see, in metres, so how far the grass under the whole scene reaches past it.</summary>
+        public const float ViewDistance = 600f;
 
         /// <summary>Where each of <see cref="SampleTracks.All"/> is moved to, in the same order.</summary>
         private static readonly Vec3[] Offsets =
@@ -72,6 +76,35 @@ namespace CarRacer.Core.Track
             }
 
             return (minX - GroundMargin, maxX + GroundMargin, minZ - GroundMargin, maxZ + GroundMargin);
+        }
+
+        /// <summary>
+        /// The grass under the whole scene: past every track's <see cref="Ground"/> and every arena's by
+        /// <see cref="ViewDistance"/>, so wherever a camera is, the ground runs out of sight before it runs out.
+        /// </summary>
+        public static (float MinX, float MaxX, float MinZ, float MaxZ) WorldGround()
+        {
+            float minX = float.MaxValue, maxX = float.MinValue, minZ = float.MaxValue, maxZ = float.MinValue;
+            foreach (var layout in Layouts)
+            {
+                var ground = Ground(layout);
+                minX = Math.Min(minX, ground.MinX);
+                maxX = Math.Max(maxX, ground.MaxX);
+                minZ = Math.Min(minZ, ground.MinZ);
+                maxZ = Math.Max(maxZ, ground.MaxZ);
+            }
+
+            foreach (var mode in new[] { GameMode.Sumo, GameMode.Battle, GameMode.Monster })
+            {
+                var centre = ArenaLayout.CentreFor(mode);
+                float reach = ArenaLayout.GroundReach(mode);
+                minX = Math.Min(minX, centre.X - reach);
+                maxX = Math.Max(maxX, centre.X + reach);
+                minZ = Math.Min(minZ, centre.Z - reach);
+                maxZ = Math.Max(maxZ, centre.Z + reach);
+            }
+
+            return (minX - ViewDistance, maxX + ViewDistance, minZ - ViewDistance, maxZ + ViewDistance);
         }
 
         /// <summary>A valid track index: <paramref name="index"/>, or 0 if it is out of range (e.g. from a newer host).</summary>

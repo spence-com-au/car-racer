@@ -692,11 +692,11 @@ looks like an item box), **Seeker** (hunts the leader) and **Nails** (a dropped 
   - **Ridge Run** (`ridge`, ~565 m): a steady climb to a tight hairpin 9 m up, along the top, and down a run of esses to
     a sweeping finish. Each track has its own tune (credits).
   - Both cups race every track, so a new track joins them (a test enforces it).
-- **In the scene** (`TrackCatalog`): every track is built at once, each moved to its own patch of grass clear of the
-  others and of the arenas. The host picks the track in the lobby (remembered); the countdown carries its index
-  (protocol 10) and everyone lines up on that track's grid. Each phone's checkpoint detector, its bots' drivers and the
-  mini-map switch with it. The item box list holds every track's boxes and the Battle bowl's; each event only reaches
-  its own.
+- **In the scene** (`TrackCatalog`): every track is built at once, each moved to its own patch of ground clear of the
+  others and of the arenas, and one grass grid covers them all (§13 Art). The host picks the track in the lobby
+  (remembered); the countdown carries its index (protocol 10) and everyone lines up on that track's grid. Each phone's
+  checkpoint detector, its bots' drivers and the mini-map switch with it. The item box list holds every track's boxes
+  and the Battle bowl's; each event only reaches its own.
 - **Ramps and boosts** (`RampsAndBoosts`, the Ramps rule in §11): each track works out where its ramps and boost pads go
   from its own geometry, the same every time. A **ramp** (5 m wide, rising 1 m over 5.5 m, in the middle of the road)
   needs a flat, straight run-up and 24 m of straight-ish road to land on, clear of the grid, the item box rows and any
@@ -760,6 +760,13 @@ looks like an item box), **Seeker** (hunts the leader) and **Nails** (a dropped 
     their meshes face the road only; the road and grass cast none. The pit lane is asphalt and barrier too, mapped the
     same way, with its service box painted flat yellow. Arenas, ramps, scenery and items keep flat colours, lit by the
     same sky.
+  - **The ground** (`TrackCatalog.WorldGround`, `GroundMeshBuilder`): one grass grid under the whole scene, reaching as
+    far past every track's ground and every arena's as the cameras see (600 m), so wherever the camera is the grass runs
+    into the haze rather than ending where a track's or arena's own ground does. Each track's own patch is only a
+    collider now, at the grass's height, and arenas draw their own floors on top. Phones work the haze out at each
+    vertex, so the grid's cells are at most 30 m across: across a bigger triangle the grass by the camera would take on
+    the haze of its far corners. It is 82 by 87 cells, under 15,000 triangles. The Sumo catch floor still floats 10 m
+    above it.
   - **Cars** are Kenney's race car (`CarModels`), read from its OBJ in `Resources/Models` by the game itself
     (`ObjModel`, mirroring x for Unity) rather than a model importer, so nothing depends on import settings or the
     pipeline's default shader. The kit's cars share one palette texture; each player's copy has the bodywork's strip of
@@ -807,8 +814,8 @@ looks like an item box), **Seeker** (hunts the leader) and **Nails** (a dropped 
   MSAA, soft shadows to 80 m). An unrecognised GPU goes by memory. The main menu's Graphics button cycles auto / Low /
   Medium / High (remembered).
 - **Only the current track is drawn.** Every track is built at once, and the 600 m view would otherwise draw all of
-  them; the others' road, walls and scenery are hidden (colliders kept) until racing moves there. Their grass stays, so
-  the world doesn't end at the track's edge.
+  them; the others' road, walls and scenery are hidden (colliders kept) until racing moves there. The grass under them
+  all stays.
 - **Low quality keeps half the trees** (`QualitySettingsValues.TreeShare`): every other tree that higher levels place,
   in the same spots. Takes effect the next time a track screen is built.
 - Worst-case benchmark: **Pixel 2 XL hosting 6 cars with items**, plus a 20-minute session for thermal throttling.
@@ -862,7 +869,7 @@ looks like an item box), **Seeker** (hunts the leader) and **Nails** (a dropped 
 | **M18: Monster Jam**                          | A fourth event type: monster trucks in a stunt stadium with ramps, scoring air time and crushes. Rules, scoring, messages (protocol 25), the truck model and bots; the stadium, truck handling and looks, stunt reporting, HUD and lobby.                                                                             |
 | **M19: TV viewer**                            | Cast the room to a Chromecast from a Linux server: a 2D broadcast view drawn on the server and streamed with ffmpeg to the Default Media Receiver, a Cast to TV button for the room leader, and optional TV music.                                                                                                    |
 | **M20: Silly settings**                       | Ramps and boost pads on the tracks (protocol 30), gorillas that smash hammers down on the road (protocol 31) and silly vehicles for cars (protocol 33), each silly setting a toggle of its own in the host's rules.                                                                                                   |
-| **M21: Realistic look**                       | Asphalt, grass and painted barrier textures drawn in code in place of flat colours, under a procedural sky with haze and sun shadows by quality level.                                                                                                                                                                |
+| **M21: Realistic look**                       | Asphalt, grass and painted barrier textures drawn in code in place of flat colours, under a procedural sky with haze and sun shadows by quality level. Then grass under the whole scene, out to the haze.                                                                                                             |
 | **M22: Pit stops**                            | A pit lane on every track, opened by a Pit stops rule: damage then mends only in the pits, where the crew stop the car and mend it, and bots pit when badly damaged (protocol 34).                                                                                                                                    |
 | **M23: Steering**                             | A gauge under the steering thumb and a steering sensitivity setting for the thumb's drag and the tilt.                                                                                                                                                                                                                |
 | Later                                         | A custom Cast receiver drawing the viewer on the TV.                                                                                                                                                                                                                                                                  |
