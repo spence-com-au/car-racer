@@ -832,12 +832,12 @@ looks like an item box), **Seeker** (hunts the leader) and **Nails** (a dropped 
     puffs facing the camera, a lumpy billow drawn in code (64×64, grey, thinning to nothing before its edge), each
     turned at random and slowly spinning. They rise from the bonnet and are left in the world, so a moving car trails a
     plume: each puff keeps a quarter of the car's speed, which the air takes away, rises at about 0.8 m/s, wanders on
-    eddies, drifts on a light breeze, swells from a quarter of its size, and appears quickly then thins and pales away.
-    Light smoke is a thin pale wisp, 6 puffs a second and 0.3 a metre driven, growing to about 1.4 m over 1.8 s; heavy
-    smoke is dark and thick, 12 a second and 0.6 a metre, growing to about 2.2 m over 2.4 s. A car has at most 80 puffs,
-    sorted far to near. The built-in pipeline's alpha-blended particle shader draws them, unlit and fading into the
-    haze, and no puff is drawn bigger than about a third of the screen, so the chase camera flying through its own car's
-    plume costs a phone little.
+    eddies, drifts on a light breeze, swells from a quarter of its size and appears quickly then thins and pales away.
+    Light smoke is a pale wisp, 8 puffs a second and 0.4 a metre driven, growing to about 1.6 m over 2 s; heavy smoke is
+    dark and thick, 14 a second and 0.7 a metre, growing to about 2.4 m over 2.6 s. A car has at most 100 puffs, sorted
+    far to near. The built-in pipeline's alpha-blended particle shader draws them, unlit and fading into the haze, and
+    no puff is drawn bigger than about a third of the screen, so the chase camera flying through its own car's plume
+    costs a phone little.
   - **Cars** are Kenney's race car (`CarModels`), read from its OBJ in `Resources/Models` by the game itself
     (`ObjModel`, mirroring x for Unity) rather than a model importer, so nothing depends on import settings or the
     pipeline's default shader. The kit's cars share one palette texture; each player's copy has the bodywork's strip of
