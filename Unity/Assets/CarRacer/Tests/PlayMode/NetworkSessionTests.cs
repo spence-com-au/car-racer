@@ -573,7 +573,7 @@ namespace CarRacer.Tests
                 TargetId = me,
                 SentAtMs = NetworkSession.NowMs,
                 Impulse = new Vec3(0f, 0f, 3f),
-                IsItemHit = true,
+                Item = ItemKind.Shockwave,
             };
 
             var shield = new Shield();

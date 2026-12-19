@@ -78,7 +78,7 @@ namespace CarRacer.Core.Tests
             Assert.Equal(RacePhase.Racing, _race.Phase);
             Assert.True(_host.IsBot(GuestId));
             Assert.False(_race.Arena.IsOut(GuestId));
-            _race.ReportSpinOut(GuestId);
+            _race.ReportItemHit(GuestId);
             Assert.Equal(BattleRules.StartingLives - 1, _race.Arena.Lives(GuestId));
         }
 
@@ -132,13 +132,13 @@ namespace CarRacer.Core.Tests
         public void InBattleSpinOutsCostLivesAndStandingsShowThem()
         {
             Start(GameMode.Battle);
-            _race.ReportSpinOut(GuestId);
+            _race.ReportItemHit(GuestId);
             var guestStanding = _guestRace.Standings.Order.Single(e => e.PlayerId == GuestId);
             Assert.Equal(BattleRules.StartingLives - 1, guestStanding.LapsCompleted);
             Assert.Equal(0, guestStanding.FinishPosition);
 
-            _race.ReportSpinOut(GuestId);
-            _race.ReportSpinOut(GuestId);
+            _race.ReportItemHit(GuestId);
+            _race.ReportItemHit(GuestId);
             Tick();
             Assert.Equal(RacePhase.Results, _race.Phase);
             Assert.Equal(HostId, _race.Results.Results[0].PlayerId);
@@ -149,7 +149,7 @@ namespace CarRacer.Core.Tests
         public void BattleEndsWhenTimeRunsOutWithTheMostLivesWinning()
         {
             Start(GameMode.Battle);
-            _race.ReportSpinOut(HostId);
+            _race.ReportItemHit(HostId);
             _now += BattleRules.TimeLimitMs;
             Tick();
             Assert.Equal(RacePhase.Results, _race.Phase);
@@ -160,7 +160,7 @@ namespace CarRacer.Core.Tests
         public void SpinOutsDoNotCountOutsideBattle()
         {
             Start(GameMode.Sumo);
-            _race.ReportSpinOut(GuestId);
+            _race.ReportItemHit(GuestId);
             Assert.Equal(1, _race.Arena.Lives(GuestId));
         }
 

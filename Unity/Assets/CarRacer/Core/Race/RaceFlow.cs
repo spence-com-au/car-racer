@@ -232,8 +232,11 @@ namespace CarRacer.Core.Race
 
         public void ReportOwnCheckpoint(int index) => Report(_session.HostPlayerId, index, _clockMs() - StartAtLocalMs);
 
-        /// <summary>Battle: a player's car spun out (an item hit that a shield didn't stop), which costs a life.</summary>
-        public void ReportSpinOut(byte playerId)
+        /// <summary>
+        /// Battle: an item hit that a shield didn't stop landed on a player's car (it spun out or got a flat tyre),
+        /// which costs a life.
+        /// </summary>
+        public void ReportItemHit(byte playerId)
         {
             if (Phase != RacePhase.Racing || Mode != GameMode.Battle)
             {
@@ -653,7 +656,7 @@ namespace CarRacer.Core.Race
 
     /// <summary>
     /// How a car this phone drives follows the event under way (design doc §7), the same for its own car and, on the
-    /// host, the bots: when it lines up, when it is a monster truck, and when it has just spun out.
+    /// host, the bots: when it lines up, when it is a monster truck, and when an item hit has just landed on it.
     /// </summary>
     public static class EventCars
     {
@@ -687,15 +690,18 @@ namespace CarRacer.Core.Race
         public static float BumpExaggeration(bool trucks, float carExaggeration) => trucks ? MonsterRules.BumpExaggeration : carExaggeration;
 
         /// <summary>
-        /// Whether a car that is <paramref name="spunOut"/> now has just spun out, from whether it
-        /// <paramref name="wasSpunOut"/> at the last check, which this moves on. The referee counts each spin-out once,
-        /// on its rising edge, as one costs a Battle life.
+        /// Whether an item hit has just landed on a car showing <paramref name="flags"/> (it has just spun out, or a
+        /// tyre has just popped), from the flags it showed at the last check, <paramref name="before"/>, which this
+        /// moves on. The referee counts each hit once, on its rising edge, as one costs a Battle life.
         /// </summary>
-        public static bool SpinOutStarted(bool spunOut, ref bool wasSpunOut)
+        public static bool ItemHitLanded(CarStateFlags flags, ref CarStateFlags before)
         {
-            bool started = spunOut && !wasSpunOut;
-            wasSpunOut = spunOut;
-            return started;
+            bool landed = Began(CarStateFlags.SpunOut, flags, before) || Began(CarFlags.FlatTyre, flags, before);
+            before = flags;
+            return landed;
         }
+
+        private static bool Began(CarStateFlags mask, CarStateFlags now, CarStateFlags before) =>
+            (now & mask) != 0 && (before & mask) == 0;
     }
 }

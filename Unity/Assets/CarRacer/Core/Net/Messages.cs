@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using CarRacer.Core.Driving;
+using CarRacer.Core.Items;
 using CarRacer.Core.Numerics;
 
 namespace CarRacer.Core.Net
@@ -56,6 +57,10 @@ namespace CarRacer.Core.Net
 
         /// <summary>Squashed flat by a gorilla's hammer (design doc §13).</summary>
         Squashed = 1 << 8,
+
+        /// <summary>Limping on a tyre Nails popped (design doc §8), on the left or the right.</summary>
+        FlatLeft = 1 << 9,
+        FlatRight = 1 << 10,
     }
 
     /// <summary>Packs a car's damage into its state flags and back, so every phone can draw its smoke.</summary>
@@ -86,9 +91,12 @@ namespace CarRacer.Core.Net
     /// <summary>The flags a car's owner sends with its state, the same for a player's car as for a bot's (design doc §9).</summary>
     public static class CarFlags
     {
+        /// <summary>Either flat tyre flag.</summary>
+        public const CarStateFlags FlatTyre = CarStateFlags.FlatLeft | CarStateFlags.FlatRight;
+
         public static CarStateFlags For(CarState state, bool shielded, CarDamage damage)
         {
-            var flags = DamageFlags.For(damage.SmokeLevel, damage.Wrecked);
+            var flags = DamageFlags.For(damage.SmokeLevel, damage.Wrecked) | ItemHits(state);
             if (state.Drifting)
             {
                 flags |= CarStateFlags.Drifting;
@@ -104,11 +112,6 @@ namespace CarRacer.Core.Net
                 flags |= CarStateFlags.Shielded;
             }
 
-            if (state.SpunOut)
-            {
-                flags |= CarStateFlags.SpunOut;
-            }
-
             if (state.Squashed)
             {
                 flags |= CarStateFlags.Squashed;
@@ -116,6 +119,24 @@ namespace CarRacer.Core.Net
 
             return flags;
         }
+
+        /// <summary>The flags that show an item hit landed on the car: spun out, or limping on a flat tyre.</summary>
+        public static CarStateFlags ItemHits(CarState state)
+        {
+            var flags = state.SpunOut ? CarStateFlags.SpunOut : CarStateFlags.None;
+            if (state.FlatTyre)
+            {
+                flags |= state.FlatSide < 0 ? CarStateFlags.FlatLeft : CarStateFlags.FlatRight;
+            }
+
+            return flags;
+        }
+
+        /// <summary>
+        /// Which side a car showing <paramref name="flags"/> has a flat tyre on: -1 left, 1 right, 0 for none.
+        /// </summary>
+        public static int FlatSide(CarStateFlags flags) =>
+            (flags & CarStateFlags.FlatLeft) != 0 ? -1 : (flags & CarStateFlags.FlatRight) != 0 ? 1 : 0;
     }
 
     public interface IGameMessage
@@ -167,8 +188,8 @@ namespace CarRacer.Core.Net
     /// Fallback car-to-car contact notification (see BumpResolver): the attacker detected a
     /// contact the target may have missed. The target applies <see cref="Impulse"/> and
     /// <see cref="Spin"/> unless it already resolved a contact with the attacker recently. Item
-    /// hits reuse this message with <see cref="IsItemHit"/> set; those are sent by the host and
-    /// always applied.
+    /// hits reuse this message with <see cref="Item"/> set to the item that hit; those are sent by
+    /// the host and always applied.
     /// </summary>
     public sealed class HitMessage : IGameMessage
     {
@@ -179,7 +200,11 @@ namespace CarRacer.Core.Net
 
         /// <summary>How much faster the bump turns the target (rad/s, clockwise from above); none for an item hit.</summary>
         public float Spin;
-        public bool IsItemHit;
+
+        /// <summary>The item that hit the target, or <see cref="ItemKind.None"/> for a car-to-car bump.</summary>
+        public ItemKind Item;
+
+        public bool IsItemHit => Item != ItemKind.None;
 
         public MessageType Type => MessageType.Hit;
 
@@ -190,7 +215,7 @@ namespace CarRacer.Core.Net
             w.WriteLong(SentAtMs);
             w.WriteVec3(Impulse);
             w.WriteFloat(Spin);
-            w.WriteBool(IsItemHit);
+            w.WriteByte((byte)Item);
         }
 
         public static HitMessage Read(NetReader r) => new HitMessage
@@ -200,7 +225,7 @@ namespace CarRacer.Core.Net
             SentAtMs = r.ReadLong(),
             Impulse = r.ReadVec3(),
             Spin = r.ReadFloat(),
-            IsItemHit = r.ReadBool(),
+            Item = (ItemKind)r.ReadByte(),
         };
     }
 

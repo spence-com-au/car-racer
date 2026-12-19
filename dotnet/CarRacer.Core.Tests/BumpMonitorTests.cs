@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using CarRacer.Core.Driving;
+using CarRacer.Core.Items;
 using CarRacer.Core.Net;
 using CarRacer.Core.Numerics;
 using CarRacer.Core.Physics;
@@ -248,7 +249,7 @@ namespace CarRacer.Core.Tests
         public void ItemHitsAlwaysApplyAndHitsForOthersNever()
         {
             Step(Vec3.Zero, new Vec3(0f, 0f, 10f), 1000, new OtherCar(0, new Vec3(0f, 0f, 1.8f), Vec3.Zero));
-            Assert.True(_monitor.OnHit(new HitMessage { AttackerId = 0, TargetId = 1, IsItemHit = true }, 1, 1010, out _));
+            Assert.True(_monitor.OnHit(new HitMessage { AttackerId = 0, TargetId = 1, Item = ItemKind.Missile }, 1, 1010, out _));
             Assert.False(_monitor.OnHit(new HitMessage { AttackerId = 0, TargetId = 3 }, 1, 5000, out _));
         }
     }
@@ -298,7 +299,7 @@ namespace CarRacer.Core.Tests
         public void GuestsCannotForgeHits()
         {
             _host.OnMessage(7, new HitMessage { AttackerId = 2, TargetId = 0 }); // pretending to be player 2
-            _host.OnMessage(7, new HitMessage { AttackerId = 1, TargetId = 2, IsItemHit = true }); // items come from the host
+            _host.OnMessage(7, new HitMessage { AttackerId = 1, TargetId = 2, Item = ItemKind.Missile }); // items come from the host
             _host.OnMessage(42, new HitMessage { AttackerId = 1, TargetId = 2 }); // not joined
             Assert.Empty(_transport.Sent);
         }

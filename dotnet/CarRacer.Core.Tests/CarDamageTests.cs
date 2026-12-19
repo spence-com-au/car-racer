@@ -110,11 +110,19 @@ namespace CarRacer.Core.Tests
                 BoostSecondsLeft = 1f,
                 SpinSecondsLeft = 1f,
                 SquashSecondsLeft = 1f,
+                FlatSecondsLeft = 1f,
+                FlatSide = 1,
             };
             var flags = CarFlags.For(state, true, damage);
             var expected = CarStateFlags.Drifting | CarStateFlags.Boosting | CarStateFlags.Shielded
-                | CarStateFlags.SpunOut | CarStateFlags.SmokeLight | CarStateFlags.Squashed;
+                | CarStateFlags.SpunOut | CarStateFlags.SmokeLight | CarStateFlags.Squashed | CarStateFlags.FlatRight;
             Assert.Equal(expected, flags);
+            Assert.Equal(1, CarFlags.FlatSide(flags));
+
+            state.FlatSide = -1;
+            Assert.Equal(-1, CarFlags.FlatSide(CarFlags.For(state, false, damage)));
+            Assert.Equal(CarStateFlags.SpunOut | CarStateFlags.FlatLeft, CarFlags.ItemHits(state));
+            Assert.Equal(0, CarFlags.FlatSide(CarFlags.For(new CarState(), false, damage)));
         }
 
         [Fact]

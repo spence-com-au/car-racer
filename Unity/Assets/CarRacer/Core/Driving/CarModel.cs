@@ -92,6 +92,19 @@ namespace CarRacer.Core.Driving
         /// <summary>How long a gorilla's hammer leaves a car squashed flat, stopped and out of control.</summary>
         public float SquashSeconds = 1.5f;
 
+        /// <summary>How long a tyre Nails popped stays flat before it is good again.</summary>
+        public float FlatTyreSeconds = 5f;
+
+        /// <summary>
+        /// The share of top speed, acceleration and turn rate a car on a flat tyre has left, on top of any damage.
+        /// </summary>
+        public float FlatTyrePerformance = 0.6f;
+
+        /// <summary>
+        /// How hard a flat tyre pulls the car towards its side, as a share of full lock added to the steering.
+        /// </summary>
+        public float FlatTyrePull = 0.3f;
+
         /// <summary>How quickly the turn a bump gave the car dies away as its tyres bite (per second, exponential).</summary>
         public float KnockYawDecay = 5f;
 
@@ -132,6 +145,14 @@ namespace CarRacer.Core.Driving
         public float SquashSecondsLeft;
 
         public bool Squashed => SquashSecondsLeft > 0f;
+
+        /// <summary>Seconds left on a tyre Nails popped; 0 when every tyre is good.</summary>
+        public float FlatSecondsLeft;
+
+        /// <summary>Which side the flat tyre is on and pulls towards: -1 left, 1 right.</summary>
+        public int FlatSide;
+
+        public bool FlatTyre => FlatSecondsLeft > 0f;
 
         public Vec3 Forward => Angles.Forward(Heading);
 
@@ -178,7 +199,8 @@ namespace CarRacer.Core.Driving
     /// and heading, and leaves vertical motion to gravity. Velocity is read back every step, so
     /// bumps and collisions change it naturally and grip then pulls the car straight again. A bump
     /// off the car's middle also turns it (<see cref="CarState.KnockYawRate"/>), loosening its grip
-    /// while it swings, so it veers off its line unless the driver steers against it.
+    /// while it swings, so it veers off its line unless the driver steers against it. A flat tyre
+    /// (<see cref="PopTyre"/>) slows it further and pulls it towards the flat's side until it is good again.
     /// </summary>
     public static class CarModel
     {
@@ -188,7 +210,17 @@ namespace CarRacer.Core.Driving
         /// </param>
         public static CarState Step(CarState state, CarInput input, bool grounded, float deltaSeconds, CarTuning tuning, float performance = 1f)
         {
-            float steer = Math.Clamp(input.Steer, -1f, 1f);
+            state.FlatSecondsLeft = Math.Max(0f, state.FlatSecondsLeft - deltaSeconds);
+            if (!state.FlatTyre)
+            {
+                state.FlatSide = 0;
+            }
+            else
+            {
+                performance *= tuning.FlatTyrePerformance;
+            }
+
+            float steer = Math.Clamp(input.Steer + state.FlatSide * tuning.FlatTyrePull, -1f, 1f);
             float throttle = Math.Clamp(input.Throttle, -1f, 1f);
             Vec3 velocity = state.Velocity.Flattened;
 
@@ -375,6 +407,20 @@ namespace CarRacer.Core.Driving
             state.SpinSecondsLeft = 0f;
             state.Velocity = Vec3.Zero;
             state.SquashSecondsLeft = tuning.SquashSeconds;
+            return state;
+        }
+
+        /// <summary>
+        /// Pops a tyre on <paramref name="side"/> (-1 left, 1 right), as Nails do: any drift and boost are lost, and
+        /// the car limps on the flat for <see cref="CarTuning.FlatTyreSeconds"/>, a fresh pop starting the time again.
+        /// </summary>
+        public static CarState PopTyre(CarState state, CarTuning tuning, int side)
+        {
+            EndDrift(ref state, tuning, releaseBoost: false);
+            state.BoostSecondsLeft = 0f;
+            state.BoostSpeed = 0f;
+            state.FlatSecondsLeft = tuning.FlatTyreSeconds;
+            state.FlatSide = side < 0 ? -1 : 1;
             return state;
         }
 

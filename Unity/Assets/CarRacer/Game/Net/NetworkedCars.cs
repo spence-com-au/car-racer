@@ -45,7 +45,7 @@ namespace CarRacer.Game.Net
         private readonly List<OtherCar> _others = new List<OtherCar>();
         private readonly List<Bump> _bumps = new List<Bump>();
         private readonly List<OtherCar> _bumped = new List<OtherCar>();
-        private readonly HashSet<byte> _spunOut = new HashSet<byte>();
+        private readonly Dictionary<byte, CarStateFlags> _itemHits = new Dictionary<byte, CarStateFlags>();
         private readonly Shield _shield = new Shield();
 
         // Monster Jam: when this phone last showed a crush on each victim, so the popup keeps to the host's cooldown.
@@ -62,7 +62,7 @@ namespace CarRacer.Game.Net
         private bool _offTrack;
         private Vector3 _lastPosition;
         private bool _spawned;
-        private bool _ownSpunOut;
+        private CarStateFlags _ownItemHits;
         private byte _me;
         private uint _sequence;
         private float _sendTimer;
@@ -151,18 +151,16 @@ namespace CarRacer.Game.Net
 
         private void OnCarState(CarStateMessage state)
         {
-            // The host referees Battle lives: a spin-out (an item hit) costs one, counted on the rising edge.
+            // The host referees Battle lives: an item hit that lands (a spin-out or a flat tyre) costs one.
             if (_session.Race is HostRace race && (state.Flags & CarStateFlags.BotControlled) == 0)
             {
-                bool spun = (state.Flags & CarStateFlags.SpunOut) != 0;
-                if (spun && _spunOut.Add(state.PlayerId))
+                _itemHits.TryGetValue(state.PlayerId, out var before);
+                if (EventCars.ItemHitLanded(state.Flags, ref before))
                 {
-                    race.ReportSpinOut(state.PlayerId);
+                    race.ReportItemHit(state.PlayerId);
                 }
-                else if (!spun)
-                {
-                    _spunOut.Remove(state.PlayerId);
-                }
+
+                _itemHits[state.PlayerId] = before;
             }
 
             if (_remotes.TryGetValue(state.PlayerId, out var car))
@@ -193,7 +191,10 @@ namespace CarRacer.Game.Net
             SendOwnState(now);
         }
 
-        /// <summary>On the host, reports this phone's own spin-outs; in an arena, takes the controls away once this phone's car is out.</summary>
+        /// <summary>
+        /// On the host, reports item hits on this phone's own car; in an arena, takes the controls away once this
+        /// phone's car is out.
+        /// </summary>
         private void FollowOwnArenaState()
         {
             var car = _screen.Car;
@@ -202,9 +203,10 @@ namespace CarRacer.Game.Net
                 return;
             }
 
-            if (EventCars.SpinOutStarted(car.State.SpunOut, ref _ownSpunOut) && _session.Race is HostRace race)
+            bool hit = EventCars.ItemHitLanded(CarFlags.ItemHits(car.State), ref _ownItemHits);
+            if (hit && _session.Race is HostRace race)
             {
-                race.ReportSpinOut(_me);
+                race.ReportItemHit(_me);
             }
 
             if (_phase == RacePhase.Racing)
@@ -268,7 +270,8 @@ namespace CarRacer.Game.Net
 
         /// <summary>
         /// Applies a hit aimed at <paramref name="playerId"/>'s car, a player's or a bot's: its shield soaks up an item
-        /// hit, or else the car spins out; a bump the car missed is resolved by its bump monitor.
+        /// hit, or else the car spins out, or gets a flat tyre from Nails; a bump the car missed is resolved by its
+        /// bump monitor.
         /// </summary>
         public static void TakeHit(CarController car, Shield shield, BumpMonitor bumps, byte playerId, HitMessage hit)
         {
@@ -279,6 +282,11 @@ namespace CarRacer.Game.Net
                 case ItemHitOutcome.SpinOut:
                     car.AddImpulse(hit.Impulse.ToUnity());
                     car.SpinOut();
+                    car.TakeItemHit();
+                    break;
+                case ItemHitOutcome.FlatTyre:
+                    car.AddImpulse(hit.Impulse.ToUnity());
+                    car.PopTyre();
                     car.TakeItemHit();
                     break;
                 default:
