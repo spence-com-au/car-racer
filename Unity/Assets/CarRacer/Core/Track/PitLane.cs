@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using CarRacer.Core.Numerics;
 
 namespace CarRacer.Core.Track
@@ -55,11 +54,7 @@ namespace CarRacer.Core.Track
 
         private const float AboveReach = 5f;
 
-        /// <summary>How far apart along the lane <see cref="Locate"/> looks for the road beside a car.</summary>
-        private const float LocateStep = 1f;
-
         private readonly TrackSpline _spline;
-        private readonly List<TrackSample> _road = new List<TrackSample>();
 
         private PitLane(TrackSpline spline, float entry, float exit, int side)
         {
@@ -67,10 +62,6 @@ namespace CarRacer.Core.Track
             Entry = entry;
             Exit = exit;
             Side = side;
-            for (float along = 0f; along <= Length; along += LocateStep)
-            {
-                _road.Add(spline.SampleAtDistance(entry + along));
-            }
         }
 
         /// <summary>
@@ -147,25 +138,16 @@ namespace CarRacer.Core.Track
         /// </summary>
         public PitSpot Locate(Vec3 position)
         {
-            int nearest = 0;
-            float best = float.MaxValue;
-            for (int i = 0; i < _road.Count; i++)
-            {
-                float distance = (position - _road[i].Position).Flattened.LengthSquared;
-                if (distance < best)
-                {
-                    best = distance;
-                    nearest = i;
-                }
-            }
-
-            var road = _road[nearest];
+            // Search only the lane and a mouth's length either side: a car elsewhere on the lap then matches a point
+            // past the lane's ends, which is out of it.
+            float distance = _spline.FindNearestDistance(position, Entry + Length / 2f, Length / 2f + MouthLength);
+            var road = _spline.SampleAtDistance(distance);
             var offset = position - road.Position;
-            float along = nearest * LocateStep + Vec3.Dot(offset, road.Forward.Flattened.Normalized);
+            float along = Along(distance);
             float past = Vec3.Dot(offset, Across(road)) - road.Width / 2f;
             float above = offset.Y;
-            bool inLane = along >= 0f && along <= Length
-                && past >= EdgeClear && past <= WidthAt(Entry + along) + EdgeClear
+            bool inLane = along <= Length
+                && past >= EdgeClear && past <= WidthAt(distance) + EdgeClear
                 && above >= -BelowReach && above <= AboveReach;
             return new PitSpot
             {

@@ -21,11 +21,10 @@ namespace CarRacer.Core.Art
     }
 
     /// <summary>
-    /// Dresses a track with Kenney Racing Kit pieces (design doc §13): a gantry over the start line
-    /// (and the pit lane beside it) with banner towers beside it, grandstands facing the start
-    /// straight, and trees scattered outside the walls. Nothing goes near any part of the road (a
-    /// figure-eight's crossing, an oval's infield, the pit lane), and nothing overlaps. Scenery is
-    /// for show only, behind the walls.
+    /// Dresses a track with Kenney Racing Kit pieces (design doc §13): a gantry over the start line (and the pit lane
+    /// beside it) with banner towers beside it, grandstands facing the start straight, and trees scattered outside the
+    /// walls. Nothing goes near any part of the road (a figure-eight's crossing, an oval's infield, the pit lane), and
+    /// nothing overlaps. Scenery is for show only, behind the walls.
     /// </summary>
     public static class TrackScenery
     {
