@@ -29,7 +29,8 @@ namespace CarRacer.Core.Tests
 
             // Facing +X now, so the same velocity is all slip; but a car barely moving marks nothing.
             Assert.Equal(1f, SkidMarks.Slide(MathF.PI / 2f, ahead, drifting: false));
-            Assert.Equal(0f, SkidMarks.Slide(MathF.PI / 2f, new Vec3(0f, 0f, SkidMarks.MinSpeed - 0.1f), drifting: true));
+            var crawling = new Vec3(0f, 0f, SkidMarks.MinSpeed - 0.1f);
+            Assert.Equal(0f, SkidMarks.Slide(MathF.PI / 2f, crawling, drifting: true));
         }
 
         [Fact]

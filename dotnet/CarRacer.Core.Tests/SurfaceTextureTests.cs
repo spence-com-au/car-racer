@@ -94,13 +94,15 @@ namespace CarRacer.Core.Tests
             Assert.Equal(SkidMarkWidth * SkidMarkHeight * 4, SkidMark.Length);
             Assert.True(Enumerable.Range(0, SkidMark.Length).Where(i => i % 4 != 3).All(i => SkidMark[i] == 255));
 
+            double Alpha(int x, int y) => SkidMark[(y * SkidMarkWidth + x) * 4 + 3] / 255.0;
             var columns = Enumerable.Range(0, SkidMarkWidth)
-                .Select(x => Enumerable.Range(0, SkidMarkHeight).Average(y => SkidMark[(y * SkidMarkWidth + x) * 4 + 3] / 255.0))
+                .Select(x => Enumerable.Range(0, SkidMarkHeight).Average(y => Alpha(x, y)))
                 .ToArray();
-            Assert.True(columns[0] < 0.1 && columns[SkidMarkWidth - 1] < 0.1, $"edges {columns[0]:F2}, {columns[SkidMarkWidth - 1]:F2}");
+            double left = columns[0], right = columns[SkidMarkWidth - 1];
+            Assert.True(left < 0.1 && right < 0.1, $"edges {left:F2}, {right:F2}");
 
-            // The tread streaks the mark along its length, so its middle columns differ: grain alone would even out down
-            // each.
+            // The tread streaks the mark along its length, so its middle columns differ: grain alone would even out
+            // down each.
             var middle = columns.Skip(SkidMarkWidth / 4).Take(SkidMarkWidth / 2).ToArray();
             Assert.InRange(middle.Average(), 0.5, 0.9);
             Assert.True(middle.Max() - middle.Min() > 0.15, $"middle columns {middle.Min():F2} to {middle.Max():F2}");

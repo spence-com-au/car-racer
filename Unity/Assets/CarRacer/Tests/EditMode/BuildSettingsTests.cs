@@ -23,7 +23,13 @@ namespace CarRacer.Tests
         public void TheShadersCodeAsksForAreAlwaysIncludedInBuilds()
         {
             ProjectConfigurator.Apply();
-            var shaders = new[] { SimpleMaterials.ShaderName, SimpleMaterials.GlossyShaderName, SimpleMaterials.DarkeningShaderName, Daylight.SkyShaderName };
+            var shaders = new[]
+            {
+                SimpleMaterials.ShaderName,
+                SimpleMaterials.GlossyShaderName,
+                SimpleMaterials.DarkeningShaderName,
+                Daylight.SkyShaderName,
+            };
             foreach (string shader in shaders)
             {
                 Assert.IsNotNull(Shader.Find(shader), shader);

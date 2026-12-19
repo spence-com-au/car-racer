@@ -5,8 +5,9 @@ namespace CarRacer.Game.Arenas
 {
     /// <summary>
     /// The race tracks' textured surfaces (design doc §13), drawn by <see cref="SurfaceTextures"/>: asphalt, the painted
-    /// barrier walls, grass and the marks tyres leave on them. Each texture is made once, mipmapped and filtered at grazing angles so the road stays
-    /// smooth into the distance, and each material scales its texture to the size it should be in metres.
+    /// barrier walls, grass and the marks tyres leave on them. Each texture is made once, mipmapped and filtered at
+    /// grazing angles so the road stays smooth into the distance, and each material scales its texture to the size it
+    /// should be in metres.
     /// </summary>
     public static class TrackSurfaces
     {
@@ -69,7 +70,8 @@ namespace CarRacer.Game.Arenas
         {
             if (_skidMark == null)
             {
-                var mark = Make("Skid mark", SurfaceTextures.SkidMark(), SurfaceTextures.SkidMarkWidth, SurfaceTextures.SkidMarkHeight);
+                var texture = SurfaceTextures.SkidMark();
+                var mark = Make("Skid mark", texture, SurfaceTextures.SkidMarkWidth, SurfaceTextures.SkidMarkHeight);
                 _skidMark = SimpleMaterials.Darkening(mark);
             }
 

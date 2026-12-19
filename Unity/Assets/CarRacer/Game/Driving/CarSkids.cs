@@ -21,7 +21,7 @@ namespace CarRacer.Game.Driving
         /// <summary>How far above the ground the marks are drawn, so they don't flicker in and out of it.</summary>
         private const float Lift = 0.03f;
 
-        /// <summary>How far above and below a wheel the ground is looked for: further below, the wheel is in the air.</summary>
+        /// <summary>How far above and below a wheel the ground is looked for: any lower, it is in the air.</summary>
         private const float Reach = 0.4f;
 
         private static readonly Color32 Rubber = new Color32(40, 38, 36, 0);
@@ -53,7 +53,8 @@ namespace CarRacer.Game.Driving
         private void LateUpdate()
         {
             float now = Time.time;
-            var (left, right) = SkidMarks.RearWheels(_visual.position.ToCore(), _visual.eulerAngles.y * Mathf.Deg2Rad, Footprint);
+            float yaw = _visual.eulerAngles.y * Mathf.Deg2Rad;
+            var (left, right) = SkidMarks.RearWheels(_visual.position.ToCore(), yaw, Footprint);
             Roll(0, left, now);
             Roll(1, right, now);
             Draw(now);
@@ -61,8 +62,9 @@ namespace CarRacer.Game.Driving
 
         private void Roll(int wheel, Vec3 at, float now)
         {
-            var above = at.ToUnity() + Vector3.up * Reach;
-            if (Slide > 0f && Physics.Raycast(above, Vector3.down, out var hit, 2f * Reach, CarController.GroundLayers, QueryTriggerInteraction.Ignore))
+            var ray = new Ray(at.ToUnity() + Vector3.up * Reach, Vector3.down);
+            var triggers = QueryTriggerInteraction.Ignore;
+            if (Slide > 0f && Physics.Raycast(ray, out var hit, 2f * Reach, CarController.GroundLayers, triggers))
             {
                 _marks.Roll(wheel, (hit.point + hit.normal * Lift).ToCore(), Slide, now);
             }
