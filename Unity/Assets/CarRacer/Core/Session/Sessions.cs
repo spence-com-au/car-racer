@@ -401,7 +401,8 @@ namespace CarRacer.Core.Session
 
                     break;
                 case ChangeCarMessage change when joined && !EventInProgress:
-                    if (Roster.ChangeCar(playerId, new CarChoice(change.BodyIndex, change.ColourIndex)))
+                    var car = new CarChoice(change.BodyIndex, change.ColourIndex, change.SillyVehicle);
+                    if (Roster.ChangeCar(playerId, car))
                     {
                         BroadcastRoster();
                     }
@@ -825,7 +826,13 @@ namespace CarRacer.Core.Session
         public void ChangeCar(CarChoice car)
         {
             _car = car;
-            SendToHost(new ChangeCarMessage { BodyIndex = car.Body, ColourIndex = car.Colour }, reliable: true);
+            var change = new ChangeCarMessage
+            {
+                BodyIndex = car.Body,
+                ColourIndex = car.Colour,
+                SillyVehicle = car.SillyVehicle,
+            };
+            SendToHost(change, reliable: true);
         }
 
         /// <summary>Votes for the next track (design doc §11), or withdraws the vote with <see cref="VoteTrackMessage.NoVote"/>.</summary>

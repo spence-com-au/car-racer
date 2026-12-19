@@ -1,4 +1,6 @@
+using System.Collections.Generic;
 using System.Linq;
+using CarRacer.Core.Art;
 using CarRacer.Core.Net;
 using CarRacer.Core.Session;
 using Xunit;
@@ -52,21 +54,75 @@ namespace CarRacer.Core.Tests
         }
 
         [Fact]
+        public void APlayerCanPickAnySillyVehicleOrTheirOwnCar()
+        {
+            var roster = new LobbyRoster();
+            var host = roster.Add("Host", isHost: true, new CarChoice(2, 0));
+            var bot = roster.AddBot();
+
+            Assert.True(roster.ChangeCar(host.PlayerId, new CarChoice(2, 0, 3)));
+            Assert.Equal(3, host.SillyVehicle);
+            Assert.True(roster.ChangeCar(host.PlayerId, new CarChoice(2, 0, CarChoice.OwnCar)));
+            Assert.Equal(CarChoice.OwnCar, host.SillyVehicle);
+            Assert.False(roster.ChangeCar(host.PlayerId, new CarChoice(2, 0, CarChoice.OwnCar)));
+            Assert.True(roster.ChangeCar(host.PlayerId, new CarChoice(2, 0, LobbyRoster.SillyVehicleCount + 2)));
+            Assert.Equal(2, host.SillyVehicle);
+            var ownCar = new CarChoice(bot.BodyIndex, bot.ColourIndex, CarChoice.OwnCar);
+            Assert.False(roster.ChangeCar(bot.PlayerId, ownCar));
+        }
+
+        [Fact]
+        public void ThePickerStepsThroughTheGarageOrWithTheSillyVehiclesOutThroughThemAndThenTheGarage()
+        {
+            var tank = new CarChoice(4, 2, 1);
+            int last = LobbyRoster.BodyCount - 1;
+
+            // Without them, only the body changes, and the silly vehicle is kept for when they are out.
+            Assert.Equal(new CarChoice(5, 2, 1), tank.Step(1, silly: false));
+            Assert.Equal(new CarChoice(0, 2, 1), new CarChoice((byte)last, 2, 1).Step(1, silly: false));
+            Assert.Equal(new CarChoice((byte)last, 2, 1), new CarChoice(0, 2, 1).Step(-1, silly: false));
+
+            // With them, on past the last vehicle to the first body, and past the last body back to the first vehicle.
+            Assert.Equal(new CarChoice(4, 2, 2), tank.Step(1, silly: true));
+            Assert.Equal(new CarChoice(4, 2, 0), tank.Step(-1, silly: true));
+            Assert.Equal(new CarChoice(0, 2, CarChoice.OwnCar), new CarChoice(4, 2, 4).Step(1, silly: true));
+            Assert.Equal(new CarChoice(0, 2, 4), new CarChoice(0, 2, CarChoice.OwnCar).Step(-1, silly: true));
+            Assert.Equal(new CarChoice((byte)last, 2, CarChoice.OwnCar), new CarChoice(4, 2, 0).Step(-1, silly: true));
+            var lastOwnCar = new CarChoice((byte)last, 2, CarChoice.OwnCar);
+            Assert.Equal(new CarChoice((byte)last, 2, 0), lastOwnCar.Step(1, silly: true));
+
+            // Once round shows every vehicle and every garage car once.
+            var shown = new List<CarModel>();
+            var car = tank;
+            for (int i = 0; i < LobbyRoster.SillyVehicleCount + LobbyRoster.BodyCount; i++)
+            {
+                car = car.Step(1, silly: true);
+                shown.Add(SillyVehicles.BodyFor(car.Body, car.SillyVehicle, silly: true));
+            }
+
+            Assert.Equal(SillyVehicles.All.Concat(CarModels.Bodies).OrderBy(m => m.Name), shown.OrderBy(m => m.Name));
+            Assert.Same(SillyVehicles.ArmyTank, shown.Last());
+        }
+
+        [Fact]
         public void TheMessageRoundTrips()
         {
-            var change = Assert.IsType<ChangeCarMessage>(MessageCodec.Decode(MessageCodec.Encode(new ChangeCarMessage { BodyIndex = 3, ColourIndex = 6 })));
+            var change = Assert.IsType<ChangeCarMessage>(MessageCodec.Decode(MessageCodec.Encode(
+                new ChangeCarMessage { BodyIndex = 3, ColourIndex = 6, SillyVehicle = CarChoice.OwnCar })));
             Assert.Equal(3, change.BodyIndex);
             Assert.Equal(6, change.ColourIndex);
+            Assert.Equal(CarChoice.OwnCar, change.SillyVehicle);
         }
 
         [Fact]
         public void AGuestsChangeReachesEveryoneInTheLobbyButNotMidEvent()
         {
             var (host, guest) = Connect();
-            guest.ChangeCar(new CarChoice(5, 4));
+            guest.ChangeCar(new CarChoice(5, 4, CarChoice.OwnCar));
             var mine = guest.Roster.Players.Single(p => p.PlayerId == guest.PlayerId);
             Assert.Equal(5, mine.BodyIndex);
             Assert.Equal(4, mine.ColourIndex);
+            Assert.Equal(CarChoice.OwnCar, mine.SillyVehicle);
 
             host.EventInProgress = true;
             guest.ChangeCar(new CarChoice(2, 6));
