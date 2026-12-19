@@ -72,10 +72,8 @@ namespace CarRacer.Core.Art
             var road = spline.SampleEvenly(4f);
             for (float along = 0f; pit != null && along <= pit.Length; along += 4f)
             {
-                var beside = pit.Road(along);
-                float width = pit.WidthAt(beside.Distance);
-                var middle = pit.Edge(beside) + pit.Across(beside) * (width / 2f);
-                road.Add(new TrackSample { Position = middle, Width = width });
+                float distance = pit.Entry + along;
+                road.Add(new TrackSample { Position = pit.CentreAt(distance), Width = pit.WidthAt(distance) });
             }
 
             // A fixed seed, so the placement is the same every time.

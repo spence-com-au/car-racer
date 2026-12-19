@@ -15,7 +15,7 @@ namespace CarRacer.Core.Track
 
     /// <summary>
     /// A track's pit lane (design doc §13): a lane beside the road around the start line, which leaves the road
-    /// through a mouth in its wall, runs behind the wall (the pit wall) past the service box, and comes back through
+    /// through a mouth in its wall, runs behind the wall (the pit wall) past the service box and comes back through
     /// another mouth. Every track has one, built from its definition's <see cref="TrackDefinition.PitEntry"/>,
     /// <see cref="TrackDefinition.PitExit"/> and <see cref="TrackDefinition.PitSide"/>; the mouths are walled off
     /// while the pits are closed.

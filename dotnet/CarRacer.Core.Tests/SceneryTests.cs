@@ -78,10 +78,9 @@ namespace CarRacer.Core.Tests
             {
                 for (float along = 0f; along <= pit.Length; along += 1f)
                 {
-                    var road = pit.Road(along);
-                    float width = pit.WidthAt(road.Distance);
-                    var middle = pit.Edge(road) + pit.Across(road) * (width / 2f);
-                    Assert.True((middle - p.Position).Flattened.Length > width / 2f + TrackScenery.Clearance,
+                    float distance = pit.Entry + along;
+                    float apart = (pit.CentreAt(distance) - p.Position).Flattened.Length;
+                    Assert.True(apart > pit.WidthAt(distance) / 2f + TrackScenery.Clearance,
                         $"{p.Model} at {p.Position} on track {track}, {along:0} m along the pit lane");
                 }
             }

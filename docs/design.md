@@ -666,14 +666,14 @@ looks like an item box) and **Seeker** (hunts the leader).
 - **Pit lane** (`PitLane`): every track has one, 6 m wide, on the right of the start straight, from 10–24 m before the
   line to 20–44 m after it (`TrackDefinition.PitEntry`, `PitExit` and `PitSide`; at least 34 m long). It leaves the road
   through a 12 m mouth in the road's wall, opening out on a smooth curve, runs behind the wall (here the pit wall) past
-  a 10 m yellow service box halfway along, and comes back through another mouth. Its floor is level across, from the
+  a 10 m yellow service box halfway along and comes back through another mouth. Its floor is level across, from the
   road's edge out, and never below the grass; it is built with the road, with its own outer wall and the back of the pit
   wall. While the pits are closed, and for now they always are, the mouths are walled off by the stretches of the road's
   wall they leave out. A car is in the lane once its middle is 0.6 m past the road's edge between the mouths. The start
   line's gate reaches across the lane, so a car in it still laps; scenery and gorillas keep clear of it, and the gantry
   spans it too.
 - **Track checks** (`TrackCatalogTests`, `PitLaneTests`): every track keeps its roads 4 m apart (or 6 m above each
-  other), has no slope over 20% or bend under an 11 m radius, and bots lap it at every difficulty without leaving the
+  other), has no slope over 20% or bend under an 11 m radius and bots lap it at every difficulty without leaving the
   road. Every pit lane is level, 10 m clear of the rest of the road and out of reach of anyone on the road.
 - **Crossovers:** `FindNearestDistance` measures in 3D, so a car under the bridge matches its own road, and checkpoint
   gates only reach 2 m below and 5 m above the road, so a car on the bridge doesn't cross the gate below it.
@@ -687,9 +687,9 @@ looks like an item box) and **Seeker** (hunts the leader).
     each wall; red and green banner towers beside it; up to three grandstands along the start straight, facing the road;
     and trees (two sizes, 6–9× scale, random turns) tried every 14 m on each side, 6–20 m beyond the wall. Nothing goes
     within 3 m of any road edge or the pit lane (so not on an oval's infield edge or a figure-eight's crossing), near a
-    raised or sunken stretch, or on another piece, and the placement is the same every time. Pieces are coloured by
-    their OBJ materials and baked into one mesh per colour (`SceneryMesh`), so a track's scenery is a handful of draw
-    calls, with no colliders: it is all behind the walls.
+    raised or sunken stretch or on another piece, and the placement is the same every time. Pieces are coloured by their
+    OBJ materials and baked into one mesh per colour (`SceneryMesh`), so a track's scenery is a handful of draw calls,
+    with no colliders: it is all behind the walls.
 - **Audio:** CC0 sound effects (Kenney's Impact, Sci-fi and Interface packs, mono 22 kHz in `Resources/Audio`; see
   `docs/credits.md`), a crunch scaled by impact (light, medium or heavy, on the same range as the bump's haptic pulse),
   per-item sounds where each is used, a bang where a Missile ends or a Bomb goes off, a chime on picking up an item, a
