@@ -133,6 +133,10 @@ namespace CarRacer.Core.Tests
             Assert.NotEmpty(mesh.PitMouths.Triangles);
             var plugged = Triangles(wall).Concat(Triangles(mesh.PitMouths)).OrderBy(t => t, StringComparer.Ordinal);
             Assert.Equal(Triangles(whole), plugged.ToList());
+
+            // The plugs are the wall's own stretches, so they shade and take its texture as it does.
+            Assert.Equal(whole.Normals, mesh.PitMouths.Normals);
+            Assert.Equal(whole.Uvs, mesh.PitMouths.Uvs);
             Assert.Null(plain.PitRoad);
         }
 

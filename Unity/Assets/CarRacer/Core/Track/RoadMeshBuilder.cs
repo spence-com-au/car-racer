@@ -71,6 +71,7 @@ namespace CarRacer.Core.Track
             if (pit != null)
             {
                 BuildPitLane(mesh, samples, wallHeight, pit, Mouth);
+                mesh.PitMouths = BuildWall(samples, wallHeight, leftSide: pit.Side < 0, kept: Mouth);
             }
 
             return mesh;
@@ -157,15 +158,13 @@ namespace CarRacer.Core.Track
 
         /// <summary>
         /// The lane's surface and outer wall beside each stretch of road it runs along, from the same samples as the
-        /// road's own wall so they meet it exactly: where the lane opens out of a mouth, the road's wall across the
-        /// mouth goes in <see cref="TrackMesh.PitMouths"/>; along the pit wall, its back goes in with the lane's walls.
+        /// road's own wall so they meet it exactly, and the back of the pit wall.
         /// </summary>
         private static void BuildPitLane(
             TrackMesh mesh, List<TrackSample> samples, float wallHeight, PitLane pit, Func<int, bool> mouth)
         {
             mesh.PitRoad = new MeshData();
             mesh.PitWalls = new MeshData();
-            mesh.PitMouths = new MeshData();
             var rise = Vec3.Up * wallHeight;
             for (int i = 0; i < samples.Count - 1; i++)
             {
@@ -194,17 +193,13 @@ namespace CarRacer.Core.Track
                 var towardsRoad = a.Right * -pit.Side;
                 AddWall(
                     mesh.PitWalls, outerA, outerA + rise, outerB, outerB + rise, towardsRoad, facesRight: pit.Side < 0);
-                var edgeA = a.Position + a.Right * (pit.Side * a.Width / 2f);
-                var edgeB = b.Position + b.Right * (pit.Side * b.Width / 2f);
-                var topA = edgeA + a.Up * wallHeight;
-                var topB = edgeB + b.Up * wallHeight;
                 if (pitWall)
                 {
-                    AddWall(mesh.PitWalls, edgeA, topA, edgeB, topB, -towardsRoad, facesRight: pit.Side > 0);
-                }
-                else
-                {
-                    AddWall(mesh.PitMouths, edgeA, topA, edgeB, topB, towardsRoad, facesRight: pit.Side < 0);
+                    var edgeA = a.Position + a.Right * (pit.Side * a.Width / 2f);
+                    var edgeB = b.Position + b.Right * (pit.Side * b.Width / 2f);
+                    AddWall(
+                        mesh.PitWalls, edgeA, edgeA + a.Up * wallHeight, edgeB, edgeB + b.Up * wallHeight, -towardsRoad,
+                        facesRight: pit.Side > 0);
                 }
             }
 
