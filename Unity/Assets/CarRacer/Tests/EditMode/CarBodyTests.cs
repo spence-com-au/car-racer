@@ -150,7 +150,8 @@ namespace CarRacer.Tests
             Assert.AreEqual(0, green[i + 2], "green paint");
             Assert.Greater(red[i + 3], red[3], "the paint is glossier than the trim");
 
-            // The bottom and top rows are outside the paint strip, so they're the palette untouched.
+            // The bottom and top rows are outside the paint strip: recolouring leaves their colours alone and both
+            // paintings gloss them as trim, so the two match byte for byte.
             for (int j = 0; j < width * 4; j++)
             {
                 Assert.AreEqual(red[j], green[j], "bottom row");

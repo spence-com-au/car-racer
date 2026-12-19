@@ -180,12 +180,11 @@ namespace CarRacer.Core.Art
 
         private static void Put(byte[] rgba, int i, Vec3 colour)
         {
-            rgba[i] = ToByte(colour.X);
-            rgba[i + 1] = ToByte(colour.Y);
-            rgba[i + 2] = ToByte(colour.Z);
+            var rgb = Rgb.FromFloats(colour.X, colour.Y, colour.Z);
+            rgba[i] = rgb.R;
+            rgba[i + 1] = rgb.G;
+            rgba[i + 2] = rgb.B;
             rgba[i + 3] = 255;
         }
-
-        private static byte ToByte(float value) => (byte)Math.Round(Math.Max(0f, Math.Min(1f, value)) * 255f);
     }
 }
