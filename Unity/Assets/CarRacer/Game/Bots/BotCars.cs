@@ -43,7 +43,6 @@ namespace CarRacer.Game.Bots
 
             /// <summary>Whether the car is drawn as a monster truck now.</summary>
             public bool Truck;
-            public bool WasSpunOut;
             public BotSkill Skill;
             public CheckpointDetector Detector;
 
@@ -202,14 +201,9 @@ namespace CarRacer.Game.Bots
             }
         }
 
-        /// <summary>Reports a bot's spin-outs (they cost a Battle life) and takes its controls away once it is out of an arena event.</summary>
+        /// <summary>Takes a bot's controls away once it is out of an arena event.</summary>
         private static void FollowArenaState(Bot bot, HostRace race)
         {
-            if (EventCars.SpinOutStarted(bot.Car.State.SpunOut, ref bot.WasSpunOut))
-            {
-                race.ReportSpinOut(bot.PlayerId);
-            }
-
             bot.Car.InputLocked = ArenaStandings.IsOut(race, bot.PlayerId);
         }
 
@@ -310,9 +304,16 @@ namespace CarRacer.Game.Bots
 
         private void OnBotHit(HitMessage hit)
         {
-            if (_bots.TryGetValue(hit.TargetId, out var bot))
+            if (!_bots.TryGetValue(hit.TargetId, out var bot))
             {
-                NetworkedCars.TakeHit(bot.Car, bot.Shield, bot.Bumps, bot.PlayerId, hit);
+                return;
+            }
+
+            // An item hit that lands costs a Battle life.
+            bool landed = NetworkedCars.TakeHit(bot.Car, bot.Shield, bot.Bumps, bot.PlayerId, hit);
+            if (landed && _session.Race is HostRace race)
+            {
+                race.ReportItemHit(bot.PlayerId);
             }
         }
 
@@ -464,7 +465,6 @@ namespace CarRacer.Game.Bots
             }
 
             _screen.PlaceAtStart(bot.Car, _session.Race.GridSlotOf(bot.PlayerId), mode);
-            bot.WasSpunOut = false;
             bot.Detector.Reset();
             bot.Driver.Reset();
             bot.Shield.Clear();

@@ -54,6 +54,12 @@ namespace CarRacer.Core.Race
         /// (<see cref="StuntKind.Air"/>) or crushed <paramref name="victimId"/>'s truck (<see cref="StuntKind.Crush"/>).
         /// </summary>
         void ReportOwnStunt(StuntKind kind, long airMs, byte victimId);
+
+        /// <summary>
+        /// Battle (design doc §7.0): an item hit landed on this phone's own car (it spun out or got a flat tyre; a
+        /// Shield didn't stop it), which costs a life.
+        /// </summary>
+        void ReportOwnItemHit();
     }
 
     /// <summary>
@@ -104,6 +110,7 @@ namespace CarRacer.Core.Race
             _carPositions = carPositions;
             _session.CheckpointReceived += OnCheckpoint;
             _session.StuntReceived += OnStunt;
+            _session.ItemHitTakenReceived += taken => ReportItemHit(taken.PlayerId);
         }
 
         public RacePhase Phase { get; private set; } = RacePhase.Lobby;
@@ -232,8 +239,12 @@ namespace CarRacer.Core.Race
 
         public void ReportOwnCheckpoint(int index) => Report(_session.HostPlayerId, index, _clockMs() - StartAtLocalMs);
 
-        /// <summary>Battle: a player's car spun out (an item hit that a shield didn't stop), which costs a life.</summary>
-        public void ReportSpinOut(byte playerId)
+        /// <summary>
+        /// Battle: an item hit that a shield didn't stop landed on a player's car (it spun out or got a flat tyre),
+        /// which costs a life. Each phone reports its own car's (<see cref="ReportOwnItemHit"/>), and the host its
+        /// bots'.
+        /// </summary>
+        public void ReportItemHit(byte playerId)
         {
             if (Phase != RacePhase.Racing || Mode != GameMode.Battle)
             {
@@ -245,6 +256,8 @@ namespace CarRacer.Core.Race
         }
 
         public void ReportOwnStunt(StuntKind kind, long airMs, byte victimId) => Score(_session.HostPlayerId, kind, airMs, victimId);
+
+        public void ReportOwnItemHit() => ReportItemHit(_session.HostPlayerId);
 
         /// <summary>Monster Jam: a bot's truck (which the host drives) landed a jump or crushed another truck.</summary>
         public void ReportBotStunt(byte botId, StuntKind kind, long airMs, byte victimId)
@@ -570,6 +583,14 @@ namespace CarRacer.Core.Race
             }, reliable: true);
         }
 
+        public void ReportOwnItemHit()
+        {
+            if (Phase == RacePhase.Racing && Mode == GameMode.Battle)
+            {
+                _session.SendToHost(new ItemHitTakenMessage { PlayerId = _session.PlayerId }, reliable: true);
+            }
+        }
+
         private void OnMessage(IGameMessage message)
         {
             switch (message)
@@ -653,7 +674,7 @@ namespace CarRacer.Core.Race
 
     /// <summary>
     /// How a car this phone drives follows the event under way (design doc §7), the same for its own car and, on the
-    /// host, the bots: when it lines up, when it is a monster truck, and when it has just spun out.
+    /// host, the bots: when it lines up and when it is a monster truck.
     /// </summary>
     public static class EventCars
     {
@@ -685,17 +706,5 @@ namespace CarRacer.Core.Race
 
         /// <summary>How much more dramatic than the physics bumps are: a truck's, or else <paramref name="carExaggeration"/>.</summary>
         public static float BumpExaggeration(bool trucks, float carExaggeration) => trucks ? MonsterRules.BumpExaggeration : carExaggeration;
-
-        /// <summary>
-        /// Whether a car that is <paramref name="spunOut"/> now has just spun out, from whether it
-        /// <paramref name="wasSpunOut"/> at the last check, which this moves on. The referee counts each spin-out once,
-        /// on its rising edge, as one costs a Battle life.
-        /// </summary>
-        public static bool SpinOutStarted(bool spunOut, ref bool wasSpunOut)
-        {
-            bool started = spunOut && !wasSpunOut;
-            wasSpunOut = spunOut;
-            return started;
-        }
     }
 }

@@ -247,6 +247,14 @@ namespace CarRacer.Game.Driving
         }
 
         /// <summary>
+        /// Pops a tyre on a random side (Nails): the car limps on the flat for a while, pulling towards it.
+        /// </summary>
+        public void PopTyre()
+        {
+            _state = CarModel.PopTyre(_state, Tuning, Random.value < 0.5f ? -1 : 1);
+        }
+
+        /// <summary>
         /// Damage from a bump with another car that pushed this one by <paramref name="impulse"/>
         /// (mass × Δv), as <c>BumpMonitor</c> resolved it. <c>BumpResolver</c> sizes and clamps bumps
         /// per unit of reduced mass, which for two cars of equal mass is half a car's, so the impulse
@@ -380,7 +388,8 @@ namespace CarRacer.Game.Driving
             _visualDriftYaw = Mathf.Lerp(_visualDriftYaw, targetDriftYaw, blend);
             _visualLean = Mathf.Lerp(_visualLean, targetLean, blend);
 
-            _visual.rotation = Quaternion.Euler(0f, _state.Heading * Mathf.Rad2Deg + _visualDriftYaw, _visualLean);
+            float roll = _visualLean + FlatTyreLook.Roll(_state.FlatSide);
+            _visual.rotation = Quaternion.Euler(0f, _state.Heading * Mathf.Rad2Deg + _visualDriftYaw, roll);
             _visual.localScale = SquashLook.Scale(_state.Squashed, ref _flatness, dt);
         }
     }

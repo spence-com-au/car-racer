@@ -59,16 +59,5 @@ namespace CarRacer.Core.Tests
             Assert.Equal(MonsterRules.BumpExaggeration, EventCars.BumpExaggeration(true, 1.4f));
             Assert.Equal(1.4f, EventCars.BumpExaggeration(false, 1.4f));
         }
-
-        [Fact]
-        public void ASpinOutStartsOnceOnItsRisingEdge()
-        {
-            bool wasSpunOut = false;
-            Assert.False(EventCars.SpinOutStarted(false, ref wasSpunOut));
-            Assert.True(EventCars.SpinOutStarted(true, ref wasSpunOut));
-            Assert.False(EventCars.SpinOutStarted(true, ref wasSpunOut), "still spinning from the same hit");
-            Assert.False(EventCars.SpinOutStarted(false, ref wasSpunOut));
-            Assert.True(EventCars.SpinOutStarted(true, ref wasSpunOut), "a second spin-out counts again");
-        }
     }
 }

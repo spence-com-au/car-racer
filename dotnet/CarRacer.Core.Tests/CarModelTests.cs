@@ -234,6 +234,41 @@ namespace CarRacer.Core.Tests
         }
 
         [Fact]
+        public void AFlatTyreSlowsTheCarAndPullsItToItsSideUntilItIsGoodAgain()
+        {
+            var s = new CarState { Velocity = new Vec3(0f, 0f, Tuning.MaxSpeed), BoostSpeed = 8f, BoostSecondsLeft = 1f, Drifting = true, DriftDirection = 1, DriftSeconds = 2f };
+            s = CarModel.PopTyre(s, Tuning, -1);
+            Assert.True(s.FlatTyre);
+            Assert.Equal(-1, s.FlatSide);
+            Assert.False(s.Drifting);
+            Assert.Equal(0f, s.BoostSecondsLeft);
+
+            // Flat out with the wheel straight, it pulls left (towards the flat) and slows to its limp.
+            s = Run(s, new CarInput(0f, 1f), Tuning.FlatTyreSeconds - 0.1f);
+            Assert.True(s.FlatTyre);
+            Assert.True(Angles.WrapSigned(s.Heading) < -1f, "pulled round to the left");
+            Assert.Equal(Tuning.MaxSpeed * Tuning.FlatTyrePerformance, s.Velocity.Length, 1);
+
+            // Then the tyre is good: no pull, and the car gets back up to its top speed.
+            s = Run(s, new CarInput(0f, 1f), 0.2f);
+            Assert.False(s.FlatTyre);
+            Assert.Equal(0, s.FlatSide);
+            float heading = s.Heading;
+            s = Run(s, new CarInput(0f, 1f), 5f);
+            Assert.Equal(heading, s.Heading, 4);
+            Assert.Equal(Tuning.MaxSpeed, s.Velocity.Length, 1);
+        }
+
+        [Fact]
+        public void SteeringAgainstAFlatTyreHoldsTheLine()
+        {
+            var s = CarModel.PopTyre(Moving(15f), Tuning, 1);
+            s = Run(s, new CarInput(-Tuning.FlatTyrePull, 1f), 2f);
+            Assert.Equal(0f, s.Heading, 4);
+            Assert.True(s.FlatTyre);
+        }
+
+        [Fact]
         public void BeingHitAgainDoesNotShortenASpin()
         {
             var s = CarModel.SpinOut(new CarState(), Tuning);

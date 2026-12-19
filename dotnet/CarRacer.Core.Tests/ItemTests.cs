@@ -46,10 +46,11 @@ namespace CarRacer.Core.Tests
         }
 
         [Fact]
-        public void TheLeaderNeverGetsAMissileAndLastNeverGetsOil()
+        public void TheLeaderNeverGetsAMissileAndLastNeverGetsOilOrNails()
         {
             Assert.Equal(0f, OddsOf(ItemKind.Missile, 0f));
             Assert.Equal(0f, OddsOf(ItemKind.OilSlick, 1f));
+            Assert.Equal(0f, OddsOf(ItemKind.Nails, 1f));
         }
 
         [Fact]
@@ -101,7 +102,7 @@ namespace CarRacer.Core.Tests
                 Assert.True(OddsOf(kind, 0.5f) > OddsOf(kind, 0f), kind.ToString());
             }
 
-            foreach (var kind in new[] { ItemKind.Shield, ItemKind.OilSlick, ItemKind.FakeBox })
+            foreach (var kind in new[] { ItemKind.Shield, ItemKind.OilSlick, ItemKind.Nails, ItemKind.FakeBox })
             {
                 Assert.True(OddsOf(kind, 0f) > OddsOf(kind, 1f), kind.ToString());
             }
@@ -298,9 +299,19 @@ namespace CarRacer.Core.Tests
         {
             var shield = new Shield();
             shield.Raise();
-            var hit = new HitMessage { IsItemHit = true };
+            var hit = new HitMessage { Item = ItemKind.OilSlick };
             Assert.Equal(ItemHitOutcome.Blocked, ItemHitResponse.Resolve(hit, shield));
             Assert.Equal(ItemHitOutcome.SpinOut, ItemHitResponse.Resolve(hit, shield));
+        }
+
+        [Fact]
+        public void NailsPopATyreRatherThanSpinTheCarOutUnlessAShieldBlocksThem()
+        {
+            var shield = new Shield();
+            shield.Raise();
+            var hit = new HitMessage { Item = ItemKind.Nails };
+            Assert.Equal(ItemHitOutcome.Blocked, ItemHitResponse.Resolve(hit, shield));
+            Assert.Equal(ItemHitOutcome.FlatTyre, ItemHitResponse.Resolve(hit, shield));
         }
 
         [Fact]
@@ -343,6 +354,20 @@ namespace CarRacer.Core.Tests
             Assert.False(field.TryFindTouched(oil + new Vec3(ItemEffects.OilRadius + 0.1f, 0f, 0f), 1000 + ItemEffects.OilArmMs, out _));
             field.Expire(1000 + ItemEffects.OilLifetimeMs);
             Assert.Empty(field.Active);
+        }
+
+        [Fact]
+        public void NailsLieBehindTheCarAndCatchAtAnOilSlicksReach()
+        {
+            var field = new HazardField();
+            field.AddDropped(new ItemUsedMessage { EffectId = 5, PlayerId = 1, Item = ItemKind.Nails, Position = new Vec3(0f, 0.6f, 10f) }, 0);
+            var nails = Assert.Single(field.Active);
+            Assert.Equal(ItemKind.Nails, nails.Item);
+            Assert.True(nails.Position.ApproximatelyEquals(new Vec3(0f, 0.6f, 10f - ItemEffects.OilDropBehind)));
+            long armed = ItemEffects.OilArmMs;
+            Assert.True(field.TryFindTouched(nails.Position + new Vec3(ItemEffects.OilRadius - 0.1f, 0f, 0f), armed, out _));
+            Assert.False(field.TryFindTouched(nails.Position + new Vec3(ItemEffects.OilRadius + 0.1f, 0f, 0f), armed, out _));
+            Assert.True(ItemEffects.IsDropped(ItemKind.Nails));
         }
 
         [Fact]

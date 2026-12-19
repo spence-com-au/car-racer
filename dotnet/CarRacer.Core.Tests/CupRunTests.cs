@@ -65,7 +65,7 @@ namespace CarRacer.Core.Tests
             Assert.Equal(RacePhase.Racing, _race.Phase);
             for (int i = 0; i < BattleRules.StartingLives; i++)
             {
-                _race.ReportSpinOut(loser);
+                _race.ReportItemHit(loser);
             }
 
             _now += 100;

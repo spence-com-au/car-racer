@@ -270,10 +270,11 @@ performance readout.
   - **What damages a car:** a bump with another car does 2–12% by how hard it was (the same range `BumpSettings` uses),
     as `BumpMonitor` resolved it; a wall hit does 3–20% by the speed straight into the wall, from 6 m/s up to 26 m/s, so
     scraping along a wall is free; an item hit that lands does 25% (a Shield's soak costs nothing).
-  - **What damage does:** it takes away up to 15% of top speed and acceleration (`CarModel.Step`'s performance factor;
-    boosts still add their full speed). At 100% the car is **wrecked**: it gets no input and slides to a stop, with
-    "Wrecked! n" on its phone, a bang, and heavy smoke, then after 2 s it is mended where it stands, so a wreck costs
-    time, not position. Nothing more lands on a wreck, and a wreck can't use its item (it keeps it for later).
+  - **What damage does:** it takes away up to 30% of top speed, acceleration and turn rate (`CarModel.Step`'s
+    performance factor; boosts still add their full speed). At 100% the car is **wrecked**: it gets no input and slides
+    to a stop, with "Wrecked! n" on its phone, a bang, and heavy smoke, then after 2 s it is mended where it stands, so
+    a wreck costs time, not position. Nothing more lands on a wreck, and a wreck can't use its item (it keeps it for
+    later).
   - **Mending:** after 3 s without a hit, damage mends at 5% a second. A race start or a respawn mends it.
   - **Showing it:** the top bar shows "Damage n%". Every phone sees smoke from damaged cars (light from 33%, heavy from
     67% or while wrecked), carried in the car state's spare flag bits (`DamageFlags`: `Wrecked`, `SmokeLight`,
@@ -402,15 +403,18 @@ performance readout.
   they lasted. An event with one player lasts until they are out.
 - **Start:** cars start evenly round a circle at 70% of the arena's radius, facing the centre.
 - **Referee** (`HostRace` in Sumo or Battle mode): the countdown carries the mode. In Sumo the host checks every car it
-  can see against the platform each tick; in Battle the game reports each spin-out (`ReportSpinOut`), which costs a
-  life, so a hit the Shield soaks up costs nothing. Standings reuse the race message: `LapsCompleted` carries lives and
-  `FinishPosition` a place once out. Results carry how long each player lasted as the race time.
+  can see against the platform each tick; in Battle the game reports each item hit that lands, a spin-out or a flat tyre
+  (`ReportItemHit`), which costs a life, so a hit the Shield soaks up costs nothing. Standings reuse the race message:
+  `LapsCompleted` carries lives and `FinishPosition` a place once out. Results carry how long each player lasted as the
+  race time.
 - **Venues** (`ArenaLayout`, `ArenaVenues`): the Sumo and Battle arenas sit in the track scene, far enough off either
   end of it that nothing overlaps: the Sumo platform floats 40 m up, with a catch floor 30 m below it for the cars that
   fall off, and the Battle bowl sits at ground level. The Battle item boxes share the track's box list; each event only
   reaches its own. Every phone sizes the shrinking platform from the shared start time. The host picks the mode in the
-  lobby (remembered). Out players lose their controls; the host reports spin-outs for its own car, for guests (the
-  rising edge of their `SpunOut` flag) and for bots, which an `ArenaBotDriver` drives in arenas.
+  lobby (remembered). Out players lose their controls. Each item hit that lands goes to the referee from the phone whose
+  car it lands on, as only that phone knows whether its Shield was up: a guest sends `ItemHitTaken` (reliable; the host
+  takes it only for the sender's own car), the host reports its own car's and its bots', which an `ArenaBotDriver`
+  drives in arenas. Every hit counts, so a second Nails hit on a car still on its flat costs another life.
 
 ### 7.1 Race rules (`RaceTracker`, host side)
 
@@ -435,15 +439,15 @@ performance readout.
 
 ## 8. Items
 
-Nine items: **Boost**, **Shield**, **Shockwave** (radial bump), **Homing missile**, **Oil slick / mine** (dropped
+Ten items: **Boost**, **Shield**, **Shockwave** (radial bump), **Homing missile**, **Oil slick / mine** (dropped
 hazard), **Bouncing bomb** (lobbed projectile), **Lightning** (strikes every car ahead), **Fake box** (a hazard that
-looks like an item box) and **Seeker** (hunts the leader).
+looks like an item box), **Seeker** (hunts the leader) and **Nails** (a dropped hazard that pops a tyre).
 
 | Who             | Responsibility                                                                                                                                                                                                            |
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Host            | Item box pickups (first to arrive), rolls (with catch-up weighting so players further back get better items), spawning and moving projectiles and hazards, **every hit decision** (projectile, hazard, shockwave radius). |
 | Firing phone    | Plays launch effects and sound immediately so it feels instant.                                                                                                                                                           |
-| Victim phone    | Applies spin-out and knock-back when the host's hit arrives (`HitMessage` with `IsItemHit`), through the same force path as bumps.                                                                                        |
+| Victim phone    | Applies spin-out (or a flat tyre) and knock-back when the host's hit arrives (`HitMessage` naming its `Item`), through the same force path as bumps.                                                                      |
 | Self-only items | Boost and Shield apply **locally at once**; the host is told afterwards.                                                                                                                                                  |
 
 - **Messages** (`HostItems`, `GuestItems`): the owner sends `ItemBoxClaim` and hides the box at once; the host answers
@@ -457,16 +461,23 @@ looks like an item box) and **Seeker** (hunts the leader).
   m/s straight away. An **Oil slick** lands 3 m behind its dropper, is harmless for 0.5 s, lasts 20 s and catches the
   first car on it (its dropper too), then is gone. The host tells everyone with `HazardGone`, and slicks that time out
   are removed everywhere without a message. Each relayed `ItemUsed` carries a host-assigned effect id for this. A hit
-  reaches its victim as a `HitMessage` with `IsItemHit`: a raised Shield soaks it up, otherwise the car takes the push
-  plus a small pop and **spins out** for 1 s (no control; it turns 1.5 times a second and its slide dies away;
+  reaches its victim as a `HitMessage` naming the item that hit: a raised Shield soaks it up, otherwise the car takes
+  the push plus a small pop and **spins out** for 1 s (no control; it turns 1.5 times a second and its slide dies away;
   `CarModel.SpinOut`).
 - **Lightning** strikes every car ahead of its user in the latest standings at once, wherever they are, leaving alone
   any that have finished (or are out of an arena): each gets the pop and the spin-out (a Shield still blocks it). The
   leader's Lightning strikes nobody. Every phone hears it at full volume, as it reaches everyone ahead.
 - **Fake box** drops behind like an Oil slick (3 m back, harmless for 0.5 s, gone after 20 s or once it catches a car,
   its dropper included) but is drawn as a spinning item box, a shade more orange than the real ones, and catches a car
-  at a real box's reach (1.6 m). It goes off with twice the pop of oil, then the spin-out. Both are hazards in
-  `HazardField` (`ItemEffects.IsDropped`).
+  at a real box's reach (1.6 m). It goes off with twice the pop of oil, then the spin-out.
+- **Nails** drop behind like an Oil slick (3 m back, harmless for 0.5 s, gone after 20 s or once they catch a car, their
+  dropper included, at oil's 2 m reach) and are drawn as a scatter of steel spikes. They don't spin a car out: they pop
+  a tyre at once (`CarModel.PopTyre`), on a side the victim's phone picks at random. For 5 s the car limps on the flat:
+  it has 60% of its top speed, acceleration and turn rate on top of any damage, and it pulls towards the flat as if
+  steered 30% of the way there, so the driver has to steer against it. Its phone shows "Flat tyre! n", and every phone
+  sees the body sag onto that side, from the car state's `FlatLeft` and `FlatRight` flags. The hit also does an item
+  hit's damage, and a Shield blocks it like any other. Oil slicks, Fake boxes and Nails are all hazards in `HazardField`
+  (`ItemEffects.IsDropped`).
 - **Seeker** chases the leader among the cars still racing (the leader's own goes for the next car): 55 m/s, turning at
   up to 360°/s, for up to 9 s, flying past every other car. On reaching its target it blows up, hitting every car within
   5 m of the target but its owner's, 12 m/s away from the blast. Its target gets the same "Missile!" warning and arrow
@@ -484,10 +495,10 @@ looks like an item box) and **Seeker** (hunts the leader).
 - **Boxes** (`ItemBoxField`): rows from the track definition, four across the road. A car's owner notices it has touched
   a box (centres within 1.6 m) and claims it; the host grants the first claim on a box that is still up and tells
   everyone. A taken box comes back after 3 s.
-- **Catch-up rolls** (`ItemRoll`): the odds are interpolated between a leader's table (mostly Shield, Oil slick and Fake
-  box; never a Missile, Lightning or Seeker) and last place's (mostly Boost, Missile and Shockwave, with a rare
-  Lightning or Seeker; never Oil or a Fake box) by how far back the player is. A lone racer rolls from the mid-pack
-  odds, where every item can turn up.
+- **Catch-up rolls** (`ItemRoll`): the odds are interpolated between a leader's table (mostly Shield, Oil slick, Nails
+  and Fake box; never a Missile, Lightning or Seeker) and last place's (mostly Boost, Missile and Shockwave, with a rare
+  Lightning or Seeker; never Oil, Nails or a Fake box) by how far back the player is. A lone racer rolls from the
+  mid-pack odds, where every item can turn up.
 
 ## 9. Bots
 
@@ -525,8 +536,8 @@ looks like an item box) and **Seeker** (hunts the leader).
   (Very easy is 3) and `LobbySettings.BotDifficulties` gives the lobby's easiest-first order.
 - **Items** (`BotItems`): Boost on a straight, Shield straight away, Shockwave with a rival within 7 m, Missile when
   there is a car ahead within 60 m, Oil with a rival behind within 20 m, Bomb with a rival ahead within 25 m, Fake box
-  like Oil, Lightning and Seeker whenever a car still racing is ahead in the standings. Anything held for 10 s is used
-  anyway.
+  and Nails like Oil, Lightning and Seeker whenever a car still racing is ahead in the standings. Anything held for 10 s
+  is used anyway.
 
 ## 10. Championship (`Championship`)
 

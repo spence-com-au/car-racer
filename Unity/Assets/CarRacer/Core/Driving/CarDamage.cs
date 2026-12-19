@@ -6,13 +6,13 @@ namespace CarRacer.Core.Driving
     /// <summary>
     /// A car's damage (design doc §4), 0 to 1, kept where the car is simulated. Bumps with other cars,
     /// hard hits on walls and item hits add to it; it takes away up to <see cref="MaxSlowdown"/> of
-    /// top speed and acceleration, and mends by itself once the car has gone a while without a hit.
+    /// top speed, acceleration and turn rate, and mends by itself once the car has gone a while without a hit.
     /// At full damage the car is wrecked: it stops for <see cref="WreckSeconds"/>, then is good as new.
     /// </summary>
     public sealed class CarDamage
     {
-        /// <summary>The share of top speed and acceleration a fully damaged car has lost.</summary>
-        public const float MaxSlowdown = 0.15f;
+        /// <summary>The share of top speed, acceleration and turn rate a fully damaged car has lost.</summary>
+        public const float MaxSlowdown = 0.3f;
 
         /// <summary>An item hit that lands (not soaked up by a Shield).</summary>
         public const float ItemHitDamage = 0.25f;
@@ -48,7 +48,9 @@ namespace CarRacer.Core.Driving
 
         public bool Wrecked => WreckSecondsLeft > 0f;
 
-        /// <summary>The share of top speed and acceleration the car has left (1 undamaged; 0.85 at full damage).</summary>
+        /// <summary>
+        /// The share of top speed, acceleration and turn rate the car has left (1 undamaged; 0.7 at full damage).
+        /// </summary>
         public float PerformanceFactor => 1f - MaxSlowdown * Value;
 
         /// <summary>0 for no smoke, 1 for light, 2 for heavy (a wreck is always heavy).</summary>
