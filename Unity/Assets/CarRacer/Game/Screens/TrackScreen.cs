@@ -26,6 +26,8 @@ namespace CarRacer.Game.Screens
     /// </summary>
     public sealed class TrackScreen : MonoBehaviour
     {
+        private static readonly Color PitBoxColour = new Color(0.95f, 0.8f, 0.15f);
+
         private readonly List<Object> _owned = new List<Object>();
 
         /// <summary>Each track's road, walls and scenery, by catalog index; only the current track's are drawn.</summary>
@@ -166,7 +168,10 @@ namespace CarRacer.Game.Screens
             gameObject.AddComponent<NetworkedCars>().Initialise(this, _session);
         }
 
-        /// <summary>Builds a track's road, walls and its own patch of grass (<see cref="TrackCatalog.Ground"/>).</summary>
+        /// <summary>
+        /// Builds a track's road, walls, pit lane (its mouths walled off) and its own patch of grass
+        /// (<see cref="TrackCatalog.Ground"/>).
+        /// </summary>
         private void BuildTrack(TrackLayout layout)
         {
             string name = layout.Definition.DisplayName;
@@ -188,12 +193,24 @@ namespace CarRacer.Game.Screens
             // grass stays drawn so the world doesn't end at this track's edge.
             var drawn = new GameObject(name).transform;
             drawn.SetParent(transform, false);
-            var meshes = RoadMeshBuilder.Build(layout.Spline, layout.Definition.WallHeight);
+            var meshes = RoadMeshBuilder.Build(layout.Spline, layout.Definition.WallHeight, pit: layout.PitLane);
             AddSurface(drawn, name + " road", meshes.Road, TrackSurfaces.Road(), ShadowCastingMode.Off);
 
             // Each wall is one-sided, facing the road; it shades the road only if its back casts too.
             AddSurface(drawn, name + " left wall", meshes.LeftWall, TrackSurfaces.Wall(), ShadowCastingMode.TwoSided);
             AddSurface(drawn, name + " right wall", meshes.RightWall, TrackSurfaces.Wall(), ShadowCastingMode.TwoSided);
+            if (meshes.PitRoad != null)
+            {
+                var wall = TrackSurfaces.Wall();
+                AddSurface(drawn, name + " pit lane", meshes.PitRoad, TrackSurfaces.Road(), ShadowCastingMode.Off);
+                AddSurface(drawn, name + " pit walls", meshes.PitWalls, wall, ShadowCastingMode.TwoSided);
+                AddSurface(drawn, name + " pit mouths", meshes.PitMouths, wall, ShadowCastingMode.TwoSided);
+
+                // Painted just above the lane, so it has nothing for a car to catch on.
+                var box = SimpleMaterials.Get(PitBoxColour);
+                AddSurface(drawn, name + " pit box", meshes.PitBox, box, ShadowCastingMode.Off, solid: false);
+            }
+
             var scenery = new List<Mesh>();
             TrackDressing.Build(drawn, layout, name, scenery);
             _owned.AddRange(scenery);
@@ -353,7 +370,8 @@ namespace CarRacer.Game.Screens
             car.Place(position.ToUnity() + Vector3.up * (CarController.SphereRadius + 0.1f), Mathf.Atan2(forward.X, forward.Z));
         }
 
-        private void AddSurface(Transform parent, string name, MeshData data, Material material, ShadowCastingMode shadows)
+        private void AddSurface(
+            Transform parent, string name, MeshData data, Material material, ShadowCastingMode shadows, bool solid = true)
         {
             var mesh = data.ToUnityMesh(name);
             _owned.Add(mesh);
@@ -363,7 +381,10 @@ namespace CarRacer.Game.Screens
             var renderer = surface.AddComponent<MeshRenderer>();
             renderer.sharedMaterial = material;
             renderer.shadowCastingMode = shadows;
-            surface.AddComponent<MeshCollider>().sharedMesh = mesh;
+            if (solid)
+            {
+                surface.AddComponent<MeshCollider>().sharedMesh = mesh;
+            }
         }
 
         private void OnDestroy()

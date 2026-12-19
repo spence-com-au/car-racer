@@ -50,6 +50,15 @@ namespace CarRacer.Core.Track
         /// <summary>Item box rows, as fractions (0..1) of the lap length.</summary>
         public float[] ItemBoxRows = Array.Empty<float>();
 
+        /// <summary>
+        /// Where the pit lane (design doc §13), on the road's right, leaves the road and where it rejoins it, in metres
+        /// along the lap from the start line (negative before it). A track whose exit isn't past its entry has no pit
+        /// lane.
+        /// </summary>
+        public float PitEntry;
+
+        public float PitExit;
+
         /// <summary>Returns a list of problems; empty means the track is usable.</summary>
         public IReadOnlyList<string> Validate()
         {
@@ -104,6 +113,14 @@ namespace CarRacer.Core.Track
                     {
                         problems.Add($"Item box row {f} must be in [0, 1).");
                     }
+                }
+            }
+
+            if (PitExit > PitEntry)
+            {
+                if (PitExit - PitEntry < PitLane.MinLength)
+                {
+                    problems.Add($"The pit lane is shorter than {PitLane.MinLength} m.");
                 }
             }
 

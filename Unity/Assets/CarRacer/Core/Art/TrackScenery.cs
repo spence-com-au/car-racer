@@ -21,10 +21,10 @@ namespace CarRacer.Core.Art
     }
 
     /// <summary>
-    /// Dresses a track with Kenney Racing Kit pieces (design doc §13): a gantry over the start line
-    /// with banner towers beside it, grandstands facing the start straight, and trees scattered
-    /// outside the walls. Nothing goes near any part of the road (a figure-eight's crossing, an
-    /// oval's infield), and nothing overlaps. Scenery is for show only, behind the walls.
+    /// Dresses a track with Kenney Racing Kit pieces (design doc §13): a gantry over the start line and the pit lane
+    /// beside it, banner towers either side of the gantry, grandstands facing the start straight and trees scattered
+    /// outside the walls. Nothing goes near any part of the road (a figure-eight's crossing, an oval's infield, the pit
+    /// lane) and nothing overlaps. Scenery is for show only, behind the walls.
     /// </summary>
     public static class TrackScenery
     {
@@ -63,28 +63,41 @@ namespace CarRacer.Core.Art
 
         /// <param name="modelWidth">A model's width (x extent) before scaling, to fit the gantry across the road.</param>
         /// <param name="treeShare">The share of the trees to keep, from 0 to 1 (fewer on Low quality, design doc §14).</param>
-        public static List<PropPlacement> Place(TrackSpline spline, Func<string, float> modelWidth, float treeShare = 1f)
+        /// <param name="pit">The track's pit lane, kept clear like the road, if it has one.</param>
+        public static List<PropPlacement> Place(
+            TrackSpline spline, Func<string, float> modelWidth, float treeShare = 1f, PitLane pit = null)
         {
             var placements = new List<PropPlacement>();
             var footprints = new List<(Vec3 Centre, float Radius)>();
             var road = spline.SampleEvenly(4f);
+            for (float along = 0f; pit != null && along <= pit.Length; along += 4f)
+            {
+                float distance = pit.Entry + along;
+                road.Add(new TrackSample { Position = pit.CentreAt(distance), Width = pit.WidthAt(distance) });
+            }
 
             // A fixed seed, so the placement is the same every time.
             var random = new Random(1);
 
-            // The gantry spans the start line at the road's height, its posts just outside the walls.
+            // The gantry spans the start line, and the pit lane beside it, at the road's height, its posts just outside
+            // the walls.
             var start = spline.SampleAtDistance(0f);
+            float pitWidth = pit?.WidthAt(0f) ?? 0f;
+            var towardsPit = pit?.Across(start) ?? Vec3.Zero;
             float heading = Angles.Heading(start.Forward);
             float gantryWidth = modelWidth(Gantry);
             if (gantryWidth > 0f)
             {
-                placements.Add(new PropPlacement { Model = Gantry, Position = start.Position, Yaw = heading, Scale = (start.Width + 2f) / gantryWidth });
+                var middle = start.Position + towardsPit * (pitWidth / 2f);
+                float scale = (start.Width + pitWidth + 2f) / gantryWidth;
+                placements.Add(new PropPlacement { Model = Gantry, Position = middle, Yaw = heading, Scale = scale });
             }
 
             // Banner towers beside the gantry, and grandstands along the straight, facing the road.
             foreach (int side in new[] { -1, 1 })
             {
-                var spot = start.Position + start.Right * (side * (start.Width / 2f + Clearance + TowerRadius + 0.5f));
+                float beyond = start.Width / 2f + Clearance + TowerRadius + 0.5f + (side > 0 ? pitWidth : 0f);
+                var spot = start.Position + start.Right * (side * beyond);
                 TryAdd(placements, footprints, road, side < 0 ? TowerRed : TowerGreen, spot, heading, TowerScale, TowerRadius);
             }
 

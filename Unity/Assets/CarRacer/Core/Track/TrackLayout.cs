@@ -4,11 +4,17 @@ using CarRacer.Core.Numerics;
 
 namespace CarRacer.Core.Track
 {
-    /// <summary>A checkpoint trigger: a vertical plane across the road at <see cref="Sample"/>.</summary>
+    /// <summary>
+    /// A checkpoint trigger: a vertical plane across the road at <see cref="Sample"/>, and across the pit lane where it
+    /// runs beside the road there.
+    /// </summary>
     public struct CheckpointGate
     {
         public int Index;
         public TrackSample Sample;
+
+        /// <summary>How wide the pit lane is beside the gate, on the road's right (0 where there is none).</summary>
+        public float PitWidth;
     }
 
     public struct GridSlot
@@ -20,7 +26,7 @@ namespace CarRacer.Core.Track
 
     /// <summary>
     /// Gameplay placements derived from a track's spline: checkpoints, start grid, item boxes, ramps and boost pads,
-    /// and gorillas.
+    /// gorillas and the pit lane.
     /// </summary>
     public sealed class TrackLayout
     {
@@ -41,6 +47,7 @@ namespace CarRacer.Core.Track
                 _checkpointDistances[i] = Spline.Length * i / definition.CheckpointCount;
             }
 
+            PitLane = PitLane.Place(this);
             _rampsAndBoosts = new Lazy<RampsAndBoosts>(() => RampsAndBoosts.Place(this));
             _gorillas = new Lazy<Gorillas>(() => Gorillas.Place(this));
         }
@@ -49,6 +56,9 @@ namespace CarRacer.Core.Track
         public TrackSpline Spline { get; }
         public int CheckpointCount => _checkpointDistances.Length;
 
+        /// <summary>The track's pit lane (design doc §13), or null if it has none.</summary>
+        public PitLane PitLane { get; }
+
         /// <summary>
         /// Where the track's ramps and boost pads go, for an event the host turns them on for; worked out on first use.
         /// </summary>
@@ -56,7 +66,7 @@ namespace CarRacer.Core.Track
 
         /// <summary>
         /// Where the track's gorillas stand, for an event the host turns them on for; worked out on first use, clear of
-        /// the ramps and pads.
+        /// the ramps, pads and pit lane.
         /// </summary>
         public Gorillas Gorillas => _gorillas.Value;
 
@@ -67,7 +77,13 @@ namespace CarRacer.Core.Track
             var gates = new List<CheckpointGate>(CheckpointCount);
             for (int i = 0; i < CheckpointCount; i++)
             {
-                gates.Add(new CheckpointGate { Index = i, Sample = Spline.SampleAtDistance(_checkpointDistances[i]) });
+                float distance = _checkpointDistances[i];
+                gates.Add(new CheckpointGate
+                {
+                    Index = i,
+                    Sample = Spline.SampleAtDistance(distance),
+                    PitWidth = PitLane?.WidthAt(distance) ?? 0f,
+                });
             }
 
             return gates;

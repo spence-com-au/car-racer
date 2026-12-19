@@ -434,9 +434,9 @@ performance readout.
 1. **Start:** the host taps Start. `RaceCountdown` gives a start time 3.5 s ahead in the host's clock: 0.5 s for the
    message to arrive, then the 3-2-1. Each guest converts it with `ClockSync`. Joining closes until the lobby reopens.
 2. **Racing:** each phone's `CheckpointDetector` watches its own car cross the next gate (forwards, between the road
-   edges plus 2 m) and reports it. The host's `RaceTracker` validates the order. A guest's race time is capped at the
-   time that has actually passed on the host. The host broadcasts standings (order, laps, finish positions) twice a
-   second, and announces each finisher.
+   edges plus 2 m, and across the pit lane beside the line) and reports it. The host's `RaceTracker` validates the
+   order. A guest's race time is capped at the time that has actually passed on the host. The host broadcasts standings
+   (order, laps, finish positions) twice a second, and announces each finisher.
 3. **End:** when everyone has finished, or **30 s after the winner**, the host places the rest by race order as DNF and
    sends `RaceResults`.
 4. **Rematch:** the host returns everyone to the same lobby (`ReturnToLobby`). Ready is cleared and joining reopens.
@@ -644,12 +644,12 @@ looks like an item box), **Seeker** (hunts the leader) and **Nails** (a dropped 
 ## 13. Tracks, arenas and art
 
 - **Tracks are data**: `TrackDefinition` holds closed-spline control points with width, banking and elevation, plus
-  checkpoint count and item box rows. Laps belong to the lobby (`LobbySettings`), for a single race or a cup, not the
-  track. The built-in tracks are defined in code (`SampleTracks`) so `dotnet test` can check them; the fields stay
-  `JsonUtility`-friendly for track files later.
-- **Everything else is generated** from it: road and wall meshes (`RoadMeshBuilder`), checkpoint gates, start grid (two
-  staggered columns behind the line), item box positions and the bot racing line (`TrackLayout`). Arenas will work the
-  same way (platform shape + edge type).
+  checkpoint count, item box rows and where the pit lane runs. Laps belong to the lobby (`LobbySettings`), for a single
+  race or a cup, not the track. The built-in tracks are defined in code (`SampleTracks`) so `dotnet test` can check
+  them; the fields stay `JsonUtility`-friendly for track files later.
+- **Everything else is generated** from it: road, wall and pit lane meshes (`RoadMeshBuilder`), checkpoint gates, start
+  grid (two staggered columns behind the line), item box positions and the bot racing line (`TrackLayout`). Arenas will
+  work the same way (platform shape + edge type).
 - Content: **8 tracks** and **3 arenas** (Sumo platform, Battle bowl, Monster Jam stadium):
   - **Pebble Oval** (`oval`, ~390 m): an easy rounded rectangle.
   - **Canyon Hairpins** (`canyon`, ~590 m): a jump over a crest on the opening straight, two hairpins, a chicane and a
@@ -696,8 +696,18 @@ looks like an item box), **Seeker** (hunts the leader) and **Nails** (a dropped 
   step. As with every hit on a car, each phone squashes its own car and the host its bots, and the car state carries it
   to everyone else (`CarStateFlags.Squashed`; the flags grew to 16 bits for it, protocol 31). The gorillas are drawn
   from primitives (`GorillasView`) and collide with nothing.
-- **Track checks** (`TrackCatalogTests`): every track keeps its roads 4 m apart (or 6 m above each other), has no slope
-  over 20% or bend under an 11 m radius, and bots lap it at every difficulty without leaving the road.
+- **Pit lane** (`PitLane`): every track has one, 6 m wide, on the right of the start straight, from 10–24 m before the
+  line to 20–44 m after it (`TrackDefinition.PitEntry` and `PitExit`; at least 34 m long). It leaves the road through a
+  12 m mouth in the road's wall, opening out on a smooth curve, runs behind the wall (here the pit wall) past a 10 m
+  yellow service box halfway along and comes back through another mouth. Its floor is level across, from the road's edge
+  out, and never below the grass; it is built with the road, with its own outer wall and the back of the pit wall. While
+  the pits are closed, and for now they always are, the mouths are walled off by the stretches of the road's wall they
+  leave out. A car is in the lane once its middle is 0.6 m past the road's edge between the mouths. The start line's
+  gate reaches across the lane, so a car in it still laps; scenery and gorillas keep clear of it, and the gantry spans
+  it too.
+- **Track checks** (`TrackCatalogTests`, `PitLaneTests`): every track keeps its roads 4 m apart (or 6 m above each
+  other), has no slope over 20% or bend under an 11 m radius and bots lap it at every difficulty without leaving the
+  road. Every pit lane is level, 10 m clear of the rest of the road and out of reach of anyone on the road.
 - **Crossovers:** `FindNearestDistance` measures in 3D, so a car under the bridge matches its own road, and checkpoint
   gates only reach 2 m below and 5 m above the road, so a car on the bridge doesn't cross the gate below it.
 - **Art:** CC0 low-poly packs (Kenney Car Kit, Racing Kit) out in the open on a clear afternoon: a real sky and sun,
@@ -715,8 +725,9 @@ looks like an item box), **Seeker** (hunts the leader) and **Nails** (a dropped 
     angles (4× anisotropic), and drawn once a launch, the first time a track screen opens (about 0.15 s on a desktop).
     `RoadMeshBuilder` stretches the road's and walls' texture coordinates by under half a tile a lap, so a lap holds a
     whole number of tiles and they meet at the start line without a seam. The walls cast shadows from both sides, since
-    their meshes face the road only; the road and grass cast none. Arenas, ramps, scenery and items keep flat colours,
-    lit by the same sky.
+    their meshes face the road only; the road and grass cast none. The pit lane is asphalt and barrier too, mapped the
+    same way, with its service box painted flat yellow. Arenas, ramps, scenery and items keep flat colours, lit by the
+    same sky.
   - **Cars** are Kenney's race car (`CarModels`), read from its OBJ in `Resources/Models` by the game itself
     (`ObjModel`, mirroring x for Unity) rather than a model importer, so nothing depends on import settings or the
     pipeline's default shader. The kit's cars share one palette texture; each player's copy has the bodywork's strip of
@@ -724,13 +735,13 @@ looks like an item box), **Seeker** (hunts the leader) and **Nails** (a dropped 
     specular shader that reads gloss from the texture's alpha, so the paint catches the sun and the tyres and trim
     barely do. A car is one mesh and one material, shared by every car of that colour. If the files can't be loaded the
     primitive placeholder is built instead.
-  - **Track scenery** (`TrackScenery`, from the Racing Kit): a gantry over the start line, a metre past each wall; red
-    and green banner towers beside it; up to three grandstands along the start straight, facing the road; and trees (two
-    sizes, 6–9× scale, random turns) tried every 14 m on each side, 6–20 m beyond the wall. Nothing goes within 3 m of
-    any road edge (so not on an oval's infield edge or a figure-eight's crossing), near a raised or sunken stretch, or
-    on another piece, and the placement is the same every time. Pieces are coloured by their OBJ materials and baked
-    into one mesh per colour (`SceneryMesh`), so a track's scenery is a handful of draw calls, with no colliders: it is
-    all behind the walls.
+  - **Track scenery** (`TrackScenery`, from the Racing Kit): a gantry over the start line and the pit lane, a metre past
+    each wall; red and green banner towers beside it; up to three grandstands along the start straight, facing the road;
+    and trees (two sizes, 6–9× scale, random turns) tried every 14 m on each side, 6–20 m beyond the wall. Nothing goes
+    within 3 m of any road edge or the pit lane (so not on an oval's infield edge or a figure-eight's crossing), near a
+    raised or sunken stretch or on another piece, and the placement is the same every time. Pieces are coloured by their
+    OBJ materials and baked into one mesh per colour (`SceneryMesh`), so a track's scenery is a handful of draw calls,
+    with no colliders: it is all behind the walls.
 - **Audio:** CC0 sound effects (Kenney's Impact, Sci-fi and Interface packs, mono 22 kHz in `Resources/Audio`; see
   `docs/credits.md`), a crunch scaled by impact (light, medium or heavy, on the same range as the bump's haptic pulse),
   per-item sounds where each is used, a bang where a Missile ends or a Bomb goes off, a chime on picking up an item, a

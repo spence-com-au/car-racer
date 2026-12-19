@@ -95,6 +95,8 @@ namespace CarRacer.Core.Track
                 CheckpointCount = definition.CheckpointCount,
                 WallHeight = definition.WallHeight,
                 ItemBoxRows = definition.ItemBoxRows,
+                PitEntry = definition.PitEntry,
+                PitExit = definition.PitExit,
             };
         }
     }
