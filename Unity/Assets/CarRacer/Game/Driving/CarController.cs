@@ -21,13 +21,23 @@ namespace CarRacer.Game.Driving
     /// design doc §4), bumps, item hits and hard wall hits add to <see cref="Damage"/>, which costs
     /// top speed and acceleration; a wrecked car stops, takes no input, and comes back mended.
     /// In Monster Jam (design doc §7.0) it handles as a monster truck: it feels less gravity in the
-    /// air and hits other trucks harder, and it reports its landings and the cars it touches, for
-    /// the stunt scores.
+    /// air, and it reports its landings, for the stunt scores. Cars pass through each other in the
+    /// physics engine (<see cref="Layer"/>): a <c>BumpMonitor</c> resolves every car-to-car contact,
+    /// pushing and turning the car through <see cref="AddImpulse"/>. It steps after the scripts that
+    /// bump it, so both cars of a pair this phone simulates are judged on the velocities they met at,
+    /// before either takes its push.
     /// </summary>
+    [DefaultExecutionOrder(100)]
     [RequireComponent(typeof(Rigidbody))]
     public sealed class CarController : MonoBehaviour
     {
         public const float SphereRadius = 0.6f;
+
+        /// <summary>
+        /// The physics layer every car is on, which doesn't collide with itself: cars meet only through their bump
+        /// monitors, whichever phone simulates them, as rectangles that push and turn each other (design doc §2.2).
+        /// </summary>
+        public const int Layer = 8;
 
         /// <summary>Extra downward pull on top of normal gravity, so the car feels planted and lands quickly.</summary>
         public const float ExtraGravity = 12f;
@@ -45,6 +55,9 @@ namespace CarRacer.Game.Driving
 
         /// <summary>A contact whose normal points more upward than this is the ground, not a wall.</summary>
         private const float WallNormalMaxY = 0.5f;
+
+        /// <summary>What the car can stand on: anything but another car, which it passes through.</summary>
+        private const int GroundLayers = Physics.DefaultRaycastLayers & ~(1 << Layer);
 
         private static readonly BumpSettings BumpScale = new BumpSettings();
 
@@ -102,6 +115,7 @@ namespace CarRacer.Game.Driving
         private Rigidbody _body;
         private Transform _visual;
         private Vector3 _pendingImpulse;
+        private float _pendingSpin;
         private CarState _state;
         private Vector3 _spawnPosition;
         private float _spawnHeading;
@@ -119,11 +133,6 @@ namespace CarRacer.Game.Driving
         public Vector3 BodyPosition => _body.position;
         public Vector3 BodyVelocity => _body.linearVelocity;
 
-        /// <summary>
-        /// The velocity the car went into the latest physics step with: by the time a collision
-        /// reports, the engine has already resolved it, so this is the speed it hit at.
-        /// </summary>
-        public Vector3 PreImpactVelocity { get; private set; }
         public bool Grounded { get; private set; }
         public CarInput LastInput { get; private set; }
 
@@ -141,9 +150,6 @@ namespace CarRacer.Game.Driving
 
         /// <summary>The car landed after this many seconds off the ground.</summary>
         public event System.Action<float> Landed;
-
-        /// <summary>The car ran into another car with a physics body here (a bot, or the host's own car); both cars' <see cref="PreImpactVelocity"/> say how they met.</summary>
-        public event System.Action<CarController> TouchedCar;
 
         /// <summary>Speed along the car's heading in m/s; negative when reversing.</summary>
         public float ForwardSpeed => _body == null ? 0f : Vector3.Dot(_body.linearVelocity, _state.Forward.ToUnity());
@@ -168,12 +174,14 @@ namespace CarRacer.Game.Driving
         }
 
         /// <summary>
-        /// Pushes the car (mass × Δv), e.g. a car-to-car bump. Applied at the start of the next
-        /// physics step, before the handling model, so grip then straightens the car up.
+        /// Pushes the car (mass × Δv) and turns it <paramref name="spin"/> rad/s faster, clockwise from
+        /// above, e.g. a car-to-car bump. Applied at the start of the next physics step, before the
+        /// handling model, so grip then straightens the car up and its tyres take the turn away.
         /// </summary>
-        public void AddImpulse(Vector3 impulse)
+        public void AddImpulse(Vector3 impulse, float spin = 0f)
         {
             _pendingImpulse += impulse;
+            _pendingSpin += spin;
             Pushed?.Invoke(impulse);
         }
 
@@ -242,8 +250,8 @@ namespace CarRacer.Game.Driving
         /// Damage from a bump with another car that pushed this one by <paramref name="impulse"/>
         /// (mass × Δv), as <c>BumpMonitor</c> resolved it. <c>BumpResolver</c> sizes and clamps bumps
         /// per unit of reduced mass, which for two cars of equal mass is half a car's, so the impulse
-        /// is measured the same way here; that puts it on the same scale as a closing speed (see
-        /// <see cref="OnCollisionEnter"/>) and lets the hardest bump do the full damage.
+        /// is measured the same way here; that puts it on the same scale as a closing speed and lets
+        /// the hardest bump do the full damage.
         /// </summary>
         public void TakeBump(Vector3 impulse)
         {
@@ -265,48 +273,29 @@ namespace CarRacer.Game.Driving
 
         /// <summary>
         /// Contacts the physics engine resolves: a hard hit on a wall damages the car by how fast it
-        /// was going straight into it, and a car with a body here (on the host, its own car and the
-        /// bots) by how fast the two closed, as a bump. Ground contacts don't count. Other phones'
-        /// cars have no collider here; <c>BumpMonitor</c> resolves those, and they call <see cref="TakeBump"/>.
+        /// was going straight into it. Ground contacts don't count. Other cars never touch it here
+        /// (<see cref="Layer"/>); <c>BumpMonitor</c> resolves those, and they call <see cref="TakeBump"/>.
         /// </summary>
         private void OnCollisionEnter(Collision collision)
         {
-            if (collision.contactCount == 0)
+            if (!_damageEnabled || collision.contactCount == 0)
             {
                 return;
             }
 
             var normal = collision.GetContact(0).normal;
-            var other = collision.rigidbody != null ? collision.rigidbody.GetComponent<CarController>() : null;
-            if (other != null)
-            {
-                TouchedCar?.Invoke(other);
-                if (MonsterTruck)
-                {
-                    // Heavy hitters: the physics engine's push, made as much more dramatic as a truck's bumps.
-                    float closingSpeed = Mathf.Abs(Vector3.Dot(collision.relativeVelocity, normal));
-                    var push = normal * closingSpeed * (MonsterRules.BumpExaggeration - BumpScale.Exaggeration) * _body.mass;
-                    AddImpulse(push + Vector3.up * push.magnitude * BumpScale.LiftFraction);
-                }
-            }
-
-            if (!_damageEnabled)
-            {
-                return;
-            }
-
             if (normal.y > WallNormalMaxY)
             {
                 return;
             }
 
-            float closing = Mathf.Abs(Vector3.Dot(collision.relativeVelocity, normal));
-            Damaged(collision.rigidbody != null ? Damage.AddBump(closing, BumpScale) : Damage.AddWallHit(closing));
+            Damaged(Damage.AddWallHit(Mathf.Abs(Vector3.Dot(collision.relativeVelocity, normal))));
         }
 
         private void Respawn()
         {
             _pendingImpulse = Vector3.zero;
+            _pendingSpin = 0f;
             _airSeconds = 0f;
             _body.position = _spawnPosition;
             transform.position = _spawnPosition;
@@ -321,7 +310,7 @@ namespace CarRacer.Game.Driving
         private void FixedUpdate()
         {
             bool wasGrounded = Grounded;
-            Grounded = Physics.Raycast(_body.position, Vector3.down, SphereRadius + GroundProbe, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            Grounded = Physics.Raycast(_body.position, Vector3.down, SphereRadius + GroundProbe, GroundLayers, QueryTriggerInteraction.Ignore);
             if (!Grounded)
             {
                 _airSeconds += Time.fixedDeltaTime;
@@ -338,6 +327,8 @@ namespace CarRacer.Game.Driving
             Vector3 velocity = _body.linearVelocity + _pendingImpulse / _body.mass;
             _pendingImpulse = Vector3.zero;
             _state.Velocity = velocity.ToCore();
+            _state.KnockYawRate += _pendingSpin;
+            _pendingSpin = 0f;
             var before = _state;
             _state = CarModel.Step(_state, LastInput, Grounded, Time.fixedDeltaTime, Tuning, Damage.PerformanceFactor);
             if (wrecked)
@@ -357,8 +348,6 @@ namespace CarRacer.Game.Driving
             {
                 _body.AddForce(Vector3.up * MonsterRules.AirLift, ForceMode.Acceleration);
             }
-
-            PreImpactVelocity = _body.linearVelocity;
 
             if (_body.position.y < FallLimit)
             {

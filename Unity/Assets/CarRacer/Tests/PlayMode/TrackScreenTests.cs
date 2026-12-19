@@ -203,29 +203,24 @@ namespace CarRacer.Tests
         }
 
         [UnityTest]
-        public IEnumerator HittingAnotherCarReportsTheTouch()
+        public IEnumerator CarsPassThroughEachOtherInThePhysicsEngine()
         {
+            // Their bump monitors resolve car-to-car contact, as rectangles that push and turn each other, wherever the
+            // cars are simulated; a physics contact as well would bump them twice, as the spheres they ride on.
             yield return new WaitForSeconds(0.5f);
-            CarController other = null;
-            CarController touched = null;
-            Car.TouchedCar += car => touched = car;
-            yield return DriveIntoACarAhead(car => other = car);
+            Vector3 forward = Car.State.Forward.ToUnity();
+            var other = CarFactory.Build("Parked car", Color.red, _screen.transform, haptics: false);
+            other.Place(Car.transform.position + forward * 6f, Car.State.Heading);
+            yield return new WaitForSeconds(0.3f);
+            Vector3 parked = other.BodyPosition;
 
-            Assert.That(other, Is.Not.Null);
-            Assert.That(touched, Is.SameAs(other));
-        }
+            _input.Input = new CarInput(0f, 1f);
+            yield return new WaitForSeconds(1.5f);
 
-        [UnityTest]
-        public IEnumerator AMonsterTruckPushesWhatItHits()
-        {
-            yield return new WaitForSeconds(0.5f);
-            Car.MonsterTruck = true;
-            Vector3? push = null;
-            Car.Pushed += impulse => push = impulse;
-            yield return DriveIntoACarAhead(_ => { });
-
-            Assert.IsNotNull(push, "the truck was pushed by its own hit");
-            Assert.That(push.Value.y, Is.GreaterThan(0f), "with some lift");
+            Vector3 moved = other.BodyPosition - parked;
+            moved.y = 0f;
+            Assert.That(moved.magnitude, Is.LessThan(0.1f), "the parked car wasn't pushed");
+            Assert.That(Vector3.Dot(Car.BodyPosition - parked, forward), Is.GreaterThan(2f), "the other drove on through it");
         }
 
         [UnityTest]
@@ -480,19 +475,6 @@ namespace CarRacer.Tests
 
             Assert.IsNotNull(airSeconds, "the car landed");
             report(airSeconds.Value);
-        }
-
-        /// <summary>Parks a second car 6 m ahead of this one and drives into it at full throttle for a moment.</summary>
-        private IEnumerator DriveIntoACarAhead(System.Action<CarController> parked)
-        {
-            Vector3 forward = Car.State.Forward.ToUnity();
-            var other = CarFactory.Build("Parked car", Color.red, _screen.transform, haptics: false);
-            other.Place(Car.transform.position + forward * 6f, Car.State.Heading);
-            parked(other);
-            yield return new WaitForSeconds(0.3f);
-
-            _input.Input = new CarInput(0f, 1f);
-            yield return new WaitForSeconds(1.5f);
         }
     }
 }

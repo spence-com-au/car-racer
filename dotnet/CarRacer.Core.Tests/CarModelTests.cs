@@ -372,5 +372,81 @@ namespace CarRacer.Core.Tests
             var s = Run(Moving(10f), new CarInput(1f, 1f), 10f);
             Assert.InRange(s.Heading, 0f, 2f * MathF.PI);
         }
+
+        private static CarState Knocked(float speed, float yawRate)
+        {
+            var state = Moving(speed);
+            state.KnockYawRate = yawRate;
+            return state;
+        }
+
+        /// <summary>How far the way the car is travelling lags behind the way it points, in radians.</summary>
+        private static float Slide(CarState s) => Angles.WrapSigned(s.Heading - Angles.Heading(s.Velocity));
+
+        [Fact]
+        public void AKnockTurnsTheCarThenDiesAway()
+        {
+            var s = Run(Knocked(20f, 2f), new CarInput(0f, 1f), 2f);
+
+            // An exponential decay turns the car by the starting rate over the decay rate, all told.
+            Assert.Equal(2f / Tuning.KnockYawDecay, Angles.WrapSigned(s.Heading), 1);
+            Assert.True(Math.Abs(s.KnockYawRate) < 0.01f, $"still turning at {s.KnockYawRate} rad/s");
+            Assert.True(Math.Abs(Slide(s)) < 0.01f, "and once it has stopped turning, grip has it driving where it points");
+        }
+
+        [Fact]
+        public void AKnockSwingsTheCarBeforeItsMomentum()
+        {
+            var s = Run(Knocked(20f, 3f), default, 0.2f);
+            Assert.True(Slide(s) > 0.05f, $"sliding by {Slide(s)} rad");
+            Assert.True(Angles.Heading(s.Velocity) > 0.05f, "but already veering the way it was turned");
+        }
+
+        [Fact]
+        public void AHardKnockBreaksTheTyresLoose()
+        {
+            var gripping = new CarTuning { KnockLooseYawRate = float.MaxValue };
+            var loose = Knocked(20f, 3f);
+            var held = loose;
+            for (int i = 0; i < 10; i++)
+            {
+                loose = CarModel.Step(loose, default, true, Dt, Tuning);
+                held = CarModel.Step(held, default, true, Dt, gripping);
+            }
+
+            Assert.Equal(loose.Heading, held.Heading, 5);
+            Assert.True(Slide(loose) > Slide(held) + 0.02f, $"{Slide(loose)} vs {Slide(held)} rad");
+        }
+
+        [Fact]
+        public void SteeringAgainstAKnockHoldsTheLine()
+        {
+            var letGo = Run(Knocked(20f, 2f), new CarInput(0f, 1f), 1f);
+            var caught = Run(Knocked(20f, 2f), new CarInput(-1f, 1f), 0.3f);
+            caught = Run(caught, new CarInput(0f, 1f), 0.7f);
+            Assert.True(Math.Abs(Angles.WrapSigned(caught.Heading)) < Math.Abs(Angles.WrapSigned(letGo.Heading)) / 2f);
+        }
+
+        [Fact]
+        public void AKnockTurnsACarInTheAirOrSpunOutToo()
+        {
+            var flying = CarModel.Step(Knocked(20f, 2f), default, false, Dt, Tuning);
+            Assert.True(flying.Heading > 0f);
+
+            var spinning = CarModel.SpinOut(Knocked(20f, -2f), Tuning);
+            float before = spinning.Heading;
+            spinning = CarModel.Step(spinning, default, true, Dt, Tuning);
+            float spinOnly = Tuning.SpinTurnsPerSecond * 2f * MathF.PI * Dt;
+            Assert.True(Angles.WrapSigned(spinning.Heading - before) < spinOnly);
+        }
+
+        [Fact]
+        public void ASquashedCarIsNotTurnedByAKnock()
+        {
+            var s = CarModel.Squash(new CarState(), Tuning);
+            s.KnockYawRate = 2f;
+            s = Run(s, default, Tuning.SquashSeconds + 0.5f);
+            Assert.Equal(0f, s.Heading);
+        }
     }
 }

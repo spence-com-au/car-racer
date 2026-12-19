@@ -101,8 +101,8 @@ publishes.
 The tag becomes the app version (`0.1.0`), and the Android version code is derived from it. The APK is published as
 `CarRacer.apk` on the repository's Releases page, so
 <https://github.com/spence-com-au/car-racer/releases/latest/download/CarRacer.apk> always downloads the newest release.
-Friends can install it from there, or use [Obtainium](https://github.com/ImranR98/Obtainium) pointed at the repository
-to get updates automatically.
+Friends can install it from there, or get updates automatically through Obtainium, as
+[the README](../README.md#installing) describes.
 
 The same release carries the Linux server as `CarRacer-server-v0.1.0-linux-x86_64.tar.gz`, and the image
 `ghcr.io/spence-com-au/car-racer:v0.1.0` (and `:latest`) goes to GitHub's container registry using the workflow's own

@@ -1,0 +1,11 @@
+{
+  "apps": [
+    {
+      "id": "io.github.joshuaspence.carracer",
+      "url": "https://github.com/spence-com-au/car-racer",
+      "author": "spence-com-au",
+      "name": "Car Racer",
+      "additionalSettings": "{}"
+    }
+  ]
+}
