@@ -47,7 +47,14 @@ jobs:
     steps:
       - uses: 'actions/checkout@v4.4.0'
 
-      # `.mdformat.toml`'s `exclude` needs Python 3.13 or newer, and the runner's own is 3.12.
+      # `.mdformat.toml`'s `exclude` needs Python 3.13 or newer, and `CLAUDE.md` has contributors install with 3.13 to
+      # match CI. This puts it on `PATH` so pipx needn't fetch one: its unauthenticated lookup of
+      # python-build-standalone's latest release sometimes finds no 3.13 build, which failed runs 50407257463 and
+      # 50437860001.
+      - uses: 'actions/setup-python@v7.1.0'
+        with:
+          python-version: '3.13'
+
       - run: |
           pipx install \
             --python 3.13 --fetch-missing-python \
