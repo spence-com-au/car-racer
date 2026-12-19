@@ -164,6 +164,17 @@ f -4/-4/-1 -3/-3/-1 -2/-2/-1
 
             Assert.Equal(new byte[] { 255, 200, 0, 255 }, rgba.Skip(12).ToArray());
         }
+
+        [Fact]
+        public void GlossesThePaintMoreThanTheRestAndLeavesTheColoursAlone()
+        {
+            // A 2x2 texture whose bottom row is the paint.
+            byte[] rgba = { 100, 0, 0, 255, 200, 0, 0, 255, 0, 200, 0, 255, 0, 200, 0, 255 };
+
+            PaintRecolour.Gloss(rgba, 2, 2, new UvRect(0f, 0f, 1f, 0.5f), paint: 240, trim: 60);
+
+            Assert.Equal(new byte[] { 100, 0, 0, 240, 200, 0, 0, 240, 0, 200, 0, 60, 0, 200, 0, 60 }, rgba);
+        }
     }
 
     public class CarModelAssetTests

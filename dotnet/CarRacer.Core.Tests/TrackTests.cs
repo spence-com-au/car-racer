@@ -249,6 +249,30 @@ namespace CarRacer.Core.Tests
         }
 
         [Fact]
+        public void EachLapHoldsAWholeNumberOfTextureTiles()
+        {
+            // The road and walls are textured with tiles that repeat, which meet themselves where the lap closes only if
+            // the lap ends on a whole tile.
+            foreach (var layout in TrackCatalog.Layouts)
+            {
+                var mesh = RoadMeshBuilder.Build(layout.Spline, layout.Definition.WallHeight);
+                string id = layout.Definition.Id;
+                AssertWholeTiles(mesh.Road.Uvs[mesh.Road.Uvs.Count - 1].Y, id + " road");
+
+                float wallTiles = layout.Spline.Length / RoadMeshBuilder.WallTileMetres;
+                foreach (var wall in new[] { mesh.LeftWall, mesh.RightWall })
+                {
+                    float tiles = wall.Uvs[wall.Uvs.Count - 1].X;
+                    AssertWholeTiles(tiles, id + " wall");
+                    Assert.InRange(tiles, wallTiles - 0.5f, wallTiles + 0.5f);
+                }
+            }
+
+            static void AssertWholeTiles(float tiles, string what) =>
+                Assert.True(tiles >= 1f && Math.Abs(tiles - MathF.Round(tiles)) < 1e-3f, $"{what} ends {tiles} tiles in");
+        }
+
+        [Fact]
         public void WallsFaceTheRoad()
         {
             var mesh = RoadMeshBuilder.Build(Oval.Spline, wallHeight: 1.2f, spacing: 2f);

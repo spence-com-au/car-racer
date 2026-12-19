@@ -10,6 +10,7 @@ using CarRacer.Game.Audio;
 using CarRacer.Game.Driving;
 using CarRacer.Game.Net;
 using UnityEngine;
+using ShadowCastingMode = UnityEngine.Rendering.ShadowCastingMode;
 using CarModel = CarRacer.Core.Art.CarModel;
 
 namespace CarRacer.Game.Screens
@@ -25,10 +26,6 @@ namespace CarRacer.Game.Screens
     /// </summary>
     public sealed class TrackScreen : MonoBehaviour
     {
-        private static readonly Color RoadColour = new Color(0.32f, 0.33f, 0.36f);
-        private static readonly Color WallColour = new Color(0.85f, 0.25f, 0.2f);
-        private static readonly Color GrassColour = new Color(0.36f, 0.6f, 0.3f);
-
         private readonly List<Object> _owned = new List<Object>();
 
         /// <summary>Each track's road, walls and scenery, by catalog index; only the current track's are drawn.</summary>
@@ -107,12 +104,7 @@ namespace CarRacer.Game.Screens
             // Fixed 50 Hz physics on every device (design doc §4).
             Time.fixedDeltaTime = 0.02f;
 
-            var light = new GameObject("Sun").AddComponent<Light>();
-            light.type = LightType.Directional;
-            light.shadows = LightShadows.None;
-            light.transform.SetParent(transform, false);
-            light.transform.rotation = Quaternion.Euler(50f, -30f, 0f);
-
+            Daylight.Set(transform);
             foreach (var layout in TrackCatalog.Layouts)
             {
                 BuildTrack(layout);
@@ -141,8 +133,7 @@ namespace CarRacer.Game.Screens
             cameraObject.transform.SetParent(transform, false);
             var unityCamera = cameraObject.AddComponent<Camera>();
             unityCamera.tag = "MainCamera";
-            unityCamera.clearFlags = CameraClearFlags.SolidColor;
-            unityCamera.backgroundColor = new Color(0.55f, 0.75f, 0.95f);
+            Daylight.Show(unityCamera);
             unityCamera.nearClipPlane = 0.3f;
             unityCamera.farClipPlane = 600f;
             cameraObject.AddComponent<AudioListener>();
@@ -187,16 +178,22 @@ namespace CarRacer.Game.Screens
             ground.transform.SetParent(transform, false);
             ground.transform.localPosition = new Vector3((minX + maxX) / 2f, -0.05f, (minZ + maxZ) / 2f);
             ground.transform.localScale = new Vector3((maxX - minX) / 10f, 1f, (maxZ - minZ) / 10f);
-            ground.GetComponent<Renderer>().sharedMaterial = SimpleMaterials.Get(GrassColour);
+            var grass = TrackSurfaces.Grass(maxX - minX, maxZ - minZ);
+            _owned.Add(grass);
+            var groundRenderer = ground.GetComponent<Renderer>();
+            groundRenderer.sharedMaterial = grass;
+            groundRenderer.shadowCastingMode = ShadowCastingMode.Off;
 
             // The road, walls and scenery go under one object so they can be hidden together; the
             // grass stays drawn so the world doesn't end at this track's edge.
             var drawn = new GameObject(name).transform;
             drawn.SetParent(transform, false);
             var meshes = RoadMeshBuilder.Build(layout.Spline, layout.Definition.WallHeight);
-            AddSurface(drawn, name + " road", meshes.Road, RoadColour);
-            AddSurface(drawn, name + " left wall", meshes.LeftWall, WallColour);
-            AddSurface(drawn, name + " right wall", meshes.RightWall, WallColour);
+            AddSurface(drawn, name + " road", meshes.Road, TrackSurfaces.Road(), ShadowCastingMode.Off);
+
+            // Each wall is one-sided, facing the road; it shades the road only if its back casts too.
+            AddSurface(drawn, name + " left wall", meshes.LeftWall, TrackSurfaces.Wall(), ShadowCastingMode.TwoSided);
+            AddSurface(drawn, name + " right wall", meshes.RightWall, TrackSurfaces.Wall(), ShadowCastingMode.TwoSided);
             var scenery = new List<Mesh>();
             TrackDressing.Build(drawn, layout, name, scenery);
             _owned.AddRange(scenery);
@@ -356,14 +353,16 @@ namespace CarRacer.Game.Screens
             car.Place(position.ToUnity() + Vector3.up * (CarController.SphereRadius + 0.1f), Mathf.Atan2(forward.X, forward.Z));
         }
 
-        private void AddSurface(Transform parent, string name, MeshData data, Color colour)
+        private void AddSurface(Transform parent, string name, MeshData data, Material material, ShadowCastingMode shadows)
         {
             var mesh = data.ToUnityMesh(name);
             _owned.Add(mesh);
             var surface = new GameObject(name);
             surface.transform.SetParent(parent, false);
             surface.AddComponent<MeshFilter>().sharedMesh = mesh;
-            surface.AddComponent<MeshRenderer>().sharedMaterial = SimpleMaterials.Get(colour);
+            var renderer = surface.AddComponent<MeshRenderer>();
+            renderer.sharedMaterial = material;
+            renderer.shadowCastingMode = shadows;
             surface.AddComponent<MeshCollider>().sharedMesh = mesh;
         }
 

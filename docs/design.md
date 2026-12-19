@@ -208,7 +208,7 @@ or just watching, can follow it.
 
 | Area       | Choice                                                                                                                                                    |
 | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Engine     | **Unity 6.3 LTS** (`6000.3.26f1`), **URP**                                                                                                                |
+| Engine     | **Unity 6.3 LTS** (`6000.3.26f1`), the **built-in render pipeline** (the URP package is installed but not set up)                                         |
 | Networking | `com.unity.netcode.gameobjects` 2.13.x, `com.unity.transport` 2.7.x                                                                                       |
 | Input      | `com.unity.inputsystem` (touch + gamepad)                                                                                                                 |
 | UI         | **UI Toolkit**, built from code (no UXML/USS assets) for every screen and the HUD; shapes (mini-map, meters, touch buttons) drawn with the vector painter |
@@ -700,12 +700,30 @@ looks like an item box), **Seeker** (hunts the leader) and **Nails** (a dropped 
   over 20% or bend under an 11 m radius, and bots lap it at every difficulty without leaving the road.
 - **Crossovers:** `FindNearestDistance` measures in 3D, so a car under the bridge matches its own road, and checkpoint
   gates only reach 2 m below and 5 m above the road, so a car on the bridge doesn't cross the gate below it.
-- **Art:** CC0 low-poly packs (Kenney Car Kit, Racing Kit), flat-shaded, bright toy-like look.
+- **Art:** CC0 low-poly packs (Kenney Car Kit, Racing Kit) out in the open on a clear afternoon: a real sky and sun,
+  haze, shadows and textured asphalt, grass and barriers.
+  - **Sky and light** (`Daylight`): Unity's procedural sky with the sun in it; a warm sun 40° up that casts shadows as
+    far as the quality level allows (§14); ambient light from the sky above, the horizon and the grass below; and
+    exponential haze the colour of the horizon, a third of the way to opaque at 80 m and nine tenths at 460 m, so the
+    far grass fades out rather than ending at its edge. The settings are global, so the menus have them too, but they
+    draw nothing far enough off to show the haze. A build keeps only the haze's fog variants (`ProjectConfigurator`):
+    automatic stripping keeps the fog the build's scenes use, and its one scene is empty.
+  - **Surfaces** (`SurfaceTextures`, `TrackSurfaces`), drawn in code so no image files ship: asphalt as wide as the
+    road, repeating every road width, with fine grain over broader blotches, dustier margins and a worn white line about
+    0.35 m in from each edge; grass with lush, paler and dry patches, repeating every 12 m; and walls of 2 m concrete
+    blocks painted red and white, weathered, with road grime at the foot. They are mipmapped and filtered at grazing
+    angles (4× anisotropic), and drawn once a launch, the first time a track screen opens (about 0.15 s on a desktop).
+    `RoadMeshBuilder` stretches the road's and walls' texture coordinates by under half a tile a lap, so a lap holds a
+    whole number of tiles and they meet at the start line without a seam. The walls cast shadows from both sides, since
+    their meshes face the road only; the road and grass cast none. Arenas, ramps, scenery and items keep flat colours,
+    lit by the same sky.
   - **Cars** are Kenney's race car (`CarModels`), read from its OBJ in `Resources/Models` by the game itself
     (`ObjModel`, mirroring x for Unity) rather than a model importer, so nothing depends on import settings or the
     pipeline's default shader. The kit's cars share one palette texture; each player's copy has the bodywork's strip of
-    it recoloured to their colour, keeping its shading (`PaintRecolour`). A car is one mesh and one material, shared by
-    every car of that colour. If the files can't be loaded the primitive placeholder is built instead.
+    it recoloured to their colour, keeping its shading (`PaintRecolour`), and glossier than the rest: the cars use a
+    specular shader that reads gloss from the texture's alpha, so the paint catches the sun and the tyres and trim
+    barely do. A car is one mesh and one material, shared by every car of that colour. If the files can't be loaded the
+    primitive placeholder is built instead.
   - **Track scenery** (`TrackScenery`, from the Racing Kit): a gantry over the start line, a metre past each wall; red
     and green banner towers beside it; up to three grandstands along the start straight, facing the road; and trees (two
     sizes, 6–9× scale, random turns) tried every 14 m on each side, 6–20 m beyond the wall. Nothing goes within 3 m of
@@ -741,9 +759,10 @@ looks like an item box), **Seeker** (hunts the leader) and **Nails** (a dropped 
   list, so for now the Pixel 2 XL runs Vulkan.
 - Frame rate capped at 60. Quality preset is picked automatically on first launch, with a manual override. Built
   (`QualityPresets`, `GraphicsQuality`): the level is the lower of what the GPU and the memory allow. Adreno 5xx, Mali
-  before G72 or under 4.5 GB is **Low** (0.65 of native resolution, no MSAA). Adreno 600–639, Mali G72–G76 or under 7 GB
-  is **Medium** (0.75, 2× MSAA). Anything newer is **High** (full resolution, 4× MSAA). An unrecognised GPU goes by
-  memory. The main menu's Graphics button cycles auto / Low / Medium / High (remembered).
+  before G72 or under 4.5 GB is **Low** (0.65 of native resolution, no MSAA, no shadows). Adreno 600–639, Mali G72–G76
+  or under 7 GB is **Medium** (0.75, 2× MSAA, hard shadows to 50 m). Anything newer is **High** (full resolution, 4×
+  MSAA, soft shadows to 80 m). An unrecognised GPU goes by memory. The main menu's Graphics button cycles auto / Low /
+  Medium / High (remembered).
 - **Only the current track is drawn.** Every track is built at once, and the 600 m view would otherwise draw all of
   them; the others' road, walls and scenery are hidden (colliders kept) until racing moves there. Their grass stays, so
   the world doesn't end at the track's edge.
@@ -800,6 +819,7 @@ looks like an item box), **Seeker** (hunts the leader) and **Nails** (a dropped 
 | **M18: Monster Jam**                          | A fourth event type: monster trucks in a stunt stadium with ramps, scoring air time and crushes. Rules, scoring, messages (protocol 25), the truck model and bots; the stadium, truck handling and looks, stunt reporting, HUD and lobby.                                                                             |
 | **M19: TV viewer**                            | Cast the room to a Chromecast from a Linux server: a 2D broadcast view drawn on the server and streamed with ffmpeg to the Default Media Receiver, a Cast to TV button for the room leader, and optional TV music.                                                                                                    |
 | **M20: Silly settings**                       | Ramps and boost pads on the tracks (protocol 30), gorillas that smash hammers down on the road (protocol 31) and silly vehicles for cars (protocol 33), each silly setting a toggle of its own in the host's rules.                                                                                                   |
+| **M21: Realistic look**                       | Asphalt, grass and painted barrier textures drawn in code in place of flat colours, under a procedural sky with haze and sun shadows by quality level.                                                                                                                                                                |
 | Later                                         | A custom Cast receiver drawing the viewer on the TV.                                                                                                                                                                                                                                                                  |
 
 Not planned: internet play, accounts, analytics, host migration, publishing to Google Play (releases go to GitHub

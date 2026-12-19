@@ -1,0 +1,190 @@
+using System;
+using CarRacer.Core.Numerics;
+
+namespace CarRacer.Core.Art
+{
+    /// <summary>
+    /// The race tracks' surface textures (design doc §13), drawn in code so no image files ship: asphalt with white
+    /// edge lines, grass and the red and white painted blocks of the barrier walls. Each is RGBA bytes, 4 a pixel with
+    /// rows from the bottom up as Unity loads them; each tiles without a seam and is the same every time.
+    /// </summary>
+    public static class SurfaceTextures
+    {
+        public const int AsphaltSize = 512;
+        public const int GrassSize = 512;
+        public const int BarrierWidth = 256;
+        public const int BarrierHeight = 64;
+
+        /// <summary>Where each white edge line runs, as a share of the road's width in from that edge.</summary>
+        public const float EdgeLineFrom = 0.025f;
+
+        public const float EdgeLineTo = 0.04f;
+
+        private const int AsphaltSeed = 11;
+        private const int PaintSeed = 23;
+        private const int GrassSeed = 37;
+        private const int BarrierSeed = 53;
+
+        private static readonly Vec3 Lush = new Vec3(0.23f, 0.39f, 0.13f);
+        private static readonly Vec3 Meadow = new Vec3(0.32f, 0.48f, 0.17f);
+        private static readonly Vec3 Straw = new Vec3(0.5f, 0.49f, 0.27f);
+        private static readonly Vec3 BarrierRed = new Vec3(0.7f, 0.14f, 0.12f);
+        private static readonly Vec3 BarrierWhite = new Vec3(0.88f, 0.88f, 0.85f);
+
+        /// <summary>
+        /// A square of asphalt as wide as the road: <c>RoadMeshBuilder</c> maps u across the road and v along it, a
+        /// tile every road width. Fine grain over broader blotches, dustier near the edges where fewer tyres run, and a
+        /// worn white line near each edge.
+        /// </summary>
+        public static byte[] Asphalt()
+        {
+            const int size = AsphaltSize;
+            var rgba = new byte[size * size * 4];
+            for (int y = 0; y < size; y++)
+            {
+                float v = (y + 0.5f) / size;
+                for (int x = 0; x < size; x++)
+                {
+                    float u = (x + 0.5f) / size;
+                    float edge = Math.Min(u, 1f - u);
+                    float grain = Hash(x, y, size, size, AsphaltSeed + 1);
+                    float grey = 0.27f + 0.07f * (Fractal(u, v, 8, 8, 4, AsphaltSeed) - 0.5f) + 0.04f * (grain - 0.5f);
+                    grey += 0.04f * (1f - SmoothStep(0.06f, 0.25f, edge));
+                    var colour = new Vec3(grey, grey, grey * 1.03f);
+                    if (edge >= EdgeLineFrom && edge < EdgeLineTo)
+                    {
+                        // Worn paint: patchy, with the asphalt showing through in places.
+                        float wear = Fractal(u, v, 64, 64, 2, PaintSeed);
+                        colour = Vec3.Lerp(new Vec3(0.9f, 0.9f, 0.88f), colour, 0.6f * SmoothStep(0.55f, 0.8f, wear));
+                    }
+
+                    Put(rgba, (y * size + x) * 4, colour);
+                }
+            }
+
+            return rgba;
+        }
+
+        /// <summary>Grass: lush and paler patches a metre or two across, the odd dry one, and blade-sized speckle.</summary>
+        public static byte[] Grass()
+        {
+            const int size = GrassSize;
+            var rgba = new byte[size * size * 4];
+            for (int y = 0; y < size; y++)
+            {
+                float v = (y + 0.5f) / size;
+                for (int x = 0; x < size; x++)
+                {
+                    float u = (x + 0.5f) / size;
+                    float patches = Fractal(u, v, 6, 6, 3, GrassSeed);
+                    float dry = SmoothStep(0.62f, 0.8f, Fractal(u, v, 8, 8, 2, GrassSeed + 1));
+                    var colour = Vec3.Lerp(Lush, Meadow, SmoothStep(0.3f, 0.7f, patches));
+                    colour = Vec3.Lerp(colour, Straw, 0.45f * dry);
+                    float blades = 0.5f * Hash(x, y, size, size, GrassSeed + 3) + 0.5f * Fractal(u, v, 96, 96, 1, GrassSeed + 2);
+                    Put(rgba, (y * size + x) * 4, colour * (0.78f + 0.4f * blades));
+                }
+            }
+
+            return rgba;
+        }
+
+        /// <summary>
+        /// Two painted concrete blocks side by side, red then white, for the wall material to repeat along the wall (u);
+        /// v runs from the foot of the wall to its top. Weathering stains the paint, road grime darkens the foot, and a
+        /// dark joint separates the blocks.
+        /// </summary>
+        public static byte[] Barrier()
+        {
+            const int width = BarrierWidth;
+            const int height = BarrierHeight;
+            var rgba = new byte[width * height * 4];
+            for (int y = 0; y < height; y++)
+            {
+                float v = (y + 0.5f) / height;
+                for (int x = 0; x < width; x++)
+                {
+                    float u = (x + 0.5f) / width;
+                    var colour = u < 0.5f ? BarrierRed : BarrierWhite;
+                    colour *= 0.8f + 0.12f * Fractal(u, v, 16, 4, 3, BarrierSeed) + 0.08f * Hash(x, y, width, height, BarrierSeed + 2);
+
+                    float grime = (1f - SmoothStep(0f, 0.35f, v)) * (0.6f + 0.4f * Fractal(u, v, 16, 4, 2, BarrierSeed + 1));
+                    colour *= 1f - 0.45f * grime;
+
+                    // The joints at the ends of each block, two pixels wide.
+                    float joint = Math.Min(Math.Abs(x + 0.5f - width / 2f), Math.Min(x + 0.5f, width - x - 0.5f));
+                    if (joint < 1f)
+                    {
+                        colour *= 0.45f;
+                    }
+
+                    Put(rgba, (y * width + x) * 4, colour);
+                }
+            }
+
+            return rgba;
+        }
+
+        /// <summary>
+        /// Smooth noise in [0, 1] at <paramref name="u"/>, <paramref name="v"/> (each 0..1), summed over
+        /// <paramref name="octaves"/> each twice as fine as the last, starting from a lattice
+        /// <paramref name="cellsU"/> by <paramref name="cellsV"/> cells. Whole cells, so it tiles.
+        /// </summary>
+        private static float Fractal(float u, float v, int cellsU, int cellsV, int octaves, int seed)
+        {
+            float sum = 0f;
+            float weight = 0f;
+            float amplitude = 1f;
+            for (int i = 0; i < octaves; i++)
+            {
+                int cu = cellsU << i;
+                int cv = cellsV << i;
+                sum += amplitude * Noise(u * cu, v * cv, cu, cv, seed + 101 * i);
+                weight += amplitude;
+                amplitude /= 2f;
+            }
+
+            return sum / weight;
+        }
+
+        /// <summary>Value noise in [0, 1]: random lattice values, eased between, repeating every <paramref name="periodX"/> by <paramref name="periodY"/>.</summary>
+        private static float Noise(float x, float y, int periodX, int periodY, int seed)
+        {
+            int x0 = (int)Math.Floor(x);
+            int y0 = (int)Math.Floor(y);
+            float tx = SmoothStep(0f, 1f, x - x0);
+            float ty = SmoothStep(0f, 1f, y - y0);
+            float bottom = Interpolation.Lerp(Hash(x0, y0, periodX, periodY, seed), Hash(x0 + 1, y0, periodX, periodY, seed), tx);
+            float top = Interpolation.Lerp(Hash(x0, y0 + 1, periodX, periodY, seed), Hash(x0 + 1, y0 + 1, periodX, periodY, seed), tx);
+            return Interpolation.Lerp(bottom, top, ty);
+        }
+
+        /// <summary>A random value in [0, 1) for lattice point (x, y), wrapped to the period.</summary>
+        private static float Hash(int x, int y, int periodX, int periodY, int seed)
+        {
+            unchecked
+            {
+                uint h = (uint)Wrap(x, periodX) * 374761393u + (uint)Wrap(y, periodY) * 668265263u + (uint)seed * 2246822519u;
+                h = (h ^ (h >> 13)) * 1274126177u;
+                h ^= h >> 16;
+                return (h & 0xFFFFFF) / 16777216f;
+            }
+        }
+
+        private static int Wrap(int value, int period) => ((value % period) + period) % period;
+
+        private static float SmoothStep(float from, float to, float x)
+        {
+            float t = Math.Max(0f, Math.Min(1f, (x - from) / (to - from)));
+            return t * t * (3f - 2f * t);
+        }
+
+        private static void Put(byte[] rgba, int i, Vec3 colour)
+        {
+            var rgb = Rgb.FromFloats(colour.X, colour.Y, colour.Z);
+            rgba[i] = rgb.R;
+            rgba[i + 1] = rgb.G;
+            rgba[i + 2] = rgb.B;
+            rgba[i + 3] = 255;
+        }
+    }
+}

@@ -15,6 +15,13 @@ namespace CarRacer.Game.Driving
     /// </summary>
     public static class CarBodies
     {
+        /// <summary>How glossy the bodywork is, and the tyres, glass and trim, as <see cref="PaintRecolour.Gloss"/> takes them.</summary>
+        private const byte PaintGloss = 255;
+        private const byte TrimGloss = 70;
+
+        private const float Shininess = 0.3f;
+
+        private static readonly Color Highlight = new Color(0.45f, 0.45f, 0.45f);
         private static readonly Dictionary<string, Mesh> Meshes = new Dictionary<string, Mesh>();
         private static Color32[] _palette;
         private static int _paletteWidth;
@@ -134,14 +141,14 @@ namespace CarRacer.Game.Driving
             texture.LoadRawTextureData(bytes);
             texture.Apply(false, true);
 
-            material = SimpleMaterials.Textured(texture);
+            material = SimpleMaterials.Glossy(texture, Highlight, Shininess);
             Materials[key] = material;
             return material;
         }
 
         /// <summary>
         /// The shared palette as RGBA bytes, rows from the bottom up, with <paramref name="model"/>'s paint
-        /// recoloured to <paramref name="colour"/>; null if the palette can't be loaded. The texture can't be
+        /// recoloured to <paramref name="colour"/> and glossier than the rest; null if the palette can't be loaded. The texture can't be
         /// read back once uploaded, so this is also what tests check.
         /// </summary>
         public static byte[] PaintedPalette(CarModel model, Color colour, out int width, out int height)
@@ -181,6 +188,7 @@ namespace CarRacer.Game.Driving
 
             Color32 paint = colour;
             PaintRecolour.Recolour(bytes, width, height, model.Paint, paint.r, paint.g, paint.b);
+            PaintRecolour.Gloss(bytes, width, height, model.Paint, PaintGloss, TrimGloss);
             return bytes;
         }
     }

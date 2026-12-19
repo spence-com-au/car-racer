@@ -37,10 +37,7 @@ namespace CarRacer.Core.Art
         /// </summary>
         public static void Recolour(byte[] rgba, int width, int height, UvRect area, byte r, byte g, byte b)
         {
-            int x0 = Math.Max(0, (int)Math.Round(area.UMin * width));
-            int x1 = Math.Min(width, (int)Math.Round(area.UMax * width));
-            int y0 = Math.Max(0, (int)Math.Round(area.VMin * height));
-            int y1 = Math.Min(height, (int)Math.Round(area.VMax * height));
+            var (x0, x1, y0, y1) = Pixels(area, width, height);
             if (x1 <= x0 || y1 <= y0)
             {
                 return;
@@ -73,6 +70,30 @@ namespace CarRacer.Core.Art
                 }
             }
         }
+
+        /// <summary>
+        /// Sets how glossy each pixel of <paramref name="rgba"/> is, in its alpha, which the car's specular shader reads:
+        /// <paramref name="paint"/> for <paramref name="area"/>, the bodywork, and <paramref name="trim"/> for the rest
+        /// of the palette, which is tyres, glass, lights and the like.
+        /// </summary>
+        public static void Gloss(byte[] rgba, int width, int height, UvRect area, byte paint, byte trim)
+        {
+            var (x0, x1, y0, y1) = Pixels(area, width, height);
+            for (int y = 0; y < height; y++)
+            {
+                for (int x = 0; x < width; x++)
+                {
+                    rgba[(y * width + x) * 4 + 3] = x >= x0 && x < x1 && y >= y0 && y < y1 ? paint : trim;
+                }
+            }
+        }
+
+        /// <summary>The columns and rows <paramref name="area"/> covers, ends excluded, clamped to the texture.</summary>
+        private static (int X0, int X1, int Y0, int Y1) Pixels(UvRect area, int width, int height) => (
+            Math.Max(0, (int)Math.Round(area.UMin * width)),
+            Math.Min(width, (int)Math.Round(area.UMax * width)),
+            Math.Max(0, (int)Math.Round(area.VMin * height)),
+            Math.Min(height, (int)Math.Round(area.VMax * height)));
 
         private static double Luma(byte[] rgba, int i) => 0.299 * rgba[i] + 0.587 * rgba[i + 1] + 0.114 * rgba[i + 2];
 
