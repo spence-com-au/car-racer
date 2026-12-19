@@ -6,10 +6,10 @@ namespace CarRacer.Core.Art
 {
     /// <summary>
     /// The silly vehicles (design doc §11): with the host's Vehicles rule on, every car is drawn as a golf buggy, an
-    /// army tank, a semi trailer or a toilet instead of its garage body, painted in its player's colour. Which one is
-    /// dealt from the player and their garage body, so every phone draws the same without being told, and changing car
-    /// in the lobby changes vehicle. Each has its own handling ratings and <see cref="CarModel.Weight"/>: the buggy is
-    /// nimble and gets knocked about, the tank shrugs off bumps and blasts, and the semi and the toilet sit between
+    /// army tank, a semi trailer, a toilet or a bus instead of its garage body, painted in its player's colour. Which
+    /// one is dealt from the player and their garage body, so every phone draws the same without being told, and
+    /// changing car in the lobby changes vehicle. Each has its own handling ratings and <see cref="CarModel.Weight"/>:
+    /// the buggy is nimble and gets knocked about, the tank shrugs off bumps and blasts, and the rest sit between
     /// them. They are built in code from boxes and cylinders, each face one flat cell of the cars' shared palette, to
     /// real sizes rather than the garage bodies' common length.
     /// </summary>
@@ -46,7 +46,10 @@ namespace CarRacer.Core.Art
             "toilet", Paint, 1f, new CarStats(topSpeed: 3, steering: 4, acceleration: 2), "Toilet", BuildToilet,
             weight: 1.2f);
 
-        public static readonly CarModel[] All = { GolfBuggy, ArmyTank, SemiTrailer, Toilet };
+        public static readonly CarModel Bus = new CarModel(
+            "bus", Paint, 1f, new CarStats(topSpeed: 4, steering: 2, acceleration: 3), "Bus", BuildBus, weight: 2.5f);
+
+        public static readonly CarModel[] All = { GolfBuggy, ArmyTank, SemiTrailer, Toilet, Bus };
 
         /// <summary>
         /// The vehicle dealt to <paramref name="playerId"/> driving garage body <paramref name="bodyIndex"/>.
@@ -182,6 +185,37 @@ namespace CarRacer.Core.Art
             model.Cylinder(new Vec3(0f, 0.94f, 0.79f), new Vec3(0f, 0.99f, 0.76f), 0.17f, Steel);
             model.Cylinder(new Vec3(0f, 0.3f, -0.95f), new Vec3(0f, 0.42f, -0.95f), 0.13f, Red);
             model.Cylinder(new Vec3(0f, 0.42f, -0.95f), new Vec3(0f, 1.2f, -1.1f), 0.035f, Seat);
+            return model.Finish();
+        }
+
+        /// <summary>
+        /// A single-decker city bus, squashed to the semi's height so the chase camera still sees over it: windows all
+        /// round, a white roof, a door on the kerb side and a destination sign over the windscreen.
+        /// </summary>
+        private static ObjModel BuildBus()
+        {
+            var model = new Blocks();
+            model.Box(new Vec3(-0.8f, 0.25f, -2.5f), new Vec3(0.8f, 0.95f, 2.5f), PaintDark, PaintLight);
+            model.Box(new Vec3(-0.78f, 0.95f, -2.46f), new Vec3(0.78f, 1.38f, 2.46f), Glass);
+            model.Box(new Vec3(-0.8f, 1.38f, -2.5f), new Vec3(0.8f, 1.55f, 2.5f), PaintDark, White);
+            model.Box(new Vec3(-0.5f, 1.4f, 2.5f), new Vec3(0.5f, 1.52f, 2.53f), Tyre);
+            model.Box(new Vec3(-0.81f, 0.3f, 1.8f), new Vec3(-0.79f, 1.38f, 2.4f), Glass);
+            foreach (float z in new[] { -1.65f, -0.85f, -0.05f, 0.75f })
+            {
+                model.Box(new Vec3(-0.8f, 0.95f, z), new Vec3(0.8f, 1.38f, z + 0.1f), PaintDark);
+            }
+
+            foreach (float side in new[] { -1f, 1f })
+            {
+                model.Box(new Vec3(side * 0.42f, 0.5f, 2.5f), new Vec3(side * 0.66f, 0.62f, 2.53f), White);
+                foreach (float z in new[] { -1.55f, 1.3f })
+                {
+                    model.Cylinder(new Vec3(side * 0.6f, 0.32f, z), new Vec3(side * 0.82f, 0.32f, z), 0.32f, Tyre);
+                }
+            }
+
+            model.Box(new Vec3(-0.78f, 0.25f, 2.5f), new Vec3(0.78f, 0.4f, 2.58f), Chrome);
+            model.Box(new Vec3(-0.78f, 0.25f, -2.58f), new Vec3(0.78f, 0.4f, -2.5f), Chrome);
             return model.Finish();
         }
 

@@ -57,8 +57,8 @@ namespace CarRacer.Core.Race
         public bool Gorillas { get; }
 
         /// <summary>
-        /// Every car is a golf buggy, an army tank, a semi trailer or a toilet instead of its garage body (design doc
-        /// §11; not Monster Jam).
+        /// Every car is a golf buggy, an army tank, a semi trailer, a toilet or a bus instead of its garage body
+        /// (design doc §11; not Monster Jam).
         /// </summary>
         public bool SillyVehicles { get; }
 

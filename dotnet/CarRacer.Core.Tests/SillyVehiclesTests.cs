@@ -21,16 +21,17 @@ namespace CarRacer.Core.Tests
         }
 
         [Fact]
-        public void TheGolfBuggyArmyTankSemiTrailerAndToiletAreDealtRoundTheLobby()
+        public void TheSillyVehiclesAreDealtRoundTheLobby()
         {
             var names = SillyVehicles.All.Select(CarModels.DisplayName);
-            Assert.Equal(new[] { "Golf buggy", "Army tank", "Semi trailer", "Toilet" }, names);
+            Assert.Equal(new[] { "Golf buggy", "Army tank", "Semi trailer", "Toilet", "Bus" }, names);
 
             // Players on the same garage car get different vehicles, and changing car changes vehicle.
-            Assert.Equal(4, Enumerable.Range(0, 4).Select(id => SillyVehicles.For(id, 5)).Distinct().Count());
+            int count = SillyVehicles.All.Length;
+            Assert.Equal(count, Enumerable.Range(0, count).Select(id => SillyVehicles.For(id, 5)).Distinct().Count());
             Assert.NotSame(SillyVehicles.For(2, 5), SillyVehicles.For(2, 6));
             Assert.Same(SillyVehicles.For(2, 5), SillyVehicles.For(2, 5));
-            Assert.Same(SillyVehicles.For(200, 11), SillyVehicles.All[(200 + 11) % 4]);
+            Assert.Same(SillyVehicles.For(200, 11), SillyVehicles.All[(200 + 11) % count]);
         }
 
         [Fact]
