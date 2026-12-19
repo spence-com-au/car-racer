@@ -482,7 +482,8 @@ namespace CarRacer.Tests
 
         /// <summary>
         /// Asserts that only track <paramref name="drawn"/> has its road, walls and scenery drawn, that every
-        /// track's grass is drawn, and that every track's road and walls still collide.
+        /// track's road, walls and ground collide, and that the grass under them all is drawn while each track's own
+        /// ground is not.
         /// </summary>
         private void AssertOnlyTrackDrawn(int drawn)
         {
@@ -507,9 +508,13 @@ namespace CarRacer.Tests
                     Assert.IsTrue(solid, $"{collider.name} collides");
                 }
 
-                var grass = _screen.transform.Find(name + " ground").GetComponent<Renderer>();
-                Assert.IsTrue(IsDrawn(grass), $"{name} grass is drawn");
+                var ground = _screen.transform.Find(name + " ground");
+                Assert.IsFalse(IsDrawn(ground.GetComponent<Renderer>()), $"{name} ground is drawn");
+                Assert.IsTrue(ground.GetComponent<Collider>().enabled, $"{name} ground collides");
             }
+
+            var grass = _screen.transform.Find("World ground").GetComponent<Renderer>();
+            Assert.IsTrue(IsDrawn(grass), "the grass under every track is drawn");
         }
 
         private static bool IsDrawn(Renderer renderer) => renderer.enabled && renderer.gameObject.activeInHierarchy;

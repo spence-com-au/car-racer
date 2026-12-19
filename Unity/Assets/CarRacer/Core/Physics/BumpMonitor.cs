@@ -51,12 +51,24 @@ namespace CarRacer.Core.Physics
         public CarBody Body => new CarBody(Position, Velocity, Mass, Heading, Footprint);
     }
 
-    /// <summary>A bump this phone's car takes: push and turn itself by <see cref="Self"/>, and tell the other phone with <see cref="Fallback"/>.</summary>
+    /// <summary>
+    /// A bump this phone's car takes: push and turn itself by <see cref="Self"/>, move itself by
+    /// <see cref="Separation"/>, and tell the other phone with <see cref="Fallback"/>.
+    /// </summary>
     public struct Bump
     {
         public byte OtherPlayerId;
         public BumpResponse Self;
         public HitMessage Fallback;
+
+        /// <summary>How far to move this car out of the other, which it overlaps.</summary>
+        public Vec3 Separation;
+
+        /// <summary>
+        /// The cars were already touching, or are touching without closing, so <see cref="Self"/> only leans this car
+        /// on the other: no bump to feel or be damaged by, and no <see cref="Fallback"/>.
+        /// </summary>
+        public bool Leaning;
     }
 
     /// <summary>
@@ -66,7 +78,8 @@ namespace CarRacer.Core.Physics
     /// <see cref="BumpResolver"/>, whose push is antisymmetric, so the other car's own monitor pushes
     /// it the opposite way when it sees the same contact. A <see cref="HitMessage"/> carries the
     /// other car's share in case its phone missed the contact. <see cref="HitDeduplicator"/> makes
-    /// sure each bump moves a car only once either way.
+    /// sure each contact bumps a car only once either way; while the cars stay in touch they lean on
+    /// each other instead, and every step they overlap they are moved apart.
     /// </summary>
     public sealed class BumpMonitor
     {
@@ -79,6 +92,13 @@ namespace CarRacer.Core.Physics
         /// as much less as it is moved less.
         /// </summary>
         public const float ReducedMass = CarMass / 2f;
+
+        /// <summary>
+        /// The hardest push a fallback bump can carry, per unit of the two cars' reduced mass: what two garage cars
+        /// meeting head on at about 17 m/s give each other. A modified phone can push a car no harder, and a harder hit
+        /// this phone missed for itself arrives only that hard (design doc §2.2).
+        /// </summary>
+        public const float MaxFallbackPerMass = 25f;
 
         /// <summary>
         /// How far from this car on the ground plane another car can be, as this phone last saw it, and still have its
@@ -101,7 +121,7 @@ namespace CarRacer.Core.Physics
 
         /// <summary>
         /// The other cars within <see cref="FallbackReach"/> at the last <see cref="Step"/>, each with the reduced mass
-        /// of it and this car, which a bump between them is clamped per unit of.
+        /// of it and this car, which a fallback bump between them is clamped per unit of.
         /// </summary>
         private readonly Dictionary<byte, float> _withinReach = new Dictionary<byte, float>();
 
@@ -115,7 +135,7 @@ namespace CarRacer.Core.Physics
 
         /// <summary>
         /// Checks this car, <paramref name="self"/>, against the others, noting which are near enough for
-        /// <see cref="OnHit"/> to take their fallback bumps; appends a <see cref="Bump"/> for each new contact.
+        /// <see cref="OnHit"/> to take their fallback bumps; appends a <see cref="Bump"/> for each car it touches.
         /// </summary>
         public void Step(byte selfId, CarBody self, IReadOnlyList<OtherCar> others, long nowMs, List<Bump> bumps)
         {
@@ -128,36 +148,55 @@ namespace CarRacer.Core.Physics
                     _withinReach[otherCar.PlayerId] = BumpResolver.ReducedMass(self, other);
                 }
 
-                var response = BumpResolver.Resolve(self, other, _settings);
-                if (response.Impulse == Vec3.Zero || !_dedupe.TryApplyLocalContact(otherCar.PlayerId, nowMs))
+                var separation = BumpResolver.Separation(self, other, _settings);
+                if (separation == Vec3.Zero)
                 {
                     continue;
                 }
 
-                var theirs = BumpResolver.Resolve(other, self, _settings);
-                bumps.Add(new Bump
+                bool leaning = _dedupe.InContact(otherCar.PlayerId, nowMs);
+                var response = leaning
+                    ? BumpResolver.Lean(self, other, _settings)
+                    : BumpResolver.Resolve(self, other, _settings);
+
+                // Touching without closing starts no contact, so the bump comes when they do close.
+                bool bumped = !leaning && response.Impulse != Vec3.Zero;
+                if (leaning || bumped)
+                {
+                    _dedupe.Touch(otherCar.PlayerId, nowMs);
+                }
+
+                var bump = new Bump
                 {
                     OtherPlayerId = otherCar.PlayerId,
                     Self = response,
-                    Fallback = new HitMessage
+                    Separation = separation,
+                    Leaning = !bumped,
+                };
+                if (bumped)
+                {
+                    var theirs = BumpResolver.Resolve(other, self, _settings);
+                    bump.Fallback = new HitMessage
                     {
                         AttackerId = selfId,
                         TargetId = otherCar.PlayerId,
                         SentAtMs = nowMs,
                         Impulse = theirs.Impulse,
                         Spin = theirs.Spin,
-                    },
-                });
+                    };
+                }
+
+                bumps.Add(bump);
             }
         }
 
         /// <summary>
         /// A hit addressed to this car arrived. Returns true (with the push and turn to apply) unless its numbers are
-        /// not finite, or it is a car-to-car bump that this phone already applied from its own view, from a car that
+        /// not finite, or it is a car-to-car bump during a contact this phone already saw for itself, from a car that
         /// was not within <see cref="FallbackReach"/> at the last <see cref="Step"/>, or within
         /// <see cref="FallbackCooldownMs"/> of the last one this car took from it. Item hits always apply, and turn
-        /// nothing. A bump is clamped to what <see cref="BumpResolver"/> could have produced, because it comes from
-        /// another phone.
+        /// nothing. A bump is clamped to <see cref="MaxFallbackPerMass"/> and <see cref="BumpSettings.MaxSpin"/>,
+        /// because it comes from another phone.
         /// </summary>
         public bool OnHit(HitMessage hit, byte selfId, long nowMs, out BumpResponse response)
         {
@@ -192,7 +231,7 @@ namespace CarRacer.Core.Physics
 
         private Vec3 LimitBump(Vec3 impulse, float reducedMass)
         {
-            float maxHorizontal = _settings.MaxImpulsePerMass * reducedMass;
+            float maxHorizontal = MaxFallbackPerMass * reducedMass;
             Vec3 horizontal = impulse.Flattened;
             if (horizontal.Length > maxHorizontal)
             {

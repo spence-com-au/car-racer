@@ -102,13 +102,16 @@ Contact must feel instant and fair for both drivers, even though no single machi
    applies the result **only to its car**. The formula is antisymmetric on the ground plane, so the other car's monitor,
    on its own phone or the same one, computes the equal and opposite push for that car from its own view. In the common
    case no message is needed.
-   - **Where they touch:** a swept separating-axis test picks the face they met on (the axis they began overlapping on
-     most recently), and the contact point is halfway into the overlap of the two cars' edges there.
-   - **Push:** a rigid-body impulse at that point: (1 + restitution) × the cars' centres' approach speed along the face
-     × exaggeration (arcade), divided by the sum of each car's 1/m and how hard it is to turn about that point, then
-     clamped between a minimum and a maximum × reduced mass, plus a small equal upward "pop". m is each car's weight
-     (§11), which every phone knows, with each car's footprint, from the roster and the event's rules, so both size the
-     bump alike.
+   - **Where they touch:** for a bump, a swept separating-axis test picks the face they met on (the axis they began
+     overlapping on most recently); while they stay in touch, it is the side they overlap least on. The contact point is
+     halfway into the overlap of the two cars' edges there.
+   - **Push:** a rigid-body impulse at that point. Its first part just stops the cars' centres closing along the face:
+     their approach speed, divided by the sum of each car's 1/m and how hard it is to turn about that point. The rest,
+     the bounce, makes the whole (1 + restitution) × exaggeration times that, with restitution 0.5 and exaggeration 1
+     for cars, so two garage cars part at half the speed they met at; it is kept between a minimum and a maximum ×
+     reduced mass, so they part at 0.9 to 15 m/s (`BumpSettings`). However hard they meet, a bump stops them closing;
+     only the bounce is limited. A small equal upward "pop" goes with it. m is each car's weight (§11), which every
+     phone knows, with each car's footprint, from the roster and the event's rules, so both size the bump alike.
    - **Turn:** the push also turns each car by arm × push ÷ (mass × `BumpSettings.YawInertia` ×
      `Footprint.TurnResistance`, which is 1 for a garage car and grows with the square of a bigger footprint's size), at
      most `BumpSettings.MaxSpin` (5 rad/s), so the two turns keep angular momentum. Running into one corner of a car's
@@ -116,14 +119,29 @@ Contact must feel instant and fair for both drivers, even though no single machi
      turns neither car. The turn goes into `CarState.KnockYawRate`, which turns the car's heading but not its momentum,
      so it slides off its line; it dies away (`CarTuning.KnockYawDecay`) and loosens the tyres toward drift grip while
      it lasts (`CarTuning.KnockLooseYawRate`), so the driver can catch it with the steering.
+   - **Staying in touch:** a contact lasts while the cars keep touching, and until they have been apart for **250 ms**
+     (`HitDeduplicator`), so a scrape or a shove that has them parting and meeting again is still one contact. Only its
+     first touch is a bump, with its crunch, buzz, damage and fallback. After that they **lean** on each other
+     (`BumpResolver.Lean`): each step, just enough push to stop them closing, with its turn but no bounce or pop, and at
+     most `BumpSettings.MaxLeanPerMass` × reduced mass, more than an engine or a boost pushes with. So a car that keeps
+     its foot down shoves the other along, and two scraping alongside each other rub instead of rattling off each other.
+     Touching without closing starts no contact, so the bump comes when they do close.
+   - **Separation:** every step two cars overlap, each is moved its share by weight of half the overlap
+     (`BumpSettings.OverlapCorrection`), across the side they overlap least on, the shortest way out
+     (`BumpResolver.Separation`; a squashed car stays put), even if they are closing along another. A step catches a
+     fast head-on deep into each other, and they come apart within a few steps instead of staying inside each other.
+   - **A remote car reacts late:** this phone sees another phone's car take its share of a bump only when its next state
+     arrives, so until then this phone's car leans on it as if it hadn't, and two cars on different phones part a little
+     faster than two that one phone simulates.
 3. **Fallback:** if A detects contact that B might miss because of timing, A sends `HitMessage` with the push and turn
-   for B (the turn since protocol 32); only a car on another phone needs one. B applies it unless it already handled
-   contact with A in the last **100 ms** (`HitDeduplicator`), so contacts are neither missed nor doubled. B clamps the
-   push to the same max × reduced mass (and matching pop) and the turn to the same `MaxSpin`, drops a non-finite one,
-   ignores one from a car it last saw more than **8 m** away (`BumpMonitor.FallbackReach`), and takes at most one from
-   the same car every **1.5 s** (`BumpMonitor.FallbackCooldownMs`), by when the hardest bump has worn off. So a modified
-   phone can't fling other cars off the map or spin them round and round, from afar or by bumping over and over. The
-   cost is a second contact with the same car within 1.5 s that B also missed, which only A's car then feels.
+   for B (the turn since protocol 32); only a car on another phone needs one. B applies it unless it is already in
+   contact with A (`HitDeduplicator`), so contacts are neither missed nor doubled. B clamps the push to
+   `BumpMonitor.MaxFallbackPerMass` (25) × reduced mass, what two garage cars meeting head on at about 17 m/s give each
+   other (and a matching pop), and the turn to the same `MaxSpin`, drops a non-finite one, ignores one from a car it
+   last saw more than **8 m** away (`BumpMonitor.FallbackReach`), and takes at most one from the same car every **1.5
+   s** (`BumpMonitor.FallbackCooldownMs`), by when the hardest bump has worn off. So a modified phone can't fling other
+   cars off the map or spin them round and round, from afar or by bumping over and over. The cost is a second contact
+   with the same car within 1.5 s that B also missed, which only A's car then feels.
 4. Feel helpers that hide small disagreements: slightly larger contact footprints than the drawn cars, a short wobble or
    spin-out, crunch sound scaled by impact, screen shake, and haptics.
 
@@ -697,11 +715,11 @@ looks like an item box), **Seeker** (hunts the leader) and **Nails** (a dropped 
   - **Ridge Run** (`ridge`, ~565 m): a steady climb to a tight hairpin 9 m up, along the top, and down a run of esses to
     a sweeping finish. Each track has its own tune (credits).
   - Both cups race every track, so a new track joins them (a test enforces it).
-- **In the scene** (`TrackCatalog`): every track is built at once, each moved to its own patch of grass clear of the
-  others and of the arenas. The host picks the track in the lobby (remembered); the countdown carries its index
-  (protocol 10) and everyone lines up on that track's grid. Each phone's checkpoint detector, its bots' drivers and the
-  mini-map switch with it. The item box list holds every track's boxes and the Battle bowl's; each event only reaches
-  its own.
+- **In the scene** (`TrackCatalog`): every track is built at once, each moved to its own patch of ground clear of the
+  others and of the arenas, and one grass grid covers them all (§13 Art). The host picks the track in the lobby
+  (remembered); the countdown carries its index (protocol 10) and everyone lines up on that track's grid. Each phone's
+  checkpoint detector, its bots' drivers and the mini-map switch with it. The item box list holds every track's boxes
+  and the Battle bowl's; each event only reaches its own.
 - **Ramps and boosts** (`RampsAndBoosts`, the Ramps rule in §11): each track works out where its ramps and boost pads go
   from its own geometry, the same every time. A **ramp** (5 m wide, rising 1 m over 5.5 m, in the middle of the road)
   needs a flat, straight run-up and 24 m of straight-ish road to land on, clear of the grid, the item box rows and any
@@ -765,6 +783,12 @@ looks like an item box), **Seeker** (hunts the leader) and **Nails** (a dropped 
     their meshes face the road only; the road and grass cast none. The pit lane is asphalt and barrier too, mapped the
     same way, with its service box painted flat yellow. Arenas, ramps, scenery and items keep flat colours, lit by the
     same sky.
+  - **The ground** (`TrackCatalog.WorldGround`, `GroundMeshBuilder`): one grass grid under the whole scene, reaching as
+    far past every track's ground and every arena's as the cameras see (600 m), so wherever the camera is the grass runs
+    into the haze rather than ending where a track's or arena's own ground does. Each track's own patch is only a
+    collider, at the grass's height, and arenas draw their own floors on top. Phones work the haze out at each vertex,
+    so the grid's cells are at most 30 m across: across a bigger triangle the grass by the camera would take on the haze
+    of its far corners. It is 82 by 87 cells, under 15,000 triangles. The Sumo catch floor still floats 10 m above it.
   - **Cars** are Kenney's race car (`CarModels`), read from its OBJ in `Resources/Models` by the game itself
     (`ObjModel`, mirroring x for Unity) rather than a model importer, so nothing depends on import settings or the
     pipeline's default shader. The kit's cars share one palette texture; each player's copy has the bodywork's strip of
@@ -818,8 +842,8 @@ looks like an item box), **Seeker** (hunts the leader) and **Nails** (a dropped 
   MSAA, soft shadows to 80 m). The resolution is URP's render scale, so the UI stays at the screen's own. An
   unrecognised GPU goes by memory. The main menu's Graphics button cycles auto / Low / Medium / High (remembered).
 - **Only the current track is drawn.** Every track is built at once, and the 600 m view would otherwise draw all of
-  them; the others' road, walls and scenery are hidden (colliders kept) until racing moves there. Their grass stays, so
-  the world doesn't end at the track's edge.
+  them; the others' road, walls and scenery are hidden (colliders kept) until racing moves there. The grass under them
+  all stays.
 - **Low quality keeps half the trees** (`QualitySettingsValues.TreeShare`): every other tree that higher levels place,
   in the same spots. Takes effect the next time a track screen is built.
 - Worst-case benchmark: **Pixel 2 XL hosting 6 cars with items**, plus a 20-minute session for thermal throttling.
@@ -873,7 +897,7 @@ looks like an item box), **Seeker** (hunts the leader) and **Nails** (a dropped 
 | **M18: Monster Jam**                          | A fourth event type: monster trucks in a stunt stadium with ramps, scoring air time and crushes. Rules, scoring, messages (protocol 25), the truck model and bots; the stadium, truck handling and looks, stunt reporting, HUD and lobby.                                                                             |
 | **M19: TV viewer**                            | Cast the room to a Chromecast from a Linux server: a 2D broadcast view drawn on the server and streamed with ffmpeg to the Default Media Receiver, a Cast to TV button for the room leader, and optional TV music.                                                                                                    |
 | **M20: Silly settings**                       | Ramps and boost pads on the tracks (protocol 30), gorillas that smash hammers down on the road (protocol 31) and silly vehicles for cars (protocol 33), each silly setting a toggle of its own in the host's rules.                                                                                                   |
-| **M21: Realistic look**                       | Asphalt, grass and painted barrier textures drawn in code in place of flat colours, under a procedural sky with haze and sun shadows by quality level. Then the move to the Universal Render Pipeline.                                                                                                                |
+| **M21: Realistic look**                       | Asphalt, grass and painted barrier textures drawn in code in place of flat colours, under a procedural sky with haze and sun shadows by quality level. Then grass under the whole scene, out to the haze, and the move to the Universal Render Pipeline.                                                              |
 | **M22: Pit stops**                            | A pit lane on every track, opened by a Pit stops rule: damage then mends only in the pits, where the crew stop the car and mend it, and bots pit when badly damaged (protocol 34).                                                                                                                                    |
 | **M23: Steering**                             | A gauge under the steering thumb and a steering sensitivity setting for the thumb's drag and the tilt.                                                                                                                                                                                                                |
 | Later                                         | A custom Cast receiver drawing the viewer on the TV.                                                                                                                                                                                                                                                                  |

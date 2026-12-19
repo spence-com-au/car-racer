@@ -19,6 +19,9 @@ namespace CarRacer.Core.Tests
         private void Step(Vec3 selfPos, Vec3 selfVel, long now, params OtherCar[] others) =>
             _monitor.Step(1, new CarBody(selfPos, selfVel, BumpMonitor.CarMass), others, now, _bumps);
 
+        /// <summary>The bumps so far that the car feels, rather than leaning on a car it is still touching.</summary>
+        private List<Bump> Felt => _bumps.Where(b => !b.Leaning).ToList();
+
         /// <summary>A physics step that sees car 2 close by but not touching (cars are 2.6 m long), so it misses the contact.</summary>
         private void StepJustMissing(long now) =>
             Step(Vec3.Zero, Vec3.Zero, now, new OtherCar(2, new Vec3(0f, 0f, 2.8f), Vec3.Zero));
@@ -93,8 +96,14 @@ namespace CarRacer.Core.Tests
         public void CarsApartOrSeparatingDoNotBump()
         {
             Step(Vec3.Zero, new Vec3(0f, 0f, 10f), 1000, new OtherCar(2, new Vec3(0f, 0f, 2.8f), Vec3.Zero));
-            Step(Vec3.Zero, new Vec3(0f, 0f, -10f), 1000, new OtherCar(2, new Vec3(0f, 0f, 1.5f), Vec3.Zero));
             Assert.Empty(_bumps);
+
+            // Overlapping but parting, they are only moved apart.
+            Step(Vec3.Zero, new Vec3(0f, 0f, -10f), 1000, new OtherCar(2, new Vec3(0f, 0f, 1.5f), Vec3.Zero));
+            var bump = Assert.Single(_bumps);
+            Assert.True(bump.Leaning);
+            Assert.Equal(default, bump.Self);
+            Assert.True(bump.Separation.Z < 0f, "moved back out of the car ahead");
         }
 
         [Fact]
@@ -103,10 +112,32 @@ namespace CarRacer.Core.Tests
             var other = new OtherCar(2, new Vec3(0f, 0f, 1.8f), Vec3.Zero);
             Step(Vec3.Zero, new Vec3(0f, 0f, 10f), 1000, other);
             Step(Vec3.Zero, new Vec3(0f, 0f, 10f), 1020, other); // next physics step, still overlapping
-            Assert.Single(_bumps);
+            Assert.Single(Felt);
+            var leaning = _bumps[1];
+            Assert.True(leaning.Leaning);
+            Assert.True(leaning.Self.Impulse.Z < 0f, "leans back on the car ahead");
+            Assert.Equal(0f, leaning.Self.Impulse.Y);
+            Assert.Null(leaning.Fallback);
 
-            Step(Vec3.Zero, new Vec3(0f, 0f, 10f), 1000 + HitDeduplicator.DefaultWindowMs, other);
-            Assert.Equal(2, _bumps.Count);
+            // Still touching just within the window of last touching, it goes on leaning...
+            long touching = 1020 + HitDeduplicator.DefaultWindowMs - 1;
+            Step(Vec3.Zero, new Vec3(0f, 0f, 10f), touching, other);
+            Assert.Single(Felt);
+
+            // ...and once they have been apart that long, the next touch is a new bump.
+            Step(Vec3.Zero, new Vec3(0f, 0f, 10f), touching + HitDeduplicator.DefaultWindowMs, other);
+            Assert.Equal(2, Felt.Count);
+        }
+
+        [Fact]
+        public void TouchingWithoutClosingStartsNoContact()
+        {
+            var other = new OtherCar(2, new Vec3(0f, 0f, 1.8f), Vec3.Zero);
+            Step(Vec3.Zero, Vec3.Zero, 1000, other);
+            Assert.Empty(Felt);
+
+            Step(Vec3.Zero, new Vec3(0f, 0f, 10f), 1020, other);
+            Assert.Single(Felt);
         }
 
         [Fact]
@@ -135,19 +166,19 @@ namespace CarRacer.Core.Tests
             Assert.True(_monitor.OnHit(fromOther, 1, 1040, out var response));
             Assert.Equal(fromOther.Impulse, response.Impulse);
 
-            // ...and then this phone's own late view of the same contact doesn't push again.
+            // ...and then this phone's own late view of the same contact doesn't bump again.
             Step(Vec3.Zero, new Vec3(0f, 0f, 10f), 1060, new OtherCar(2, new Vec3(0f, 0f, 1.8f), Vec3.Zero));
-            Assert.Empty(_bumps);
+            Assert.Empty(Felt);
         }
 
         [Theory]
         [InlineData(1f, 1f)]
         [InlineData(3f, 3f)]
         [InlineData(0.6f, 3f)]
-        public void AFallbackHitIsClampedToWhatABumpBetweenTheTwoCarsCouldProduce(float selfMass, float otherMass)
+        public void AFallbackHitIsClampedToTheHardestOneCanCarry(float selfMass, float otherMass)
         {
             var settings = new BumpSettings();
-            float maxHorizontal = settings.MaxImpulsePerMass / (1f / selfMass + 1f / otherMass);
+            float maxHorizontal = BumpMonitor.MaxFallbackPerMass / (1f / selfMass + 1f / otherMass);
             var forged = new HitMessage { AttackerId = 2, TargetId = 1, Impulse = new Vec3(3e4f, 1e4f, -4e4f), Spin = -900f };
 
             var near = new OtherCar(2, new Vec3(0f, 0f, 2.8f), Vec3.Zero, mass: otherMass);
@@ -163,8 +194,9 @@ namespace CarRacer.Core.Tests
         [Fact]
         public void AnHonestFallbackHitIsNotClamped()
         {
-            var self = new CarBody(Vec3.Zero, new Vec3(0f, 0f, 40f));
-            var other = new CarBody(new Vec3(0.9f, 0f, 2.4f), new Vec3(0f, 0f, -40f));
+            // Meeting at 16 m/s, a little off the middle of each car.
+            var self = new CarBody(Vec3.Zero, new Vec3(0f, 0f, 8f));
+            var other = new CarBody(new Vec3(0.9f, 0f, 2.4f), new Vec3(0f, 0f, -8f));
             var bump = BumpResolver.Resolve(self, other, new BumpSettings());
             var honest = new HitMessage { AttackerId = 2, TargetId = 1, Impulse = bump.Impulse, Spin = bump.Spin };
 
@@ -219,20 +251,22 @@ namespace CarRacer.Core.Tests
             // A hit this phone had already seen for itself doesn't start the cooldown.
             Step(Vec3.Zero, new Vec3(0f, 0f, 10f), 1000, new OtherCar(2, new Vec3(0f, 0f, 1.8f), Vec3.Zero));
             Assert.False(_monitor.OnHit(fromTwo, 1, 1040, out _));
-            Step(Vec3.Zero, Vec3.Zero, 1200, new OtherCar(2, new Vec3(0f, 0f, 2.8f), Vec3.Zero), three);
-            Assert.True(_monitor.OnHit(fromTwo, 1, 1200, out _));
+            const long apart = 1000 + HitDeduplicator.DefaultWindowMs;
+            Step(Vec3.Zero, Vec3.Zero, apart, new OtherCar(2, new Vec3(0f, 0f, 2.8f), Vec3.Zero), three);
+            Assert.True(_monitor.OnHit(fromTwo, 1, apart, out _));
 
             // Past the dedupe window but within the cooldown, car 2's next is dropped; car 3 has a cooldown of its own.
-            Assert.False(_monitor.OnHit(fromTwo, 1, 1300, out _));
-            Assert.True(_monitor.OnHit(fromThree, 1, 1300, out _));
+            const long later = apart + HitDeduplicator.DefaultWindowMs;
+            Assert.False(_monitor.OnHit(fromTwo, 1, later, out _));
+            Assert.True(_monitor.OnHit(fromThree, 1, later, out _));
 
             // The dropped one didn't open a dedupe window, so this phone's own view of that contact still applies.
-            Step(Vec3.Zero, new Vec3(0f, 0f, 10f), 1320, new OtherCar(2, new Vec3(0f, 0f, 1.8f), Vec3.Zero));
-            Assert.Equal(2, _bumps.Count);
+            Step(Vec3.Zero, new Vec3(0f, 0f, 10f), later + 20, new OtherCar(2, new Vec3(0f, 0f, 1.8f), Vec3.Zero));
+            Assert.Equal(2, Felt.Count);
 
-            StepJustMissing(1200 + BumpMonitor.FallbackCooldownMs - 1);
-            Assert.False(_monitor.OnHit(fromTwo, 1, 1200 + BumpMonitor.FallbackCooldownMs - 1, out _));
-            Assert.True(_monitor.OnHit(fromTwo, 1, 1200 + BumpMonitor.FallbackCooldownMs, out _));
+            StepJustMissing(apart + BumpMonitor.FallbackCooldownMs - 1);
+            Assert.False(_monitor.OnHit(fromTwo, 1, apart + BumpMonitor.FallbackCooldownMs - 1, out _));
+            Assert.True(_monitor.OnHit(fromTwo, 1, apart + BumpMonitor.FallbackCooldownMs, out _));
         }
 
         [Fact]
@@ -244,7 +278,7 @@ namespace CarRacer.Core.Tests
             var settings = new BumpSettings();
             var state = new CarState { Velocity = new Vec3(0f, 0f, tuning.MaxSpeed) };
             var forged = new HitMessage { AttackerId = 2, TargetId = 1, Impulse = new Vec3(0f, 0f, 1e4f), Spin = 1e4f };
-            float hardest = settings.MaxImpulsePerMass * BumpMonitor.ReducedMass / BumpMonitor.CarMass;
+            float hardest = BumpMonitor.MaxFallbackPerMass * BumpMonitor.ReducedMass / BumpMonitor.CarMass;
             const long stepMs = 20;
             float fastest = 0f;
             float fastestTurn = 0f;
