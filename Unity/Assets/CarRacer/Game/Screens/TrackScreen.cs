@@ -188,13 +188,12 @@ namespace CarRacer.Game.Screens
             // grass stays drawn so the world doesn't end at this track's edge.
             var drawn = new GameObject(name).transform;
             drawn.SetParent(transform, false);
-            float wallHeight = layout.Definition.WallHeight;
-            var meshes = RoadMeshBuilder.Build(layout.Spline, wallHeight);
+            var meshes = RoadMeshBuilder.Build(layout.Spline, layout.Definition.WallHeight);
             AddSurface(drawn, name + " road", meshes.Road, TrackSurfaces.Road(), ShadowCastingMode.Off);
 
             // Each wall is one-sided, facing the road; it shades the road only if its back casts too.
-            AddSurface(drawn, name + " left wall", meshes.LeftWall, TrackSurfaces.Wall(wallHeight), ShadowCastingMode.TwoSided);
-            AddSurface(drawn, name + " right wall", meshes.RightWall, TrackSurfaces.Wall(wallHeight), ShadowCastingMode.TwoSided);
+            AddSurface(drawn, name + " left wall", meshes.LeftWall, TrackSurfaces.Wall(), ShadowCastingMode.TwoSided);
+            AddSurface(drawn, name + " right wall", meshes.RightWall, TrackSurfaces.Wall(), ShadowCastingMode.TwoSided);
             var scenery = new List<Mesh>();
             TrackDressing.Build(drawn, layout, name, scenery);
             _owned.AddRange(scenery);

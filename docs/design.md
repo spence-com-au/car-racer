@@ -680,8 +680,10 @@ looks like an item box) and **Seeker** (hunts the leader).
     0.35 m in from each edge; grass with lush, paler and dry patches, repeating every 12 m; and walls of 2 m concrete
     blocks painted red and white, weathered, with road grime at the foot. They are mipmapped and filtered at grazing
     angles (4× anisotropic), and drawn once a launch, the first time a track screen opens (about 0.15 s on a desktop).
-    The walls cast shadows from both sides, since their meshes face the road only; the road and grass cast none. Arenas,
-    ramps, scenery and items keep flat colours, lit by the same sky.
+    `RoadMeshBuilder` stretches the road's and walls' texture coordinates by under half a tile a lap, so a lap holds a
+    whole number of tiles and they meet at the start line without a seam. The walls cast shadows from both sides, since
+    their meshes face the road only; the road and grass cast none. Arenas, ramps, scenery and items keep flat colours,
+    lit by the same sky.
   - **Cars** are Kenney's race car (`CarModels`), read from its OBJ in `Resources/Models` by the game itself
     (`ObjModel`, mirroring x for Unity) rather than a model importer, so nothing depends on import settings or the
     pipeline's default shader. The kit's cars share one palette texture; each player's copy has the bodywork's strip of

@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using CarRacer.Core.Art;
 using UnityEngine;
 
@@ -11,12 +10,10 @@ namespace CarRacer.Game.Arenas
     /// </summary>
     public static class TrackSurfaces
     {
-        private const float BarrierBlockMetres = 2f;
         private const float GrassTileMetres = 12f;
 
-        private static readonly Dictionary<float, Material> Walls = new Dictionary<float, Material>();
         private static Material _road;
-        private static Texture2D _barrier;
+        private static Material _wall;
         private static Texture2D _grass;
 
         /// <summary>The road's asphalt, which <c>RoadMeshBuilder</c> maps across the road and a tile every road width along it.</summary>
@@ -32,25 +29,18 @@ namespace CarRacer.Game.Arenas
         }
 
         /// <summary>
-        /// The barrier for walls <paramref name="height"/> metres tall. <c>RoadMeshBuilder</c> maps a unit of u to each
-        /// wall height along the wall, and the texture holds two blocks.
+        /// The painted barrier, which <c>RoadMeshBuilder</c> maps up each wall and a tile, a red block and a white one,
+        /// every <c>RoadMeshBuilder.WallTileMetres</c> along it.
         /// </summary>
-        public static Material Wall(float height)
+        public static Material Wall()
         {
-            if (Walls.TryGetValue(height, out var wall) && wall != null)
+            if (_wall == null)
             {
-                return wall;
+                var barrier = Make("Barrier", SurfaceTextures.Barrier(), SurfaceTextures.BarrierWidth, SurfaceTextures.BarrierHeight);
+                _wall = SimpleMaterials.Textured(barrier);
             }
 
-            if (_barrier == null)
-            {
-                _barrier = Make("Barrier", SurfaceTextures.Barrier(), SurfaceTextures.BarrierWidth, SurfaceTextures.BarrierHeight);
-            }
-
-            wall = SimpleMaterials.Textured(_barrier);
-            wall.mainTextureScale = new Vector2(height / (2f * BarrierBlockMetres), 1f);
-            Walls[height] = wall;
-            return wall;
+            return _wall;
         }
 
         /// <summary>
