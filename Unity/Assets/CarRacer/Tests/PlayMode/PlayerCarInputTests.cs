@@ -37,12 +37,12 @@ namespace CarRacer.Tests
 
             PlayerCarInput.CycleSteeringSensitivity();
             yield return null;
-            Assert.AreEqual("Steering sensitivity: High", PlayerCarInput.SteeringSensitivityLabel);
+            Assert.AreEqual("Sensitivity: High", PlayerCarInput.SteeringSensitivityLabel);
             Assert.AreEqual(normal * SteeringSensitivity.FullLockScale(PlayerCarInput.SteeringSensitivityStep), input.Layout.SteerRange, 0.01f);
 
             PlayerCarInput.CycleSteeringSensitivity();
             yield return null;
-            Assert.AreEqual("Steering sensitivity: Low", PlayerCarInput.SteeringSensitivityLabel);
+            Assert.AreEqual("Sensitivity: Low", PlayerCarInput.SteeringSensitivityLabel);
             Assert.Greater(input.Layout.SteerRange, normal);
         }
 

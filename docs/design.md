@@ -306,10 +306,10 @@ performance readout.
   left or right; the centre is wherever the thumb first lands, and dragging past full lock drags it along. A **gauge**
   under the thumb shows the steering (`RaceHud`): a bar from full left lock to full right at the thumb's height, a tick
   at straight ahead, the steer filled in yellow once past the 6% dead zone, and a knob under the thumb.
-- **Steering sensitivity** (Settings, `SteeringSensitivity`): Low, Normal (the default) or High. For full lock the thumb
-  drags 0.8, 0.6 or 0.45 inches and, with tilt steering, the phone turns 40°, 30° or 22.5°; tilt's dead zone stays 3°.
-  Every step still reaches full lock, so none limits how hard the car turns, and a gamepad's stick is left alone, since
-  its full lock is the end of its travel. The choice is remembered.
+- **Steering sensitivity** (Settings, "Sensitivity" beside tilt steering; `SteeringSensitivity`): Low, Normal (the
+  default) or High. For full lock the thumb drags 0.8, 0.6 or 0.45 inches and, with tilt steering, the phone turns 40°,
+  30° or 22.5°; tilt's dead zone stays 3°. Every step still reaches full lock, so none limits how hard the car turns,
+  and a gamepad's stick is left alone, since its full lock is the end of its travel. The choice is remembered.
 - **Right half:** large **Drift** and **Brake/Reverse** buttons; item use is also on the right.
 - **Auto-accelerate on by default** (settings toggle).
 - **Tilt steering** is optional in settings (off by default; `TiltSteering`): turn the phone like a steering wheel, full

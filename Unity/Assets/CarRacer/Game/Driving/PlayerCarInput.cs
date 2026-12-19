@@ -59,8 +59,8 @@ namespace CarRacer.Game.Driving
             private set => Accessibility.Set(ref _steeringSensitivity, SteeringSensitivity.PreferenceKey, value);
         }
 
-        /// <summary>For the Settings button, e.g. "Steering sensitivity: Normal".</summary>
-        public static string SteeringSensitivityLabel => $"Steering sensitivity: {SteeringSensitivity.Name(SteeringSensitivityStep)}";
+        /// <summary>For the Settings button beside tilt steering, e.g. "Sensitivity: Normal": short enough for half a row.</summary>
+        public static string SteeringSensitivityLabel => $"Sensitivity: {SteeringSensitivity.Name(SteeringSensitivityStep)}";
 
         public static void CycleSteeringSensitivity() => SteeringSensitivityStep = SteeringSensitivity.Next(SteeringSensitivityStep);
 

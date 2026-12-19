@@ -338,7 +338,7 @@ namespace CarRacer.Game.Menu
             panel.Add(UiKit.EvenRow(
                 Setting(DrivingTipsPanel.Label, () => DrivingTipsPanel.Seen = !DrivingTipsPanel.Seen),
                 UiKit.Button("Accessibility", () => GoTo(Page.Accessibility))));
-            panel.Add(UiKit.Hint("Higher steering sensitivity reaches full lock with a shorter drag or less tilt. With tilt steering on, turn the phone like a steering wheel; the steering thumb can still steer."));
+            panel.Add(UiKit.Hint("Sensitivity sets how far you drag, or tilt, for full steering lock; High needs the least. With tilt steering on, turn the phone like a steering wheel; the steering thumb can still steer."));
         }
 
         /// <summary>The accessibility options (design doc §5, §6, §11); each applies at once and is remembered.</summary>
