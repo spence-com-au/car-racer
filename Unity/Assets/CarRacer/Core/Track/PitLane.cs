@@ -36,9 +36,6 @@ namespace CarRacer.Core.Track
         /// <summary>A lane needs room for both mouths and the box between them.</summary>
         public const float MinLength = 2f * MouthLength + BoxLength;
 
-        /// <summary>The lane's speed limit in m/s (about 43 km/h), which every car in it is held to.</summary>
-        public const float SpeedLimit = 12f;
-
         /// <summary>
         /// The lane never dips below this height, so the scene's grass (just under it) never covers it, even where the
         /// road's edge beside it does.
