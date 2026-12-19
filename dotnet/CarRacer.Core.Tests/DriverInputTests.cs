@@ -160,6 +160,38 @@ namespace CarRacer.Core.Tests
         }
 
         [Fact]
+        public void TheGaugeCentresWhereTheThumbLandsAndFollowsTheThumb()
+        {
+            Frame(Touch(1, 400f, 300f, TouchStage.Began));
+            Assert.Equal(400f, _controls.SteeringCentre);
+            Assert.Equal(new Vec2(400f, 300f), _controls.SteeringThumb);
+
+            // Straight ahead stays put within full lock; the thumb is tracked up and down as well as across.
+            var controls = Frame(Touch(1, 400f + Layout.SteerRange / 2f, 360f));
+            Assert.Equal(400f, _controls.SteeringCentre);
+            Assert.Equal(new Vec2(400f + Layout.SteerRange / 2f, 360f), _controls.SteeringThumb);
+            Assert.Equal(controls.Steer, _controls.Steer);
+        }
+
+        [Fact]
+        public void TheGaugeCentreIsDraggedAlongPastFullLock()
+        {
+            Frame(Touch(1, 400f, 300f, TouchStage.Began));
+            Frame(Touch(1, 400f - 3f * Layout.SteerRange, 300f));
+            Assert.Equal(400f - 2f * Layout.SteerRange, _controls.SteeringCentre, 3);
+            Assert.Equal(-1f, _controls.Steer);
+        }
+
+        [Fact]
+        public void TheGaugeFollowsOnlyTheSteeringThumb()
+        {
+            Frame(Touch(1, 400f, 300f, TouchStage.Began), At(2, Layout.BrakeCentre, TouchStage.Began));
+            Frame(Touch(1, 420f, 310f), At(2, Layout.DriftCentre));
+            Assert.Equal(new Vec2(420f, 310f), _controls.SteeringThumb);
+            Assert.Equal(400f, _controls.SteeringCentre);
+        }
+
+        [Fact]
         public void ButtonsWorkAlongsideSteering()
         {
             Frame(Touch(1, 400f, 300f, TouchStage.Began), At(2, Layout.DriftCentre, TouchStage.Began));

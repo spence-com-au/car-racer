@@ -18,11 +18,11 @@ namespace CarRacer.Game.Screens
 {
     /// <summary>
     /// The driving HUD (design doc §5, §6), on a UI Toolkit layer under the session screens: the
-    /// touch controls, a drift charge meter, the "Wrong way!" warning, a mini-map with a dot for
-    /// every car, arrows at the screen's edge for cars behind or beside you, a warning when a
-    /// Missile is chasing you, and a top bar with the speed, Back and quick toggles. Shapes are
-    /// drawn with the vector painter on one full-screen canvas, repainted every frame; text is
-    /// labels. Works alone and in a session.
+    /// touch controls and the steering thumb's gauge, a drift charge meter, the "Wrong way!"
+    /// warning, a mini-map with a dot for every car, arrows at the screen's edge for cars behind or
+    /// beside you, a warning when a Missile is chasing you and a top bar with the speed, Back and
+    /// quick toggles. Shapes are drawn with the vector painter on one full-screen canvas, repainted
+    /// every frame; text is labels. Works alone and in a session.
     /// </summary>
     public sealed class RaceHud : MonoBehaviour
     {
@@ -50,6 +50,9 @@ namespace CarRacer.Game.Screens
         private readonly List<(Vector2 At, float Size, float Bearing, Color Colour)> _arrowShapes = new List<(Vector2, float, float, Color)>();
         private readonly List<(Vector2 At, float Radius, bool Held)> _buttonShapes = new List<(Vector2, float, bool)>();
         private readonly List<Label> _buttonLabels = new List<Label>();
+
+        /// <summary>This frame's steering gauge, in HUD pixels, or none while no thumb steers.</summary>
+        private (Vector2 Centre, Vector2 Thumb, float Range, float ButtonRadius, float Steer)? _gauge;
 
         private TrackScreen _screen;
         private TrackProgress _progress;
@@ -276,15 +279,26 @@ namespace CarRacer.Game.Screens
             }
         }
 
-        /// <summary>The on-screen buttons (design doc §5): where <see cref="TouchControlLayout"/> puts them, lit while pressed.</summary>
+        /// <summary>
+        /// The on-screen buttons (design doc §5): where <see cref="TouchControlLayout"/> puts them, lit while pressed;
+        /// and the gauge under the steering thumb.
+        /// </summary>
         private void UpdateTouchControls()
         {
             int used = 0;
+            _gauge = null;
             var input = _screen.PlayerInput;
             var layout = input != null ? input.Layout : null;
             if (layout != null)
             {
                 var touch = input.TouchState;
+                if (touch.Steering)
+                {
+                    float scale = UiMetrics.Scale(Screen.height);
+                    var thumb = ToHud(touch.SteeringThumb, scale);
+                    _gauge = (new Vector2(touch.SteeringCentre / scale, thumb.y), thumb, layout.SteerRange / scale, layout.ButtonRadius / scale, touch.Steer);
+                }
+
                 AddButton(layout, layout.DriftCentre, "DRIFT", touch.DriftHeld, ref used);
                 AddButton(layout, layout.BrakeCentre, "BRAKE", touch.BrakeHeld, ref used);
                 if (!PlayerCarInput.AutoAccelerateEnabled)
@@ -309,11 +323,13 @@ namespace CarRacer.Game.Screens
             }
         }
 
+        /// <summary>Touch coordinates are device pixels from the bottom-left; the HUD is reference pixels from the top-left.</summary>
+        private static Vector2 ToHud(Vec2 point, float scale) => new Vector2(point.X / scale, (Screen.height - point.Y) / scale);
+
         private void AddButton(TouchControlLayout layout, Vec2 centre, string text, bool held, ref int used)
         {
-            // Touch coordinates are device pixels from the bottom-left; the HUD is reference pixels from the top-left.
             float scale = UiMetrics.Scale(Screen.height);
-            var at = new Vector2(centre.X / scale, (Screen.height - centre.Y) / scale);
+            var at = ToHud(centre, scale);
             float radius = layout.ButtonRadius / scale;
             _buttonShapes.Add((at, radius, held));
 
@@ -426,17 +442,19 @@ namespace CarRacer.Game.Screens
             Set(_driftLabel, tier > 0 ? $"BOOST {tier}" : "DRIFT");
         }
 
-        /// <summary>Draws this frame's shapes: touch buttons, the mini-map, the drift meter and the edge arrows.</summary>
+        /// <summary>
+        /// Draws this frame's shapes: touch buttons, the steering gauge, the mini-map, the drift meter and the edge
+        /// arrows.
+        /// </summary>
         private void Draw(MeshGenerationContext context)
         {
             var paint = context.painter2D;
             foreach (var (at, radius, held) in _buttonShapes)
             {
-                paint.fillColor = held ? new Color(1f, 1f, 1f, 0.55f) : new Color(1f, 1f, 1f, 0.25f);
-                paint.BeginPath();
-                paint.Arc(at, radius, new Angle(0f, AngleUnit.Degree), new Angle(360f, AngleUnit.Degree));
-                paint.Fill();
+                Disc(paint, at, radius, held ? new Color(1f, 1f, 1f, 0.55f) : new Color(1f, 1f, 1f, 0.25f));
             }
+
+            DrawSteeringGauge(paint);
 
             var car = _screen != null ? _screen.Car : null;
             if (car == null)
@@ -459,6 +477,34 @@ namespace CarRacer.Game.Screens
             {
                 DrawArrow(paint, at, size, bearing, colour);
             }
+        }
+
+        /// <summary>
+        /// The steering thumb's gauge (design doc §5): a bar from full left lock to full right at the thumb's height, a
+        /// tick at straight ahead, the steer filled in from there in the accent colour once past the dead zone and a
+        /// knob under the thumb. Sized from the buttons, so it grows with large controls.
+        /// </summary>
+        private void DrawSteeringGauge(Painter2D paint)
+        {
+            if (!_gauge.HasValue)
+            {
+                return;
+            }
+
+            var (centre, thumb, range, buttonRadius, steer) = _gauge.Value;
+            float thickness = 0.2f * buttonRadius;
+            var fullLock = new Vector2(range, 0f);
+            paint.lineWidth = thickness;
+            paint.lineCap = LineCap.Round;
+            Line(paint, centre - fullLock, centre + fullLock, new Color(1f, 1f, 1f, 0.3f));
+            if (steer != 0f)
+            {
+                Line(paint, centre, thumb, UiKit.Accent);
+            }
+
+            float tick = 0.4f * buttonRadius;
+            Box(paint, new Rect(centre.x - thickness / 4f, centre.y - tick, thickness / 2f, 2f * tick), new Color(1f, 1f, 1f, 0.8f));
+            Disc(paint, thumb, 0.45f * buttonRadius, new Color(1f, 1f, 1f, 0.55f));
         }
 
         private void DrawDriftMeter(Painter2D paint, CarController car, float width)
@@ -528,6 +574,23 @@ namespace CarRacer.Game.Screens
             float x = area.x + point.X * area.width;
             float y = area.y + (1f - point.Y) * area.height;
             Box(paint, new Rect(x - size / 2f, y - size / 2f, size, size), colour);
+        }
+
+        private static void Line(Painter2D paint, Vector2 from, Vector2 to, Color colour)
+        {
+            paint.strokeColor = colour;
+            paint.BeginPath();
+            paint.MoveTo(from);
+            paint.LineTo(to);
+            paint.Stroke();
+        }
+
+        private static void Disc(Painter2D paint, Vector2 centre, float radius, Color colour)
+        {
+            paint.fillColor = colour;
+            paint.BeginPath();
+            paint.Arc(centre, radius, new Angle(0f, AngleUnit.Degree), new Angle(360f, AngleUnit.Degree));
+            paint.Fill();
         }
 
         private static void Box(Painter2D paint, Rect rect, Color colour)

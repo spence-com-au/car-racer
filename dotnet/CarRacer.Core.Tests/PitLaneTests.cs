@@ -92,8 +92,11 @@ namespace CarRacer.Core.Tests
             var road = Oval.Spline.SampleAtDistance(box);
             var edge = lane.Edge(road);
             Assert.False(lane.Locate(Raised(road.Position)).InLane);
+            Assert.False(lane.Locate(Raised(road.Position)).PastEdge);
             var brushing = edge + lane.Across(road) * (PitLane.EdgeClear / 2f);
             Assert.False(lane.Locate(Raised(brushing)).InLane, "brushing the gap in the wall");
+            Assert.True(lane.Locate(Raised(brushing)).PastEdge, "but where the mouth's wall would shut it in");
+            Assert.True(inBox.PastEdge);
             Assert.False(lane.Locate(Raised(road.Position - lane.Across(road) * (road.Width / 2f + 3f))).InLane);
             Assert.False(lane.Locate(Raised(lane.CentreAt(box) + lane.Across(road) * PitLane.Width)).InLane);
             Assert.False(lane.Locate(Raised(lane.CentreAt(box)) - new Vec3(0f, 3f, 0f)).InLane, "under it");
@@ -116,6 +119,35 @@ namespace CarRacer.Core.Tests
                     var car = Raised(road.Position + road.Right * lateral);
                     Assert.False(layout.PitLane.Locate(car).InLane,
                         $"{layout.Definition.Id}: {road.Distance:0} m, {lateral:0} m across");
+                }
+            }
+        }
+
+        [Theory]
+        [MemberData(nameof(Tracks))]
+        public void TheWayOutOfTheLaneIsOnTheRoadBesideIt(int track)
+        {
+            var layout = TrackCatalog.Layouts[track];
+            var lane = layout.PitLane;
+            for (float along = 1f; along < lane.Length; along += 1f)
+            {
+                // In the middle of the lane, and in a mouth just past the road's edge, not yet in the lane.
+                var road = lane.Road(along);
+                var middle = Raised(lane.CentreAt(lane.Entry + along));
+                var brushing = Raised(lane.Edge(road) + lane.Across(road) * (PitLane.EdgeClear / 2f));
+                foreach (var car in lane.InMouth(lane.Entry + along) ? new[] { middle, brushing } : new[] { middle })
+                {
+                    string where = $"{layout.Definition.Id}: {along:0} m in, {(car == middle ? "middle" : "brushing")}";
+                    Assert.True(lane.Locate(car).PastEdge, where);
+                    var way = lane.WayOut(car);
+                    Assert.False(lane.Locate(Raised(way.Position)).PastEdge, where);
+                    Assert.InRange(lane.Along(way.Distance), along - 2f, along + 2f);
+
+                    var beside = layout.Spline.SampleAtDistance(layout.Spline.FindNearestDistance(way.Position));
+                    float across = Vec3.Dot(way.Position - beside.Position, beside.Right);
+                    Assert.InRange(across, 1f, beside.Width / 2f - 2f);
+                    Assert.InRange(Math.Abs(way.Position.Y - beside.Position.Y), 0f, 0.5f);
+                    Assert.True(Vec3.Dot(way.Forward, beside.Forward) > 0.99f, where);
                 }
             }
         }

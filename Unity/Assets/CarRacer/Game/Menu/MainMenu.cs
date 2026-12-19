@@ -334,11 +334,11 @@ namespace CarRacer.Game.Menu
                 Setting(PlayerCarInput.AutoAccelerateLabel, () => PlayerCarInput.AutoAccelerateEnabled = !PlayerCarInput.AutoAccelerateEnabled)));
             panel.Add(UiKit.EvenRow(
                 Setting(PlayerCarInput.TiltEnabled ? "Tilt steering: on" : "Tilt steering: off", () => PlayerCarInput.TiltEnabled = !PlayerCarInput.TiltEnabled),
-                UiKit.Button("Accessibility", () => GoTo(Page.Accessibility))));
+                Setting(PlayerCarInput.SteeringSensitivityLabel, PlayerCarInput.CycleSteeringSensitivity)));
             panel.Add(UiKit.EvenRow(
                 Setting(DrivingTipsPanel.Label, () => DrivingTipsPanel.Seen = !DrivingTipsPanel.Seen),
-                UiKit.Space(0f)));
-            panel.Add(UiKit.Hint("With tilt steering on, turn the phone like a steering wheel; the steering thumb can still steer."));
+                UiKit.Button("Accessibility", () => GoTo(Page.Accessibility))));
+            panel.Add(UiKit.Hint("Sensitivity sets how far you drag, or tilt, for full steering lock; High needs the least. With tilt steering on, turn the phone like a steering wheel; the steering thumb can still steer."));
         }
 
         /// <summary>The accessibility options (design doc §5, §6, §11); each applies at once and is remembered.</summary>
@@ -369,9 +369,7 @@ namespace CarRacer.Game.Menu
             panel.style.height = Length.Percent(100);
             Header(panel, "Join a game", Page.Main);
 
-            var scroll = new ScrollView(ScrollViewMode.Vertical);
-            scroll.verticalScrollerVisibility = ScrollerVisibility.Hidden;
-            scroll.horizontalScrollerVisibility = ScrollerVisibility.Hidden;
+            var scroll = UiKit.Scroll();
             scroll.style.flexGrow = 1f;
             scroll.style.flexShrink = 1f;
             _hostList = scroll.contentContainer;

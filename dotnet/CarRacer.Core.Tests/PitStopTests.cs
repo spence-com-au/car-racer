@@ -46,6 +46,39 @@ namespace CarRacer.Core.Tests
         }
 
         [Fact]
+        public void ACarInTheLaneWhenThePitsCloseIsMovedOutOnce()
+        {
+            var stop = new PitStop();
+            var damage = Damaged(0.5f);
+            Assert.Null(stop.WalledIn(Lane, InBox));
+            stop.Step(Lane, InBox, 0f, damage, Dt);
+            stop.Step(Lane, InBox, 0f, damage, Dt);
+            Assert.True(stop.Servicing);
+            Assert.Null(stop.WalledIn(Lane, InBox));
+
+            var way = stop.WalledIn(null, InBox);
+            Assert.NotNull(way);
+            Assert.False(Lane.Locate(way.Value.Position + new Vec3(0f, 0.6f, 0f)).PastEdge);
+            stop.Step(null, InBox, 0f, damage, Dt);
+            Assert.False(stop.Holding, "let go as it is moved");
+            Assert.Equal(0.5f, damage.Value, 1);
+            Assert.Null(stop.WalledIn(null, InBox));
+        }
+
+        [Fact]
+        public void ACarOutOfTheLaneStaysPutWhenThePitsOpenOrClose()
+        {
+            var stop = new PitStop();
+            var road = Lane.Road(Lane.BoxStart).Position + new Vec3(0f, 0.6f, 0f);
+            Assert.Null(stop.WalledIn(null, road));
+            Assert.Null(stop.WalledIn(Lane, road));
+            Assert.Null(stop.WalledIn(null, road));
+
+            // The lane opening round a car shuts nothing in.
+            Assert.Null(stop.WalledIn(Lane, InBox));
+        }
+
+        [Fact]
         public void AnUndamagedCarDrivesThroughTheBox()
         {
             var stop = new PitStop();

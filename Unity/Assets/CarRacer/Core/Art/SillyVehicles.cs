@@ -6,14 +6,14 @@ using CarRacer.Core.Physics;
 namespace CarRacer.Core.Art
 {
     /// <summary>
-    /// The silly vehicles (design doc §11): with the host's Vehicles rule on, every car is drawn as a golf buggy, an
-    /// army tank, a semi trailer, a toilet or a bus instead of its garage body, painted in its player's colour. Which
-    /// one is dealt from the player and their garage body, so every phone draws the same without being told, and
-    /// changing car in the lobby changes vehicle. Each has its own handling ratings and <see cref="CarModel.Weight"/>:
-    /// the buggy is nimble and gets knocked about, the tank shrugs off bumps and blasts, and the rest sit between
-    /// them. They are built in code from boxes and cylinders, each face one flat cell of the cars' shared palette, to
-    /// real sizes rather than the garage bodies' common length, and the tank, semi and bus bump with a
-    /// <see cref="CarModel.Footprint"/> to match.
+    /// The silly vehicles (design doc §11): with the host's Vehicles rule on, each car is drawn as a golf buggy, an
+    /// army tank, a semi trailer, a toilet or a bus instead of its garage body, painted in its player's colour. Each
+    /// player is dealt one when they join and can pick another, or their own car, in the lobby
+    /// (<see cref="Session.CarChoice.SillyVehicle"/>). Each has its own handling ratings and
+    /// <see cref="CarModel.Weight"/>: the buggy is nimble and gets knocked about, the tank shrugs off bumps and blasts,
+    /// and the rest sit between them. They are built in code from boxes and cylinders, each face one flat cell of the
+    /// cars' shared palette, to real sizes rather than the garage bodies' common length, and the tank, semi and bus
+    /// bump with a <see cref="CarModel.Footprint"/> to match.
     /// </summary>
     public static class SillyVehicles
     {
@@ -56,17 +56,14 @@ namespace CarRacer.Core.Art
         public static readonly CarModel[] All = { GolfBuggy, ArmyTank, SemiTrailer, Toilet, Bus };
 
         /// <summary>
-        /// The vehicle dealt to <paramref name="playerId"/> driving garage body <paramref name="bodyIndex"/>.
+        /// The body a player drives: their garage pick (<paramref name="bodyIndex"/>), or, when the silly vehicles are
+        /// out (<see cref="Race.EventCars.SillyVehiclesOut"/>), the <paramref name="sillyVehicle"/> they picked, unless
+        /// that is <see cref="Session.CarChoice.OwnCar"/>.
         /// </summary>
-        public static CarModel For(int playerId, int bodyIndex) =>
-            All[(((playerId + bodyIndex) % All.Length) + All.Length) % All.Length];
-
-        /// <summary>
-        /// The body <paramref name="playerId"/> drives: their garage pick (<paramref name="bodyIndex"/>), or, when the
-        /// silly vehicles are out (<see cref="Race.EventCars.SillyVehiclesOut"/>), the vehicle dealt them for it.
-        /// </summary>
-        public static CarModel BodyFor(int playerId, int bodyIndex, bool silly) =>
-            silly ? For(playerId, bodyIndex) : CarModels.ForIndex(bodyIndex);
+        public static CarModel BodyFor(int bodyIndex, byte sillyVehicle, bool silly) =>
+            silly && sillyVehicle != Session.CarChoice.OwnCar
+                ? All[sillyVehicle % All.Length]
+                : CarModels.ForIndex(bodyIndex);
 
         /// <summary>A two-seater with a white canopy on posts and a golf bag on the back.</summary>
         private static ObjModel BuildGolfBuggy()
