@@ -29,8 +29,8 @@ namespace CarRacer.Core.Track
     }
 
     /// <summary>
-    /// Gameplay placements derived from a track's spline: checkpoints, start grid, item boxes, the pit lane, ramps and
-    /// boost pads, and gorillas.
+    /// Gameplay placements derived from a track's spline: checkpoints, start grid, item boxes, ramps and boost pads,
+    /// gorillas and the pit lane.
     /// </summary>
     public sealed class TrackLayout
     {

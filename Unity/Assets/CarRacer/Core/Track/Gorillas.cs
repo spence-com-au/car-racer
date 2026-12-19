@@ -87,15 +87,16 @@ namespace CarRacer.Core.Track
         private const float OtherRoadAlong = 40f;
 
         /// <summary>
-        /// Keep this far along the road from an item box row, a boost pad, the pit lane and a ramp's run-up and
-        /// landing.
+        /// Keep this far along the road from an item box row, a boost pad, and a ramp's run-up and landing.
         /// </summary>
         private const float BoxClear = 12f;
 
         private const float PadClear = 12f;
-        private const float PitClear = 5f;
         private const float RampRunUpClear = 25f;
         private const float RampLandingClear = 55f;
+
+        /// <summary>Keep this far along the road from either end of the pit lane.</summary>
+        private const float PitClear = 5f;
 
         /// <summary>
         /// One gorilla for about every this much of a lap, at least two and at most four, and never closer together
