@@ -208,7 +208,18 @@ namespace CarRacer.Core.Driving
         /// The share of top speed, acceleration and turn rate the car has left: 1 when undamaged, less as
         /// damage builds (<see cref="CarDamage.PerformanceFactor"/>). Boosts still add their full speed.
         /// </param>
-        public static CarState Step(CarState state, CarInput input, bool grounded, float deltaSeconds, CarTuning tuning, float performance = 1f)
+        /// <param name="speedLimit">
+        /// The most the car may do in m/s, boosts included: the pit lane's limit, or 0 while the pit crew holds it
+        /// (design doc §13). Above it the car brakes as hard as its brakes would.
+        /// </param>
+        public static CarState Step(
+            CarState state,
+            CarInput input,
+            bool grounded,
+            float deltaSeconds,
+            CarTuning tuning,
+            float performance = 1f,
+            float speedLimit = float.PositiveInfinity)
         {
             state.FlatSecondsLeft = Math.Max(0f, state.FlatSecondsLeft - deltaSeconds);
             if (!state.FlatTyre)
@@ -267,7 +278,7 @@ namespace CarRacer.Core.Driving
 
             UpdateDrift(ref state, input.Drift, steer, forwardSpeed, deltaSeconds, tuning);
 
-            forwardSpeed = ApplyThrottle(forwardSpeed, throttle, state, deltaSeconds, tuning, performance);
+            forwardSpeed = ApplyThrottle(forwardSpeed, throttle, state, deltaSeconds, tuning, performance, speedLimit);
 
             float turn = state.Drifting
                 ? state.DriftDirection * Interpolation.Lerp(tuning.DriftMinTurn, tuning.DriftMaxTurn, (steer * state.DriftDirection + 1f) / 2f)
@@ -288,9 +299,15 @@ namespace CarRacer.Core.Driving
             return state;
         }
 
-        private static float ApplyThrottle(float speed, float throttle, CarState state, float dt, CarTuning t, float performance)
+        private static float ApplyThrottle(
+            float speed, float throttle, CarState state, float dt, CarTuning t, float performance, float speedLimit)
         {
-            float topSpeed = t.MaxSpeed * performance + state.BoostSpeed;
+            if (speed > speedLimit)
+            {
+                return Math.Max(speedLimit, speed - t.Braking * dt);
+            }
+
+            float topSpeed = Math.Min(t.MaxSpeed * performance + state.BoostSpeed, speedLimit);
             float acceleration = t.Acceleration * performance;
             // A boost drives the car up to the boosted top speed unless the player brakes, which always
             // takes priority. Anything above that top speed eases off below, rather than snapping down,

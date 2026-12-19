@@ -54,6 +54,7 @@ namespace CarRacer.Core.Bots
     /// A bot's driving (design doc §9): it chases a point on the track a speed-dependent distance
     /// ahead, wandering a little either side of the centre line; slows down for the bends coming
     /// up so it corners within its skill; and swerves into a rival close in front of it to ram.
+    /// When it <see cref="WantsPit"/> it turns into the pit lane on its way past (design doc §13).
     /// It produces the same <see cref="CarInput"/> a player's controls do, so a bot's car is driven
     /// by the same model and physics as everyone else's.
     /// </summary>
@@ -74,7 +75,20 @@ namespace CarRacer.Core.Bots
         /// <summary>Stay at least this far from the edge of the road when wandering.</summary>
         public const float EdgeMargin = 2f;
 
+        /// <summary>
+        /// A bot that wants to pit heads for the entry from this far before it and slows to the lane's limit, then
+        /// turns in unless it is already halfway through the mouth.
+        /// </summary>
+        public const float PitApproach = 40f;
+
+        /// <summary>
+        /// How far ahead a pitting bot aims: near enough that it follows the lane round the mouths' walls rather than
+        /// cutting across them.
+        /// </summary>
+        public const float PitLookahead = 5f;
+
         private readonly TrackSpline _spline;
+        private readonly PitLane _pits;
         private readonly BotSkill _skill;
         private readonly CarTuning _tuning;
         private readonly float _wanderPhase;
@@ -83,9 +97,11 @@ namespace CarRacer.Core.Bots
         private float _clock;
 
         /// <param name="seed">Varies the bot's wander, so bots don't all drive the same line.</param>
-        public BotDriver(TrackSpline spline, BotSkill skill, CarTuning tuning, int seed)
+        /// <param name="pits">The track's pit lane, if it has one.</param>
+        public BotDriver(TrackSpline spline, BotSkill skill, CarTuning tuning, int seed, PitLane pits = null)
         {
             _spline = spline;
+            _pits = pits;
             _skill = skill;
             _tuning = tuning;
             _wanderPhase = (seed * 2.399963f) % (2f * MathF.PI);
@@ -96,6 +112,12 @@ namespace CarRacer.Core.Bots
 
         /// <summary>How sharp the track is just ahead of the bot (radians per metre); low means a straight.</summary>
         public float CurvatureAhead { get; private set; }
+
+        /// <summary>Whether the bot wants to stop at the pits as it comes past them; its owner decides.</summary>
+        public bool WantsPit { get; set; }
+
+        /// <summary>The bot is in the pit lane, or heading for its entry.</summary>
+        public bool Pitting { get; private set; }
 
         /// <summary>Forgets where the bot was on the track, after it is put back on the grid or respawns.</summary>
         public void Reset()
@@ -113,14 +135,18 @@ namespace CarRacer.Core.Bots
             _trackDistance = _hasTrackDistance ? _spline.FindNearestDistance(position, _trackDistance) : _spline.FindNearestDistance(position);
             _hasTrackDistance = true;
 
+            Pitting = _pits != null && (_pits.Locate(position).InLane || (WantsPit && NearingPitEntry()));
             float speed = Vec3.Dot(state.Velocity, state.Forward);
-            float lookahead = 6f + Math.Max(0f, speed) * 0.45f;
+            float lookahead = Pitting ? PitLookahead : 6f + Math.Max(0f, speed) * 0.45f;
             var ahead = _spline.SampleAtDistance(_trackDistance + lookahead);
             float maxWander = Math.Max(0f, ahead.Width / 2f - EdgeMargin);
             float wander = Math.Min(_skill.Wander, maxWander) * MathF.Sin(_wanderPhase + _clock * 0.35f);
             var target = ahead.Position + ahead.Right * wander;
-
-            if (TryFindRamTarget(state, position, rivals, out var rival))
+            if (Pitting)
+            {
+                target = PitLine(ahead);
+            }
+            else if (TryFindRamTarget(state, position, rivals, out var rival))
             {
                 target = rival;
             }
@@ -130,8 +156,34 @@ namespace CarRacer.Core.Bots
 
             CurvatureAhead = MeasureCurvature(speed);
             float targetSpeed = TargetSpeed(CurvatureAhead);
+            if (Pitting)
+            {
+                targetSpeed = Math.Min(PitLane.SpeedLimit, targetSpeed);
+            }
+
             float throttle = speed < targetSpeed ? 1f : speed > targetSpeed + 2f ? -1f : 0f;
             return new CarInput(steer, throttle);
+        }
+
+        /// <summary>
+        /// Whether the bot is on its way to the pit lane's entry and can still turn in, or has already turned in and is
+        /// on its way through the mouth.
+        /// </summary>
+        private bool NearingPitEntry()
+        {
+            float along = _pits.Along(_trackDistance);
+            float turnIn = Pitting ? PitLane.MouthLength : PitLane.MouthLength / 2f;
+            return along <= turnIn || along >= _spline.Length - PitApproach;
+        }
+
+        /// <summary>
+        /// Where a pitting bot heads, beside <paramref name="road"/>: the lane's middle where it is open, and
+        /// <see cref="EdgeMargin"/> inside the road's edge where it isn't, easing between the two over the mouths.
+        /// </summary>
+        private Vec3 PitLine(TrackSample road)
+        {
+            float open = _pits.Open(road.Distance);
+            return _pits.Edge(road) + _pits.Across(road) * (open * PitLane.Width / 2f - (1f - open) * EdgeMargin);
         }
 
         /// <summary>The track's curvature over the distance the bot needs to brake in, in radians per metre.</summary>

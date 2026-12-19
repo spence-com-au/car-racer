@@ -28,8 +28,11 @@ namespace CarRacer.Core.Tests
             Assert.Equal("Silly: ramps, gorillas", EventText.RulesNote(both));
             var noItems = EventRules.Default.WithItems(false).WithGorillas(true);
             Assert.Equal("Rules: no items. Silly: gorillas", EventText.RulesNote(noItems));
+            Assert.Equal("Rules: pit stops", EventText.RulesNote(EventRules.Default.WithPits(true)));
+            Assert.Equal("Rules: pit stops, no items. Silly: gorillas", EventText.RulesNote(noItems.WithPits(true)));
             var vehicles = EventRules.Default.WithCarStats(false).WithRampsAndBoosts(true).WithSillyVehicles(true);
             Assert.Equal("Rules: equal cars. Silly: ramps, vehicles", EventText.RulesNote(vehicles));
+            Assert.Equal("Rules: pit stops, equal cars. Silly: ramps, vehicles", EventText.RulesNote(vehicles.WithPits(true)));
         }
 
         [Fact]
