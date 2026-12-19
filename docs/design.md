@@ -104,9 +104,9 @@ Contact must feel instant and fair for both drivers, even though no single machi
    case no message is needed.
    - **Where they touch:** a swept separating-axis test picks the face they met on (the axis they began overlapping on
      most recently), and the contact point is halfway into the overlap of the two cars' edges there.
-   - **Push:** a rigid-body impulse at that point: (1 + restitution) × the contact points' approach speed × exaggeration
-     (arcade), divided by the sum of each car's 1/m and how hard it is to turn about that point, then clamped between a
-     minimum and a maximum × reduced mass, plus a small equal upward "pop".
+   - **Push:** a rigid-body impulse at that point: (1 + restitution) × the cars' centres' approach speed along the face
+     × exaggeration (arcade), divided by the sum of each car's 1/m and how hard it is to turn about that point, then
+     clamped between a minimum and a maximum × reduced mass, plus a small equal upward "pop".
    - **Turn:** the push also turns each car by arm × push ÷ (mass × `BumpSettings.YawInertia`), at most
      `BumpSettings.MaxSpin` (5 rad/s), so the two turns keep angular momentum. Running into one corner of a car's tail
      slews it away from that side, shoving its tail sideways swings its nose toward the shove, and a square hit turns
