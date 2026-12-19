@@ -742,8 +742,9 @@ looks like an item box), **Seeker** (hunts the leader) and **Nails** (a dropped 
     yellow. The arenas are textured too: the Sumo platform is packed clay over a grass catch floor, the Battle bowl
     concrete in 5 m slabs and the Monster Jam stadium dirt, each floor's texture repeating every 5 m and centred, so the
     shrinking Sumo platform's stays put; their walls are padded panels, orange in the bowl and blue in the stadium,
-    scuffed with tyre rubber at bumper height, a panel to each wall segment. Ramps, scenery and items keep flat colours,
-    lit by the same sky.
+    scuffed with tyre rubber at bumper height, a panel to each wall segment. Neighbouring segments overlap, so each
+    panel spans only the part of its segment's face that shows, its dark seams where the faces meet. Ramps, scenery and
+    items keep flat colours, lit by the same sky.
   - **Cars** are Kenney's race car (`CarModels`), read from its OBJ in `Resources/Models` by the game itself
     (`ObjModel`, mirroring x for Unity) rather than a model importer, so nothing depends on import settings or the
     pipeline's default shader. The kit's cars share one palette texture; each player's copy has the bodywork's strip of

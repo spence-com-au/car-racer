@@ -61,5 +61,24 @@ namespace CarRacer.Tests
                 Object.DestroyImmediate(floor);
             }
         }
+
+        [Test]
+        public void APanelSpansTheShareOfAFaceThatShows()
+        {
+            var wall = new Material(Surfaces.BowlWall());
+            try
+            {
+                Surfaces.FitPanel(wall, 0.9f);
+
+                // A cube's face runs u from 0 to 1 across it: the panel's ends are 0.05 in from each side.
+                Assert.AreEqual(0f, 0.05f * wall.mainTextureScale.x + wall.mainTextureOffset.x, 1e-5f);
+                Assert.AreEqual(1f, 0.95f * wall.mainTextureScale.x + wall.mainTextureOffset.x, 1e-5f);
+                Assert.AreEqual(Vector2.up, new Vector2(wall.mainTextureOffset.y, wall.mainTextureScale.y));
+            }
+            finally
+            {
+                Object.DestroyImmediate(wall);
+            }
+        }
     }
 }

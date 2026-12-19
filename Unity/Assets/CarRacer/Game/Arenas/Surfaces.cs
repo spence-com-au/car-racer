@@ -97,6 +97,16 @@ namespace CarRacer.Game.Arenas
             floor.mainTextureOffset = new Vector2((1f - tiles) / 2f, (1f - tiles) / 2f);
         }
 
+        /// <summary>
+        /// Spreads <paramref name="wall"/>'s panel across the middle <paramref name="shown"/> share of a face, the part
+        /// that shows, so its ends meet the next segment's.
+        /// </summary>
+        public static void FitPanel(Material wall, float shown)
+        {
+            wall.mainTextureScale = new Vector2(1f / shown, 1f);
+            wall.mainTextureOffset = new Vector2((shown - 1f) / 2f / shown, 0f);
+        }
+
         private static Texture2D Floor(ref Texture2D texture, string name, Func<byte[]> draw)
         {
             if (texture == null)

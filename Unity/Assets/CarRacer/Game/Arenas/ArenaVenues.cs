@@ -18,6 +18,10 @@ namespace CarRacer.Game.Arenas
         private const float PlatformThickness = 1f;
         private const float CatchFloorDepth = 30f;
         private const int BowlWallSegments = 40;
+
+        /// <summary>How much wider each wall segment is than its share of the circumference, so neighbours leave no gaps.</summary>
+        private const float WallOverlap = 1.08f;
+
         private const float BowlWallHeight = 1.6f;
         private const float StadiumWallHeight = 3f;
 
@@ -77,8 +81,13 @@ namespace CarRacer.Game.Arenas
             Surfaces.FitDisc(floor, floorDiameter);
             Solid(PrimitiveType.Cylinder, $"{name} floor", centre + Vector3.down * (PlatformThickness / 2f), new Vector3(floorDiameter, PlatformThickness / 2f, floorDiameter), floor);
 
-            // Each segment is 8% wider than its share of the circumference, so neighbours overlap and leave no gaps.
-            float segment = 2f * Mathf.PI * radius / BowlWallSegments * 1.08f;
+            float segment = 2f * Mathf.PI * radius / BowlWallSegments * WallOverlap;
+
+            // A segment's inner face shows only out to where it meets its neighbour's, a share that doesn't depend on
+            // the radius; past that it is inside the neighbour, so the panel goes across that share, its seams at the
+            // meeting.
+            float half = Mathf.PI / BowlWallSegments;
+            Surfaces.FitPanel(wall, Mathf.Tan(half) / (half * WallOverlap));
             for (int i = 0; i < BowlWallSegments; i++)
             {
                 var rotation = Quaternion.Euler(0f, 360f * i / BowlWallSegments, 0f);
