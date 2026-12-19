@@ -131,10 +131,7 @@ namespace CarRacer.Game.Bots
             {
                 if (bot.Car != car)
                 {
-                    var botCar = bot.Car;
-                    others.Add(new OtherCar(
-                        bot.PlayerId, botCar.BodyPosition.ToCore(), botCar.BodyVelocity.ToCore(), botCar.State.Heading,
-                        botCar.Mass));
+                    others.Add(new OtherCar(bot.PlayerId, bot.Car.BumpBody));
                 }
             }
         }

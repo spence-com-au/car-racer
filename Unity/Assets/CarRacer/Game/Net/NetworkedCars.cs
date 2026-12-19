@@ -386,26 +386,20 @@ namespace CarRacer.Game.Net
             {
                 if (pair.Value.HasState)
                 {
-                    var remote = pair.Value;
-                    _others.Add(new OtherCar(
-                        pair.Key, remote.transform.position.ToCore(), remote.Velocity.ToCore(), remote.HeadingRadians,
-                        MassOf(pair.Key)));
+                    _others.Add(Seen(pair.Key, pair.Value));
                 }
             }
 
             var own = _screen.Car;
             if (own != null && own != car)
             {
-                _others.Add(new OtherCar(
-                    _me, own.BodyPosition.ToCore(), own.BodyVelocity.ToCore(), own.State.Heading, own.Mass));
+                _others.Add(new OtherCar(_me, own.BumpBody));
             }
 
             _botCars?.AddCarsBesides(car, _others);
             _bumps.Clear();
             _bumped.Clear();
-            monitor.Step(
-                playerId, car.Mass, car.BodyPosition.ToCore(), car.BodyVelocity.ToCore(), car.State.Heading, _others,
-                NetworkSession.NowMs, _bumps);
+            monitor.Step(playerId, car.BumpBody, _others, NetworkSession.NowMs, _bumps);
             foreach (var bump in _bumps)
             {
                 car.AddImpulse(bump.Self.Impulse.ToUnity(), bump.Self.Spin);
@@ -428,14 +422,18 @@ namespace CarRacer.Game.Net
         }
 
         /// <summary>
-        /// What another phone's car weighs there: its body's weight, or a garage car's with car stats off for the event
-        /// (design doc §11).
+        /// Another phone's car where this phone predicts it, as its own phone simulates it: with the footprint of the
+        /// body the roster gives it, and its weight, or a garage car's with car stats off for the event (design doc
+        /// §11).
         /// </summary>
-        private float MassOf(byte playerId)
+        private OtherCar Seen(byte playerId, RemoteCar remote)
         {
+            var body = _looks.TryGetValue(playerId, out var look) ? look.Body : CarModels.Race;
             var race = _session.Race;
             bool carStats = race == null || race.Rules.CarStatsIn(race.Phase);
-            return carStats && _looks.TryGetValue(playerId, out var look) ? look.Body.Weight : BumpMonitor.CarMass;
+            return new OtherCar(
+                playerId, remote.transform.position.ToCore(), remote.Velocity.ToCore(), remote.HeadingRadians,
+                carStats ? body.Weight : BumpMonitor.CarMass, body.Footprint);
         }
 
         private bool ScoringStunts => _session.Race != null && _session.Race.Mode == GameMode.Monster && _session.Race.Phase == RacePhase.Racing;

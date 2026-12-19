@@ -45,8 +45,7 @@ namespace CarRacer.Game.Driving
 
             var car = root.AddComponent<CarController>();
             car.Initialise(visual);
-            body ??= CarModels.Race;
-            car.Handle(body.Stats, body.Weight);
+            car.Handle(body ?? CarModels.Race);
             car.Smoke = CarSmoke.Build(root.transform);
             car.WreckedNow += () => GameAudio.PlayAt(Sfx.Explosion, car.transform.position, 0.8f);
             if (haptics)
@@ -104,8 +103,7 @@ namespace CarRacer.Game.Driving
             var controller = car.GetComponent<CarController>();
             if (controller != null)
             {
-                var handling = body ?? CarModels.Race;
-                controller.Handle(handling.Stats, handling.Weight);
+                controller.Handle(body ?? CarModels.Race);
             }
         }
 

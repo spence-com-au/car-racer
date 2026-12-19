@@ -87,11 +87,17 @@ namespace CarRacer.Game.Driving
         /// </summary>
         public float BodyWeight = 1f;
 
-        /// <summary>Takes on a body's handling ratings and weight, as it drives in the lobby.</summary>
-        public void Handle(CarStats stats, float weight)
+        /// <summary>
+        /// Its body's outline for bumps (<see cref="Core.Art.CarModel.Footprint"/>), whatever the rules.
+        /// </summary>
+        public Footprint Footprint { get; private set; } = Footprint.Car;
+
+        /// <summary>Takes on a body's handling ratings, weight and footprint, as it drives in the lobby.</summary>
+        public void Handle(Core.Art.CarModel body)
         {
-            BodyStats = stats;
-            BodyWeight = weight;
+            BodyStats = body.Stats;
+            BodyWeight = body.Weight;
+            Footprint = body.Footprint;
             UseBodyStats(true);
         }
 
@@ -177,6 +183,10 @@ namespace CarRacer.Game.Driving
 
         /// <summary>What the car weighs now: <see cref="BodyWeight"/>, or 1 with car stats off.</summary>
         public float Mass => _body.mass;
+
+        /// <summary>The car as a <c>BumpMonitor</c> sees it.</summary>
+        public CarBody BumpBody =>
+            new CarBody(BodyPosition.ToCore(), BodyVelocity.ToCore(), Mass, _state.Heading, Footprint);
 
         /// <summary>Speed along the car's heading in m/s; negative when reversing.</summary>
         public float ForwardSpeed => _body == null ? 0f : Vector3.Dot(_body.linearVelocity, _state.Forward.ToUnity());

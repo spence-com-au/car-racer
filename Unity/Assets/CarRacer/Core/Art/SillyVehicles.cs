@@ -1,6 +1,7 @@
 using System;
 using CarRacer.Core.Driving;
 using CarRacer.Core.Numerics;
+using CarRacer.Core.Physics;
 
 namespace CarRacer.Core.Art
 {
@@ -11,7 +12,8 @@ namespace CarRacer.Core.Art
     /// changing car in the lobby changes vehicle. Each has its own handling ratings and <see cref="CarModel.Weight"/>:
     /// the buggy is nimble and gets knocked about, the tank shrugs off bumps and blasts, and the rest sit between
     /// them. They are built in code from boxes and cylinders, each face one flat cell of the cars' shared palette, to
-    /// real sizes rather than the garage bodies' common length.
+    /// real sizes rather than the garage bodies' common length, and the tank, semi and bus bump with a
+    /// <see cref="CarModel.Footprint"/> to match.
     /// </summary>
     public static class SillyVehicles
     {
@@ -34,20 +36,22 @@ namespace CarRacer.Core.Art
             "golf-buggy", Paint, 1f, new CarStats(topSpeed: 1, steering: 5, acceleration: 3), "Golf buggy",
             BuildGolfBuggy, weight: 0.6f);
 
+        // Its footprint is round the hull: a bump off the thin gun barrel would come out of nowhere.
         public static readonly CarModel ArmyTank = new CarModel(
             "army-tank", Paint, 1f, new CarStats(topSpeed: 2, steering: 2, acceleration: 5), "Army tank", BuildArmyTank,
-            weight: 3f);
+            weight: 3f, footprint: new Footprint(1.55f, 0.95f));
 
         public static readonly CarModel SemiTrailer = new CarModel(
             "semi-trailer", Paint, 1f, new CarStats(topSpeed: 5, steering: 1, acceleration: 3), "Semi trailer",
-            BuildSemiTrailer, weight: 2f);
+            BuildSemiTrailer, weight: 2f, footprint: new Footprint(2.8f, 0.8f));
 
         public static readonly CarModel Toilet = new CarModel(
             "toilet", Paint, 1f, new CarStats(topSpeed: 3, steering: 4, acceleration: 2), "Toilet", BuildToilet,
             weight: 1.2f);
 
         public static readonly CarModel Bus = new CarModel(
-            "bus", Paint, 1f, new CarStats(topSpeed: 4, steering: 2, acceleration: 3), "Bus", BuildBus, weight: 2.5f);
+            "bus", Paint, 1f, new CarStats(topSpeed: 4, steering: 2, acceleration: 3), "Bus", BuildBus, weight: 2.5f,
+            footprint: new Footprint(2.65f, 0.9f));
 
         public static readonly CarModel[] All = { GolfBuggy, ArmyTank, SemiTrailer, Toilet, Bus };
 

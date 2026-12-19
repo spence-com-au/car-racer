@@ -20,19 +20,35 @@ namespace CarRacer.Core.Physics
         /// </summary>
         public float Mass;
 
+        /// <summary>
+        /// Its body's outline for bumps (<see cref="Art.CarModel.Footprint"/>), also known from the roster.
+        /// </summary>
+        public Footprint Footprint;
+
         public OtherCar(
             byte playerId,
             Vec3 position,
             Vec3 velocity,
             float heading = 0f,
-            float mass = BumpMonitor.CarMass)
+            float mass = BumpMonitor.CarMass,
+            Footprint? footprint = null)
         {
             PlayerId = playerId;
             Position = position;
             Velocity = velocity;
             Heading = heading;
             Mass = mass;
+            Footprint = footprint ?? Footprint.Car;
         }
+
+        /// <summary><paramref name="playerId"/>'s car as <paramref name="body"/> has it.</summary>
+        public OtherCar(byte playerId, CarBody body)
+            : this(playerId, body.Position, body.Velocity, body.Heading, body.Mass, body.Footprint)
+        {
+        }
+
+        /// <summary>The car as <see cref="BumpResolver"/> takes it.</summary>
+        public CarBody Body => new CarBody(Position, Velocity, Mass, Heading, Footprint);
     }
 
     /// <summary>A bump this phone's car takes: push and turn itself by <see cref="Self"/>, and tell the other phone with <see cref="Fallback"/>.</summary>
@@ -98,25 +114,16 @@ namespace CarRacer.Core.Physics
         }
 
         /// <summary>
-        /// Checks this car, which weighs <paramref name="selfMass"/>, against the others, noting which are near enough
-        /// for <see cref="OnHit"/> to take their fallback bumps; appends a <see cref="Bump"/> for each new contact.
+        /// Checks this car, <paramref name="self"/>, against the others, noting which are near enough for
+        /// <see cref="OnHit"/> to take their fallback bumps; appends a <see cref="Bump"/> for each new contact.
         /// </summary>
-        public void Step(
-            byte selfId,
-            float selfMass,
-            Vec3 selfPosition,
-            Vec3 selfVelocity,
-            float selfHeading,
-            IReadOnlyList<OtherCar> others,
-            long nowMs,
-            List<Bump> bumps)
+        public void Step(byte selfId, CarBody self, IReadOnlyList<OtherCar> others, long nowMs, List<Bump> bumps)
         {
-            var self = new CarBody(selfPosition, selfVelocity, selfMass, selfHeading);
             _withinReach.Clear();
             foreach (var otherCar in others)
             {
-                var other = new CarBody(otherCar.Position, otherCar.Velocity, otherCar.Mass, otherCar.Heading);
-                if (Vec3.WithinFlat(otherCar.Position, selfPosition, FallbackReach))
+                var other = otherCar.Body;
+                if (Vec3.WithinFlat(otherCar.Position, self.Position, FallbackReach))
                 {
                     _withinReach[otherCar.PlayerId] = BumpResolver.ReducedMass(self, other);
                 }

@@ -16,7 +16,7 @@ namespace CarRacer.Core.Tests
         private readonly List<Bump> _bumps = new List<Bump>();
 
         private void Step(Vec3 selfPos, Vec3 selfVel, long now, params OtherCar[] others) =>
-            _monitor.Step(1, BumpMonitor.CarMass, selfPos, selfVel, 0f, others, now, _bumps);
+            _monitor.Step(1, new CarBody(selfPos, selfVel, BumpMonitor.CarMass), others, now, _bumps);
 
         /// <summary>A physics step that sees car 2 close by but not touching (cars are 2.6 m long), so it misses the contact.</summary>
         private void StepJustMissing(long now) =>
@@ -50,9 +50,7 @@ namespace CarRacer.Core.Tests
             Assert.Equal(bump.Self.Impulse.Y, hit.Impulse.Y, 4);
 
             var theirs = BumpResolver.Resolve(
-                new CarBody(other.Position, other.Velocity, BumpMonitor.CarMass, other.Heading),
-                new CarBody(Vec3.Zero, new Vec3(0f, 0f, 10f), BumpMonitor.CarMass),
-                new BumpSettings());
+                other.Body, new CarBody(Vec3.Zero, new Vec3(0f, 0f, 10f), BumpMonitor.CarMass), new BumpSettings());
             Assert.NotEqual(0f, hit.Spin);
             Assert.Equal(theirs.Spin, hit.Spin, 5);
         }
@@ -78,7 +76,8 @@ namespace CarRacer.Core.Tests
             // Head on through both middles, so the push turns neither car and all of it parts them.
             const float closing = 5f;
             var other = new OtherCar(2, new Vec3(0f, 0f, 1.8f), Vec3.Zero, mass: otherMass);
-            _monitor.Step(1, selfMass, Vec3.Zero, new Vec3(0f, 0f, closing), 0f, new[] { other }, 1000, _bumps);
+            var self = new CarBody(Vec3.Zero, new Vec3(0f, 0f, closing), selfMass);
+            _monitor.Step(1, self, new[] { other }, 1000, _bumps);
 
             var bump = Assert.Single(_bumps);
             Assert.Equal(0f, bump.Self.Spin);
@@ -151,7 +150,7 @@ namespace CarRacer.Core.Tests
             var forged = new HitMessage { AttackerId = 2, TargetId = 1, Impulse = new Vec3(3e4f, 1e4f, -4e4f), Spin = -900f };
 
             var near = new OtherCar(2, new Vec3(0f, 0f, 2.8f), Vec3.Zero, mass: otherMass);
-            _monitor.Step(1, selfMass, Vec3.Zero, Vec3.Zero, 0f, new[] { near }, 1020, _bumps);
+            _monitor.Step(1, new CarBody(Vec3.Zero, Vec3.Zero, selfMass), new[] { near }, 1020, _bumps);
             Assert.True(_monitor.OnHit(forged, 1, 1040, out var response));
             Vec3 impulse = response.Impulse;
             Assert.Equal(maxHorizontal, impulse.Flattened.Length, 3);

@@ -1,5 +1,6 @@
 using System;
 using CarRacer.Core.Driving;
+using CarRacer.Core.Physics;
 
 namespace CarRacer.Core.Art
 {
@@ -16,7 +17,8 @@ namespace CarRacer.Core.Art
             CarStats stats,
             string displayName = null,
             Func<ObjModel> build = null,
-            float weight = 1f)
+            float weight = 1f,
+            Footprint? footprint = null)
         {
             Name = name;
             Paint = paint;
@@ -25,6 +27,7 @@ namespace CarRacer.Core.Art
             Title = displayName;
             Build = build;
             Weight = weight;
+            Footprint = footprint ?? Footprint.Car;
         }
 
         /// <summary>
@@ -40,6 +43,12 @@ namespace CarRacer.Core.Art
         /// garage body weighs 1; only the silly vehicles differ (design doc §11).
         /// </summary>
         public float Weight { get; }
+
+        /// <summary>
+        /// Its outline for bumps, a little larger than the drawn body: every garage body's is the same, as they are
+        /// drawn the same length; a silly vehicle's fits its own size (design doc §11).
+        /// </summary>
+        public Footprint Footprint { get; }
 
         /// <summary>What the garage calls it, when that isn't just its file name spaced out.</summary>
         public string Title { get; }

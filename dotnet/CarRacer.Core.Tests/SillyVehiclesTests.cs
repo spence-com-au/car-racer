@@ -3,6 +3,7 @@ using System.Linq;
 using CarRacer.Core.Art;
 using CarRacer.Core.Driving;
 using CarRacer.Core.Numerics;
+using CarRacer.Core.Physics;
 using Xunit;
 
 namespace CarRacer.Core.Tests
@@ -80,6 +81,35 @@ namespace CarRacer.Core.Tests
             // Left and right alike, and about the middle front to back, so the sphere is under it.
             Assert.Equal(-model.Min.X, model.Max.X, 2);
             Assert.InRange(model.Min.Z + model.Max.Z, -1f, 1f);
+        }
+
+        [Theory]
+        [MemberData(nameof(Vehicles))]
+        public void EachBumpsAsBigAsItIsDrawn(string name)
+        {
+            var vehicle = SillyVehicles.All.Single(v => v.Name == name);
+            var model = vehicle.Build();
+            var footprint = vehicle.Footprint;
+
+            // Out to its sides and ends or a little past, as a garage car's is, but for the tank's gun barrel.
+            Assert.InRange(footprint.HalfWidth, model.Max.X - 0.01f, model.Max.X + 0.15f);
+            float nearerEnd = MathF.Min(-model.Min.Z, model.Max.Z);
+            float fartherEnd = MathF.Max(-model.Min.Z, model.Max.Z);
+            Assert.InRange(footprint.HalfLength, nearerEnd, fartherEnd + 0.15f);
+            if (vehicle != SillyVehicles.ArmyTank)
+            {
+                Assert.True(footprint.HalfLength >= fartherEnd, $"{name}'s ends are inside it");
+            }
+        }
+
+        [Fact]
+        public void GarageCarsAndTheSmallVehiclesShareAFootprint()
+        {
+            Assert.All(CarModels.Bodies, b => Assert.Equal(Footprint.Car, b.Footprint));
+            Assert.Equal(Footprint.Car, SillyVehicles.GolfBuggy.Footprint);
+            Assert.Equal(Footprint.Car, SillyVehicles.Toilet.Footprint);
+            Assert.Equal(1f, Footprint.Car.TurnResistance);
+            Assert.True(SillyVehicles.Bus.Footprint.TurnResistance > 3f);
         }
 
         [Theory]
