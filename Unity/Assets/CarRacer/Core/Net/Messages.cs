@@ -165,9 +165,10 @@ namespace CarRacer.Core.Net
 
     /// <summary>
     /// Fallback car-to-car contact notification (see BumpResolver): the attacker detected a
-    /// contact the target may have missed. The target applies <see cref="Impulse"/> unless
-    /// it already resolved a contact with the attacker recently. Item hits reuse this message
-    /// with <see cref="IsItemHit"/> set; those are sent by the host and always applied.
+    /// contact the target may have missed. The target applies <see cref="Impulse"/> and
+    /// <see cref="Spin"/> unless it already resolved a contact with the attacker recently. Item
+    /// hits reuse this message with <see cref="IsItemHit"/> set; those are sent by the host and
+    /// always applied.
     /// </summary>
     public sealed class HitMessage : IGameMessage
     {
@@ -175,6 +176,9 @@ namespace CarRacer.Core.Net
         public byte TargetId;
         public long SentAtMs;
         public Vec3 Impulse;
+
+        /// <summary>How much faster the bump turns the target (rad/s, clockwise from above); none for an item hit.</summary>
+        public float Spin;
         public bool IsItemHit;
 
         public MessageType Type => MessageType.Hit;
@@ -185,6 +189,7 @@ namespace CarRacer.Core.Net
             w.WriteByte(TargetId);
             w.WriteLong(SentAtMs);
             w.WriteVec3(Impulse);
+            w.WriteFloat(Spin);
             w.WriteBool(IsItemHit);
         }
 
@@ -194,6 +199,7 @@ namespace CarRacer.Core.Net
             TargetId = r.ReadByte(),
             SentAtMs = r.ReadLong(),
             Impulse = r.ReadVec3(),
+            Spin = r.ReadFloat(),
             IsItemHit = r.ReadBool(),
         };
     }

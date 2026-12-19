@@ -531,9 +531,10 @@ namespace CarRacer.Tests
             Assert.IsTrue(session.TryGetLocalPlayerId(out byte me));
             var pushes = new List<Vector3>();
             _screen.Car.Pushed += pushes.Add;
+            float heading = _screen.Car.State.Heading;
 
             // The host takes a guest's bump report only from a car it saw within reach of its own car at its last
-            // physics step: past touching (2 m) but well inside `BumpMonitor.FallbackReach` (8 m).
+            // physics step: past touching (cars are 2.6 m long) but well inside `BumpMonitor.FallbackReach` (8 m).
             GuestReports(session, guest, 1, _screen.Car.BodyPosition + new Vector3(3f, 0f, 0f));
             yield return null;
             yield return new WaitForFixedUpdate();
@@ -546,10 +547,14 @@ namespace CarRacer.Tests
                 TargetId = me,
                 SentAtMs = NetworkSession.NowMs,
                 Impulse = new Vec3(2f, 0f, 0f),
+                Spin = 2f,
             });
 
             Assert.AreEqual(1, pushes.Count);
             Assert.That(pushes[0].x, Is.EqualTo(2f).Within(1e-3f));
+            yield return new WaitForFixedUpdate();
+            yield return new WaitForFixedUpdate();
+            Assert.Greater(Mathf.DeltaAngle(heading * Mathf.Rad2Deg, _screen.Car.State.Heading * Mathf.Rad2Deg), 1f, "and turned it clockwise");
         }
 
         [UnityTest]
@@ -612,6 +617,83 @@ namespace CarRacer.Tests
 
             Assert.IsNotEmpty(pushes, "the host's car is bumped");
             Assert.Less(pushes[0].x, 0f, "away from the guest's car");
+        }
+
+        [UnityTest]
+        public IEnumerator AGuestRunningIntoOneSideOfTheHostsTailTurnsTheHostsCarAway()
+        {
+            byte guest = HostWithAGuest(TestPort + 18);
+            yield return null;
+            yield return null;
+
+            var session = _screen.Session;
+            var car = _screen.Car;
+            var pushes = new List<Vector3>();
+            car.Pushed += pushes.Add;
+            float heading = car.State.Heading;
+            var forward = new Vector3(Mathf.Sin(heading), 0f, Mathf.Cos(heading));
+            var right = new Vector3(forward.z, 0f, -forward.x);
+            var at = car.BodyPosition;
+
+            GuestReports(session, guest, 1, at + forward * 30f, heading: heading);
+            yield return null;
+            yield return null;
+            Assert.IsEmpty(pushes, "a car 30 m away is no bump");
+
+            // Coming up behind at 8 m/s, half a car to the right, so its nose catches the right of the tail ahead.
+            GuestReports(session, guest, 2, at - forward * 3.2f + right * 0.7f, forward * 8f, heading);
+            float deadline = Time.realtimeSinceStartup + 3f;
+            while (pushes.Count == 0 && Time.realtimeSinceStartup < deadline)
+            {
+                yield return null;
+            }
+
+            Assert.IsNotEmpty(pushes, "the host's car is bumped");
+            Assert.Greater(Vector3.Dot(pushes[0], forward), 0f, "on up the road");
+            yield return new WaitForSeconds(0.5f);
+            float turned = Mathf.DeltaAngle(heading * Mathf.Rad2Deg, car.State.Heading * Mathf.Rad2Deg);
+            Assert.Less(turned, -5f, "and slewed left, away from the side it was hit on");
+        }
+
+        [UnityTest]
+        public IEnumerator ABotRunningIntoTheHostsTailGivesUpItsSpeedToTheHostsCarAndTurnsIt()
+        {
+            _screen = TrackScreen.Create(new NoInput(), () => NetworkSession.StartHosting("Host", TestPort + 19));
+            yield return null;
+            yield return null;
+
+            var session = _screen.Session;
+            var settings = LobbySettings.Default;
+            settings.BotFill = 2;
+            session.ChangeSettings(settings);
+            session.Command(LobbyCommand.Start);
+            yield return new WaitForSeconds((HostRace.StartLeadMs + HostRace.CountdownMs) / 1000f + 0.2f);
+            Assert.AreEqual(RacePhase.Racing, session.Race.Phase);
+
+            var host = _screen.Car;
+            var bot = GameObject.Find($"Bot {session.Players.Single(p => p.IsBot).Name}").GetComponent<CarController>();
+            var pushes = new List<Vector3>();
+            host.Pushed += pushes.Add;
+            float heading = host.State.Heading;
+            var forward = new Vector3(Mathf.Sin(heading), 0f, Mathf.Cos(heading));
+            var right = new Vector3(forward.z, 0f, -forward.x);
+            var at = host.BodyPosition;
+
+            // Coming up behind at 12 m/s, half a car to the right, so its nose catches the right of the tail ahead.
+            bot.Place(at - forward * 3.2f + right * 0.7f, heading, forward * 12f);
+            float deadline = Time.realtimeSinceStartup + 3f;
+            while (pushes.Count == 0 && Time.realtimeSinceStartup < deadline)
+            {
+                yield return new WaitForFixedUpdate();
+            }
+
+            Assert.IsNotEmpty(pushes, "the host's car is bumped");
+            yield return new WaitForFixedUpdate();
+            Assert.Greater(host.ForwardSpeed, 6f, "the host's car is shoved on up the road");
+            Assert.Less(bot.ForwardSpeed, 6f, "by the bot, which gave up its speed to do it");
+            yield return new WaitForSeconds(0.5f);
+            float turned = Mathf.DeltaAngle(heading * Mathf.Rad2Deg, host.State.Heading * Mathf.Rad2Deg);
+            Assert.Less(turned, -5f, "and slewed left, away from the side it was hit on");
         }
 
         [UnityTest]

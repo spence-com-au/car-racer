@@ -1,3 +1,4 @@
+using System;
 using CarRacer.Core.Net;
 using CarRacer.Core.Numerics;
 using CarRacer.Core.Physics;
@@ -28,36 +29,49 @@ namespace CarRacer.Core.Tests
         }
 
         [Fact]
-        public void HeadOnBumpPushesBothCarsApartEqually()
+        public void HeadOnBumpPushesBothCarsApartEquallyWithoutTurningThem()
         {
             var a = new CarBody(new Vec3(0f, 0f, 0f), new Vec3(0f, 0f, 10f));
             var b = new CarBody(new Vec3(0f, 0f, 1.9f), new Vec3(0f, 0f, -10f));
 
-            Vec3 onA = BumpResolver.ComputeSelfImpulse(a, b, Settings);
-            Vec3 onB = BumpResolver.ComputeSelfImpulse(b, a, Settings);
+            var onA = BumpResolver.Resolve(a, b, Settings);
+            var onB = BumpResolver.Resolve(b, a, Settings);
 
-            Assert.True(onA.Z < 0f, "A is pushed back");
-            Assert.True(onB.Z > 0f, "B is pushed back");
-            Assert.True(onA.Flattened.ApproximatelyEquals(-onB.Flattened));
-            Assert.Equal(onA.Y, onB.Y, 5);
-            Assert.True(onA.Y > 0f, "bumps pop cars slightly upward");
+            Assert.True(onA.Impulse.Z < 0f, "A is pushed back");
+            Assert.True(onB.Impulse.Z > 0f, "B is pushed back");
+            Assert.True(onA.Impulse.Flattened.ApproximatelyEquals(-onB.Impulse.Flattened));
+            Assert.Equal(onA.Impulse.Y, onB.Impulse.Y, 5);
+            Assert.True(onA.Impulse.Y > 0f, "bumps pop cars slightly upward");
+            Assert.Equal(0f, onA.Spin, 5);
+            Assert.Equal(0f, onB.Spin, 5);
         }
 
         [Theory]
-        [InlineData(0f, 0f, 5f, 3f, 0.5f, 1f, -2f, 1f, 1f, 2f)]
-        [InlineData(1f, 0f, 2f, -8f, 0f, 9f, 3f, 0.2f, 1f, 1f)]
-        [InlineData(-3f, 1f, 0f, 20f, 0.7f, -0.2f, -15f, 0f, 2f, 1f)]
-        public void ImpulseIsAntisymmetricOnTheGroundPlane(
-            float ax, float az, float avz, float avx, float bx, float bz, float bvx, float bvz, float massA, float massB)
+        [InlineData(0f, 0f, 5f, 3f, 0.5f, 1f, -2f, 1f, 1f, 2f, 0f, 0.3f)]
+        [InlineData(1f, 0f, 2f, -8f, 0f, 1.5f, 3f, 0.2f, 1f, 1f, 1.2f, -0.4f)]
+        [InlineData(-3f, 1f, 2f, 4f, -1.5f, -0.2f, -1f, 0f, 2f, 1f, 1.6f, 1.2f)]
+        [InlineData(0f, 0f, 4f, 1f, 1.6f, 1.2f, -3f, -1f, 1f, 1f, 0.7f, 2.5f)]
+        public void BothCarsAgreeOnABump(
+            float ax, float az, float avz, float avx, float bx, float bz, float bvx, float bvz, float massA, float massB,
+            float headingA, float headingB)
         {
-            var a = new CarBody(new Vec3(ax, 0f, az), new Vec3(avx, 0f, avz), massA);
-            var b = new CarBody(new Vec3(bx, 0f, bz), new Vec3(bvx, 0f, bvz), massB);
+            var a = new CarBody(new Vec3(ax, 0f, az), new Vec3(avx, 0f, avz), massA, headingA);
+            var b = new CarBody(new Vec3(bx, 0f, bz), new Vec3(bvx, 0f, bvz), massB, headingB);
 
-            Vec3 onA = BumpResolver.ComputeSelfImpulse(a, b, Settings);
-            Vec3 onB = BumpResolver.ComputeSelfImpulse(b, a, Settings);
+            var onA = BumpResolver.Resolve(a, b, Settings);
+            var onB = BumpResolver.Resolve(b, a, Settings);
 
-            Assert.True(onA.Flattened.ApproximatelyEquals(-onB.Flattened, 1e-3f), $"{onA} vs {onB}");
-            Assert.Equal(onA.Y, onB.Y, 4);
+            Assert.NotEqual(Vec3.Zero, onA.Impulse);
+            Assert.True(onA.Impulse.Flattened.ApproximatelyEquals(-onB.Impulse.Flattened, 1e-3f), $"{onA.Impulse} vs {onB.Impulse}");
+            Assert.Equal(onA.Impulse.Y, onB.Impulse.Y, 4);
+
+            // Pushed equally and oppositely at the same point, the two cars' turns together make up the turn of the
+            // push about A's centre landing at B's: neither more nor less, so both saw the bump land in one place.
+            Vec3 push = onA.Impulse.Flattened;
+            Vec3 apart = b.Position - a.Position;
+            float aboutA = apart.Z * push.X - apart.X * push.Z;
+            float turns = onA.Spin * massA * Settings.YawInertia + onB.Spin * massB * Settings.YawInertia;
+            Assert.Equal(aboutA, turns, 3);
         }
 
         [Fact]
@@ -65,17 +79,26 @@ namespace CarRacer.Core.Tests
         {
             var a = new CarBody(new Vec3(0f, 0f, 0f), new Vec3(0f, 0f, -5f));
             var b = new CarBody(new Vec3(0f, 0f, 1.5f), new Vec3(0f, 0f, 5f));
-            Assert.Equal(Vec3.Zero, BumpResolver.ComputeSelfImpulse(a, b, Settings));
+            Assert.Equal(default, BumpResolver.Resolve(a, b, Settings));
         }
 
         [Fact]
-        public void GentleTouchStillNudges()
+        public void CarsApartGetNoImpulse()
+        {
+            var a = new CarBody(new Vec3(0f, 0f, 0f), new Vec3(0f, 0f, 30f));
+            var b = new CarBody(new Vec3(0.3f, 0f, 2.7f), Vec3.Zero);
+            Assert.Equal(default, BumpResolver.Resolve(a, b, Settings));
+        }
+
+        [Fact]
+        public void GentleTouchStillNudgesButTurnsNothing()
         {
             var a = new CarBody(new Vec3(0f, 0f, 0f), new Vec3(0f, 0f, 0.01f));
-            var b = new CarBody(new Vec3(0f, 0f, 2f), Vec3.Zero);
-            Vec3 impulse = BumpResolver.ComputeSelfImpulse(a, b, Settings);
+            var b = new CarBody(new Vec3(0.8f, 0f, 2.5f), Vec3.Zero);
+            var onA = BumpResolver.Resolve(a, b, Settings);
             float reducedMass = 0.5f;
-            Assert.Equal(Settings.MinImpulsePerMass * reducedMass, impulse.Flattened.Length, 4);
+            Assert.Equal(Settings.MinImpulsePerMass * reducedMass, onA.Impulse.Flattened.Length, 4);
+            Assert.Equal(0f, onA.Spin, 2);
         }
 
         [Fact]
@@ -83,8 +106,8 @@ namespace CarRacer.Core.Tests
         {
             var a = new CarBody(new Vec3(0f, 0f, 0f), new Vec3(0f, 0f, 500f));
             var b = new CarBody(new Vec3(0f, 0f, 2f), new Vec3(0f, 0f, -500f));
-            Vec3 impulse = BumpResolver.ComputeSelfImpulse(a, b, Settings);
-            Assert.Equal(Settings.MaxImpulsePerMass * 0.5f, impulse.Flattened.Length, 3);
+            var onA = BumpResolver.Resolve(a, b, Settings);
+            Assert.Equal(Settings.MaxImpulsePerMass * 0.5f, onA.Impulse.Flattened.Length, 3);
         }
 
         [Fact]
@@ -93,8 +116,8 @@ namespace CarRacer.Core.Tests
             var light = new CarBody(new Vec3(0f, 0f, 0f), new Vec3(0f, 0f, 5f), mass: 1f);
             var heavy = new CarBody(new Vec3(0f, 0f, 2f), new Vec3(0f, 0f, -5f), mass: 3f);
 
-            float lightDeltaV = BumpResolver.ComputeSelfImpulse(light, heavy, Settings).Flattened.Length / light.Mass;
-            float heavyDeltaV = BumpResolver.ComputeSelfImpulse(heavy, light, Settings).Flattened.Length / heavy.Mass;
+            float lightDeltaV = BumpResolver.Resolve(light, heavy, Settings).Impulse.Flattened.Length / light.Mass;
+            float heavyDeltaV = BumpResolver.Resolve(heavy, light, Settings).Impulse.Flattened.Length / heavy.Mass;
             Assert.True(lightDeltaV > heavyDeltaV);
         }
 
@@ -103,28 +126,93 @@ namespace CarRacer.Core.Tests
         {
             var a = new CarBody(Vec3.Zero, new Vec3(1f, 0f, 0f));
             var b = new CarBody(Vec3.Zero, new Vec3(-1f, 0f, 0f));
-            Vec3 onA = BumpResolver.ComputeSelfImpulse(a, b, Settings);
-            Vec3 onB = BumpResolver.ComputeSelfImpulse(b, a, Settings);
-            Assert.True(onA.X < 0f);
-            Assert.True(onA.Flattened.ApproximatelyEquals(-onB.Flattened));
+            var onA = BumpResolver.Resolve(a, b, Settings);
+            var onB = BumpResolver.Resolve(b, a, Settings);
+            Assert.True(onA.Impulse.X < 0f);
+            Assert.True(onA.Impulse.Flattened.ApproximatelyEquals(-onB.Impulse.Flattened));
         }
 
         [Fact]
-        public void ANonFiniteVelocityGivesNoImpulse()
+        public void ANonFiniteVelocityOrHeadingGivesNoImpulse()
         {
             var self = new CarBody(Vec3.Zero, new Vec3(0f, 0f, 10f));
             var other = new CarBody(new Vec3(0f, 0f, 1.8f), new Vec3(float.NaN, 0f, 0f));
-            Assert.Equal(Vec3.Zero, BumpResolver.ComputeSelfImpulse(self, other, Settings));
-            Assert.Equal(Vec3.Zero, BumpResolver.ComputeSelfImpulse(other, self, Settings));
+            Assert.Equal(default, BumpResolver.Resolve(self, other, Settings));
+            Assert.Equal(default, BumpResolver.Resolve(other, self, Settings));
+
+            var turnedNowhere = new CarBody(new Vec3(0f, 0f, 1.8f), Vec3.Zero, heading: float.NaN);
+            Assert.Equal(default, BumpResolver.Resolve(self, turnedNowhere, Settings));
+            Assert.False(BumpResolver.AreTouching(self, turnedNowhere));
         }
 
         [Fact]
-        public void TouchingUsesRadiiOnTheGroundPlane()
+        public void TouchingUsesEachCarsFootprintOnTheGroundPlane()
         {
-            var a = new CarBody(Vec3.Zero, Vec3.Zero, radius: 1f);
-            var b = new CarBody(new Vec3(1.9f, 5f, 0f), Vec3.Zero, radius: 1f);
-            Assert.True(BumpResolver.AreTouching(a, b));
-            Assert.False(BumpResolver.AreTouching(a, new CarBody(new Vec3(2.1f, 0f, 0f), Vec3.Zero, radius: 1f)));
+            // 2.6 m long and 1.4 m wide, at any height.
+            var car = new CarBody(Vec3.Zero, Vec3.Zero);
+            Assert.True(BumpResolver.AreTouching(car, new CarBody(new Vec3(0f, 5f, 2.5f), Vec3.Zero)));
+            Assert.False(BumpResolver.AreTouching(car, new CarBody(new Vec3(0f, 0f, 2.7f), Vec3.Zero)));
+            Assert.True(BumpResolver.AreTouching(car, new CarBody(new Vec3(1.3f, 0f, 0f), Vec3.Zero)));
+            Assert.False(BumpResolver.AreTouching(car, new CarBody(new Vec3(1.5f, 0f, 0f), Vec3.Zero)));
+
+            // Turned across, the other car reaches 1.3 m this way instead of 0.7 m.
+            Assert.True(BumpResolver.AreTouching(car, new CarBody(new Vec3(1.9f, 0f, 0f), Vec3.Zero, heading: MathF.PI / 2f)));
+
+            // Two cars turned 45° the same way, side by side, are nearer each other's corners than a circle would say.
+            float diagonal = MathF.PI / 4f;
+            var turned = new CarBody(Vec3.Zero, Vec3.Zero, heading: diagonal);
+            Assert.False(BumpResolver.AreTouching(turned, new CarBody(new Vec3(1.1f, 0f, -1.1f), Vec3.Zero, heading: diagonal)));
+            Assert.True(BumpResolver.AreTouching(turned, new CarBody(new Vec3(0.9f, 0f, -0.9f), Vec3.Zero, heading: diagonal)));
+        }
+
+        [Fact]
+        public void RunningIntoOneCornerOfACarsTailTurnsItAwayFromThatSide()
+        {
+            // The car behind is half a car to the right: its nose catches the right of the tail ahead.
+            var ahead = new CarBody(Vec3.Zero, new Vec3(0f, 0f, 15f));
+            var behind = new CarBody(new Vec3(0.6f, 0f, -2.5f), new Vec3(0f, 0f, 21f));
+
+            var onAhead = BumpResolver.Resolve(ahead, behind, Settings);
+            var onBehind = BumpResolver.Resolve(behind, ahead, Settings);
+
+            Assert.True(onAhead.Impulse.Z > 0f, "pushed on");
+            Assert.True(onAhead.Spin < -0.5f, $"the right of its tail is shoved on, so it slews left, not {onAhead.Spin} rad/s");
+            Assert.True(onBehind.Spin < -0.5f, $"the left of the other's nose is held back, so it slews left too, not {onBehind.Spin} rad/s");
+        }
+
+        [Fact]
+        public void ShovingACarsTailSidewaysSwingsItsNoseTowardsTheShove()
+        {
+            // Alongside on the right, the other car's nose by the tail, closing sideways: a PIT.
+            var target = new CarBody(Vec3.Zero, new Vec3(0f, 0f, 20f));
+            var pusher = new CarBody(new Vec3(1.3f, 0f, -2f), new Vec3(-3f, 0f, 20f));
+
+            var onTarget = BumpResolver.Resolve(target, pusher, Settings);
+
+            Assert.True(onTarget.Impulse.X < 0f, "its tail is pushed left");
+            Assert.True(onTarget.Spin > 0.5f, $"so its nose swings right, not {onTarget.Spin} rad/s");
+        }
+
+        [Fact]
+        public void TurningACarTakesSomeOfThePush()
+        {
+            var ahead = new CarBody(Vec3.Zero, Vec3.Zero);
+            var square = new CarBody(new Vec3(0f, 0f, -2.5f), new Vec3(0f, 0f, 5f));
+            var offset = new CarBody(new Vec3(0.6f, 0f, -2.5f), new Vec3(0f, 0f, 5f));
+
+            float straight = BumpResolver.Resolve(ahead, square, Settings).Impulse.Flattened.Length;
+            float glancing = BumpResolver.Resolve(ahead, offset, Settings).Impulse.Flattened.Length;
+            Assert.True(glancing < straight, $"{glancing} vs {straight}");
+        }
+
+        [Fact]
+        public void AHardHitOnACornerSpinsNoFasterThanTheLimit()
+        {
+            // Nose first into the right of a car's tail at 40 m/s.
+            var target = new CarBody(Vec3.Zero, Vec3.Zero);
+            var hitter = new CarBody(new Vec3(1.9f, 0f, -1f), new Vec3(-40f, 0f, 0f), heading: -MathF.PI / 2f);
+
+            Assert.Equal(Settings.MaxSpin, BumpResolver.Resolve(target, hitter, Settings).Spin, 4);
         }
 
         [Fact]

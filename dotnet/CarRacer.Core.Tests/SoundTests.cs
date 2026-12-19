@@ -41,7 +41,7 @@ namespace CarRacer.Core.Tests
         {
             var self = new CarBody(Vec3.Zero, new Vec3(30f, 0f, 0f), BumpMonitor.CarMass);
             var other = new CarBody(new Vec3(1f, 0f, 0f), new Vec3(-30f, 0f, 0f), BumpMonitor.CarMass);
-            Vec3 impulse = BumpResolver.ComputeSelfImpulse(self, other, Bumps);
+            Vec3 impulse = BumpResolver.Resolve(self, other, Bumps).Impulse;
 
             var crunch = SoundRules.Crunch(impulse.Flattened.Length, BumpMonitor.ReducedMass, Bumps);
             Assert.Equal(CrunchSize.Heavy, crunch.Size);

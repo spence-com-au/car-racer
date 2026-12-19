@@ -92,11 +92,12 @@ namespace CarRacer.Core.Tests
         {
             var hit = Assert.IsType<HitMessage>(MessageCodec.Decode(MessageCodec.Encode(new HitMessage
             {
-                AttackerId = 1, TargetId = 2, SentAtMs = 99, Impulse = new Vec3(3f, 1f, -4f), IsItemHit = true,
+                AttackerId = 1, TargetId = 2, SentAtMs = 99, Impulse = new Vec3(3f, 1f, -4f), Spin = -1.25f, IsItemHit = true,
             })));
             Assert.Equal((byte)1, hit.AttackerId);
             Assert.Equal((byte)2, hit.TargetId);
             Assert.Equal(new Vec3(3f, 1f, -4f), hit.Impulse);
+            Assert.Equal(-1.25f, hit.Spin);
             Assert.True(hit.IsItemHit);
 
             var cp = Assert.IsType<CheckpointReachedMessage>(MessageCodec.Decode(MessageCodec.Encode(new CheckpointReachedMessage
