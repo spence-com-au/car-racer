@@ -1,4 +1,3 @@
-using CarRacer.Game;
 using CarRacer.Game.Screens;
 using UnityEditor;
 #if UNITY_ANDROID
@@ -56,9 +55,7 @@ namespace CarRacer.Editor
             ApplyIcons();
 #endif
             EditorUserBuildSettings.buildAppBundle = false;
-            EnsureAlwaysIncludedShader(SimpleMaterials.ShaderName);
-            EnsureAlwaysIncludedShader(SimpleMaterials.GlossyShaderName);
-            EnsureAlwaysIncludedShader(SimpleMaterials.DarkeningShaderName);
+            RenderPipelineSetup.Apply();
             EnsureAlwaysIncludedShader(Daylight.SkyShaderName);
             KeepOnlyFogVariants(Daylight.Haze);
             AssetDatabase.SaveAssets();

@@ -1,13 +1,15 @@
 using CarRacer.Core.Platform;
 using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 using QualityLevel = CarRacer.Core.Platform.QualityLevel;
 
 namespace CarRacer.Game.Platform
 {
     /// <summary>
     /// Applies the quality level (design doc §14): picked automatically from the GPU and memory
-    /// (<see cref="QualityPresets"/>) unless the player has chosen one in the main menu. It sets the
-    /// rendering resolution as a share of the screen's, the MSAA level and the sun's shadows.
+    /// (<see cref="QualityPresets"/>) unless the player has chosen one in the main menu. It sets the render pipeline's
+    /// resolution as a share of the screen's, which leaves the UI sharp, its MSAA level and the sun's shadows.
     /// </summary>
     public static class GraphicsQuality
     {
@@ -35,27 +37,34 @@ namespace CarRacer.Game.Platform
             Apply();
         }
 
+        /// <summary>
+        /// The sun's shadows at the current level, which <see cref="Apply"/> also sets on the sun there is.
+        /// </summary>
+        public static LightShadows SunShadows => QualityPresets.For(Current).Shadows switch
+        {
+            ShadowLevel.Soft => LightShadows.Soft,
+            ShadowLevel.Hard => LightShadows.Hard,
+            _ => LightShadows.None,
+        };
+
         public static void Apply()
         {
             var values = QualityPresets.For(Current);
-            QualitySettings.antiAliasing = values.Msaa;
             QualitySettings.anisotropicFiltering = AnisotropicFiltering.Enable;
-            QualitySettings.shadows = values.Shadows == ShadowLevel.Soft ? ShadowQuality.All
-                : values.Shadows == ShadowLevel.Hard ? ShadowQuality.HardOnly
-                : ShadowQuality.Disable;
-            QualitySettings.shadowDistance = values.ShadowDistance;
-            QualitySettings.shadowResolution = values.Shadows == ShadowLevel.Soft ? ShadowResolution.High : ShadowResolution.Medium;
-
-            // Phones draw a single cascade whatever this says; the editor and desktop players match them.
-            QualitySettings.shadowCascades = 1;
-
-            // In the editor the game view sets the size; on a phone this lowers the rendering resolution.
-            if (!Application.isEditor)
+            if (GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset pipeline)
             {
-                var display = Display.main;
-                int width = Mathf.RoundToInt(display.systemWidth * values.RenderScale);
-                int height = Mathf.RoundToInt(display.systemHeight * values.RenderScale);
-                Screen.SetResolution(width, height, FullScreenMode.FullScreenWindow);
+                pipeline.renderScale = values.RenderScale;
+                pipeline.msaaSampleCount = Mathf.Max(1, values.Msaa);
+                pipeline.shadowDistance = values.ShadowDistance;
+                pipeline.mainLightShadowmapResolution = values.Shadows == ShadowLevel.Soft ? 2048 : 1024;
+
+                // Phones draw a single cascade; the editor and desktop players match them.
+                pipeline.shadowCascadeCount = 1;
+            }
+
+            if (RenderSettings.sun != null)
+            {
+                RenderSettings.sun.shadows = SunShadows;
             }
         }
     }

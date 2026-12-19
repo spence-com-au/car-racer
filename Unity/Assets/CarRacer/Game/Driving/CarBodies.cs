@@ -19,9 +19,9 @@ namespace CarRacer.Game.Driving
         private const byte PaintGloss = 255;
         private const byte TrimGloss = 70;
 
-        private const float Shininess = 0.3f;
+        /// <summary>How smooth the glossiest part, the bodywork, is: a clear coat that catches the sun.</summary>
+        private const float Smoothness = 0.8f;
 
-        private static readonly Color Highlight = new Color(0.45f, 0.45f, 0.45f);
         private static readonly Dictionary<string, Mesh> Meshes = new Dictionary<string, Mesh>();
         private static Color32[] _palette;
         private static int _paletteWidth;
@@ -141,7 +141,7 @@ namespace CarRacer.Game.Driving
             texture.LoadRawTextureData(bytes);
             texture.Apply(false, true);
 
-            material = SimpleMaterials.Glossy(texture, Highlight, Shininess);
+            material = SimpleMaterials.Glossy(texture, Smoothness);
             Materials[key] = material;
             return material;
         }

@@ -6,7 +6,9 @@
         "UnityEditor.TestRunner",
         "CarRacer.Core",
         "CarRacer.Game",
-        "CarRacer.Editor"
+        "CarRacer.Editor",
+        "Unity.RenderPipelines.Core.Runtime",
+        "Unity.RenderPipelines.Universal.Runtime"
     ],
     "includePlatforms": [
         "Editor"

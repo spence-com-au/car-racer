@@ -232,7 +232,7 @@ or just watching, can follow it.
 
 | Area       | Choice                                                                                                                                                    |
 | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Engine     | **Unity 6.3 LTS** (`6000.3.26f1`), the **built-in render pipeline** (the URP package is installed but not set up)                                         |
+| Engine     | **Unity 6.3 LTS** (`6000.3.26f1`), the **Universal Render Pipeline** (§14), set up from code                                                              |
 | Networking | `com.unity.netcode.gameobjects` 2.13.x, `com.unity.transport` 2.7.x                                                                                       |
 | Input      | `com.unity.inputsystem` (touch + gamepad)                                                                                                                 |
 | UI         | **UI Toolkit**, built from code (no UXML/USS assets) for every screen and the HUD; shapes (mini-map, meters, touch buttons) drawn with the vector painter |
@@ -810,10 +810,11 @@ looks like an item box), **Seeker** (hunts the leader) and **Nails** (a dropped 
   - **Cars** are Kenney's race car (`CarModels`), read from its OBJ in `Resources/Models` by the game itself
     (`ObjModel`, mirroring x for Unity) rather than a model importer, so nothing depends on import settings or the
     pipeline's default shader. The kit's cars share one palette texture; each player's copy has the bodywork's strip of
-    it recoloured to their colour, keeping its shading (`PaintRecolour`), and glossier than the rest: the cars use a
-    specular shader that reads gloss from the texture's alpha, so the paint catches the sun and the tyres and trim
-    barely do. A car is one mesh and one material, shared by every car of that colour. If the files can't be loaded the
-    primitive placeholder is built instead.
+    it recoloured to their colour, keeping its shading (`PaintRecolour`), and glossier than the rest: the cars use URP's
+    physically based Lit shader, reading how smooth each part is from the texture's alpha, so the paint catches the sun
+    and the tyres and trim barely do. Everything else but the skid marks uses its Simple Lit shader, with no highlight.
+    A car is one mesh and one material, shared by every car of that colour. If the files can't be loaded the primitive
+    placeholder is built instead.
   - **Track scenery** (`TrackScenery`, from the Racing Kit): a gantry over the start line and the pit lane, a metre past
     each wall; red and green banner towers beside it; up to three grandstands along the start straight, facing the road;
     and trees (two sizes, 6–9× scale, random turns) tried every 14 m on each side, 6–20 m beyond the wall. Nothing goes
@@ -845,14 +846,21 @@ looks like an item box), **Seeker** (hunts the leader) and **Nails** (a dropped 
   dropped and the install was abandoned ("Cancelling"), while `adb install` worked.
 - **Baseline device: Pixel 2 XL** (Snapdragon 835 / Adreno 540, 1440×2880). Low/Medium presets aim for **60 fps** and
   never drop below 30, rendering at **0.65–0.75 of native resolution**.
+- **Universal Render Pipeline** (`RenderPipelineSetup`): its pipeline and renderer assets are made from code on every
+  build, under the uncommitted `Assets/Rendering`, like the rest of the project settings. Builds keep only the shaders
+  and variants their assets use, and every material is made in code (`SimpleMaterials`), so a template of each shader's,
+  with the keywords the game turns on, goes into that folder's `Resources` for builds to keep. Only the sun lights the
+  scene, and HDR is off. The sky's shader is always included in builds. The skid marks keep the built-in pipeline's
+  multiply particle shader, which URP draws as an unlit pass; its own particle shader multiplies the same way, but only
+  once its blend is set up by hand.
 - Vulkan by default, GLES3 as the fallback. **Not built yet:** steering Adreno 5xx to GLES3 with a Vulkan device filter
   list, so for now the Pixel 2 XL runs Vulkan.
 - Frame rate capped at 60. Quality preset is picked automatically on first launch, with a manual override. Built
   (`QualityPresets`, `GraphicsQuality`): the level is the lower of what the GPU and the memory allow. Adreno 5xx, Mali
   before G72 or under 4.5 GB is **Low** (0.65 of native resolution, no MSAA, no shadows). Adreno 600–639, Mali G72–G76
   or under 7 GB is **Medium** (0.75, 2× MSAA, hard shadows to 50 m). Anything newer is **High** (full resolution, 4×
-  MSAA, soft shadows to 80 m). An unrecognised GPU goes by memory. The main menu's Graphics button cycles auto / Low /
-  Medium / High (remembered).
+  MSAA, soft shadows to 80 m). The resolution is URP's render scale, so the UI stays at the screen's own. An
+  unrecognised GPU goes by memory. The main menu's Graphics button cycles auto / Low / Medium / High (remembered).
 - **Only the current track is drawn.** Every track is built at once, and the 600 m view would otherwise draw all of
   them; the others' road, walls and scenery are hidden (colliders kept) until racing moves there. The grass under them
   all stays.
@@ -909,7 +917,7 @@ looks like an item box), **Seeker** (hunts the leader) and **Nails** (a dropped 
 | **M18: Monster Jam**                          | A fourth event type: monster trucks in a stunt stadium with ramps, scoring air time and crushes. Rules, scoring, messages (protocol 25), the truck model and bots; the stadium, truck handling and looks, stunt reporting, HUD and lobby.                                                                             |
 | **M19: TV viewer**                            | Cast the room to a Chromecast from a Linux server: a 2D broadcast view drawn on the server and streamed with ffmpeg to the Default Media Receiver, a Cast to TV button for the room leader, and optional TV music.                                                                                                    |
 | **M20: Silly settings**                       | Ramps and boost pads on the tracks (protocol 30), gorillas that smash hammers down on the road (protocol 31) and silly vehicles for cars (protocol 33), each silly setting a toggle of its own in the host's rules.                                                                                                   |
-| **M21: Realistic look**                       | Asphalt, grass and painted barrier textures drawn in code in place of flat colours, under a procedural sky with haze and sun shadows by quality level. Then the arenas' clay, concrete and dirt floors and padded walls, grass out to the haze and skid marks where cars slide.                                       |
+| **M21: Realistic look**                       | Asphalt, grass and painted barrier textures drawn in code in place of flat colours, under a procedural sky with haze and sun shadows by quality level. Then the arenas' clay, concrete and dirt floors and padded walls, grass out to the haze, skid marks and the move to the Universal Render Pipeline.             |
 | **M22: Pit stops**                            | A pit lane on every track, opened by a Pit stops rule: damage then mends only in the pits, where the crew stop the car and mend it, and bots pit when badly damaged (protocol 34).                                                                                                                                    |
 | **M23: Steering**                             | A gauge under the steering thumb and a steering sensitivity setting for the thumb's drag and the tilt.                                                                                                                                                                                                                |
 | Later                                         | A custom Cast receiver drawing the viewer on the TV.                                                                                                                                                                                                                                                                  |

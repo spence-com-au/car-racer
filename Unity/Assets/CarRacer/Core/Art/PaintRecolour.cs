@@ -72,7 +72,7 @@ namespace CarRacer.Core.Art
         }
 
         /// <summary>
-        /// Sets how glossy each pixel of <paramref name="rgba"/> is, in its alpha, which the car's specular shader reads:
+        /// Sets how glossy each pixel of <paramref name="rgba"/> is, in its alpha, which the car's shader reads:
         /// <paramref name="paint"/> for <paramref name="area"/>, the bodywork, and <paramref name="trim"/> for the rest
         /// of the palette, which is tyres, glass, lights and the like.
         /// </summary>
