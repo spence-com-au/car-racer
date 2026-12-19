@@ -326,7 +326,7 @@ namespace CarRacer.Core.Tests
         {
             for (int i = 0; i < BattleRules.StartingLives; i++)
             {
-                _hostRace.ReportSpinOut(GuestId);
+                _hostRace.ReportItemHit(GuestId);
             }
 
             Assert.Equal(RacePhase.Racing, _guestRace.Phase);
@@ -499,7 +499,7 @@ namespace CarRacer.Core.Tests
             GiveAndUse(_host.HostPlayerId, ItemKind.Shockwave, user);
 
             var hit = Assert.Single(_guestHits);
-            Assert.True(hit.IsItemHit);
+            Assert.Equal(ItemKind.Shockwave, hit.Item);
             Assert.Equal(_host.HostPlayerId, hit.AttackerId);
             Assert.True(hit.Impulse.X > 0f, "pushed away from the user");
             Assert.Equal(ItemEffects.HitPop, hit.Impulse.Y, 3);
@@ -558,7 +558,7 @@ namespace CarRacer.Core.Tests
             _now += ItemEffects.OilArmMs;
             Tick();
             var hit = Assert.Single(_hostHits);
-            Assert.True(hit.IsItemHit);
+            Assert.Equal(ItemKind.OilSlick, hit.Item);
             Assert.Equal(GuestId, hit.AttackerId);
             Assert.Empty(_hostItems.Hazards.Active);
             Assert.Empty(_guestItems.Hazards.Active);
@@ -643,7 +643,7 @@ namespace CarRacer.Core.Tests
             var hits = leader == _host.HostPlayerId ? _hostHits : _guestHits;
             var hit = Assert.Single(hits);
             Assert.Equal(second, hit.AttackerId);
-            Assert.True(hit.IsItemHit);
+            Assert.Equal(ItemKind.Missile, hit.Item);
             Assert.Empty(_hostItems.Projectiles);
             Assert.Empty(_guestItems.Projectiles);
             Assert.Single(_hostLink.Sent.OfType<HazardGoneMessage>());
@@ -667,7 +667,7 @@ namespace CarRacer.Core.Tests
             var hit = Assert.Single(botHits);
             Assert.Equal(bystander, hit.TargetId);
             Assert.Equal(second, hit.AttackerId);
-            Assert.True(hit.IsItemHit);
+            Assert.Equal(ItemKind.Missile, hit.Item);
             Assert.Empty(_hostHits);
             Assert.Empty(_guestHits);
             Assert.Empty(_hostItems.Projectiles);
@@ -698,7 +698,7 @@ namespace CarRacer.Core.Tests
             GiveAndUse(second, ItemKind.Lightning, _cars[second]);
 
             var hit = Assert.Single(leader == _host.HostPlayerId ? _hostHits : _guestHits);
-            Assert.True(hit.IsItemHit);
+            Assert.Equal(ItemKind.Lightning, hit.Item);
             Assert.Equal(second, hit.AttackerId);
             Assert.Equal(ItemEffects.LightningImpulse, hit.Impulse);
             Assert.Empty(second == _host.HostPlayerId ? _hostHits : _guestHits); // never the user
@@ -739,6 +739,27 @@ namespace CarRacer.Core.Tests
         }
 
         [Fact]
+        public void NailsLieBehindOnBothPhonesAndTellTheFirstCarOnThemItRanOverNails()
+        {
+            StartRacing();
+            GiveAndUse(GuestId, ItemKind.Nails, new Vec3(0f, 0.6f, 10f));
+            var onHost = Assert.Single(_hostItems.Hazards.Active);
+            var onGuest = Assert.Single(_guestItems.Hazards.Active);
+            Assert.Equal(ItemKind.Nails, onHost.Item);
+            Assert.Equal(ItemKind.Nails, onGuest.Item);
+
+            _cars[_host.HostPlayerId] = onHost.Position;
+            _now += ItemEffects.OilArmMs;
+            Tick();
+            var hit = Assert.Single(_hostHits);
+            Assert.Equal(GuestId, hit.AttackerId);
+            Assert.Equal(ItemKind.Nails, hit.Item);
+            Assert.Equal(ItemEffects.OilImpulse, hit.Impulse);
+            Assert.Empty(_hostItems.Hazards.Active);
+            Assert.Empty(_guestItems.Hazards.Active);
+        }
+
+        [Fact]
         public void AFakeBoxSitsBehindOnBothPhonesAndCatchesTheFirstCarOnceArmed()
         {
             StartRacing();
@@ -773,7 +794,7 @@ namespace CarRacer.Core.Tests
             Advance(3000);
             var hit = Assert.Single(leader == _host.HostPlayerId ? _hostHits : _guestHits);
             Assert.Equal(second, hit.AttackerId);
-            Assert.True(hit.IsItemHit);
+            Assert.Equal(ItemKind.Seeker, hit.Item);
             Assert.Empty(second == _host.HostPlayerId ? _hostHits : _guestHits);
             Assert.Empty(_hostItems.Projectiles);
             Assert.Empty(_guestItems.Projectiles);
@@ -804,7 +825,7 @@ namespace CarRacer.Core.Tests
             var hit = Assert.Single(botHits);
             Assert.Equal(near, hit.TargetId);
             Assert.Equal(second, hit.AttackerId);
-            Assert.True(hit.IsItemHit);
+            Assert.Equal(ItemKind.Seeker, hit.Item);
             Assert.Empty(_hostItems.Projectiles);
         }
 

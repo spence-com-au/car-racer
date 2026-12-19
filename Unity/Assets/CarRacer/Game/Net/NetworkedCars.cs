@@ -25,7 +25,7 @@ namespace CarRacer.Game.Net
     /// and uses the held item (design doc §8), applying Boost and Shield to its own car at once,
     /// and takes item hits from the host (a shield soaks one up; otherwise the car spins out).
     /// In Sumo and Battle (§7.0) the cars start round the arena instead, a car that is out can't be
-    /// driven any more, and the host tells its <see cref="HostRace"/> whenever a car spins out. In
+    /// driven any more, and an item hit that lands on this phone's car goes to the host's referee. In
     /// Monster Jam every car is drawn as a monster truck, this phone's truck handles like one, and
     /// its jumps and crushes go to the host for its score.
     /// </summary>
@@ -36,7 +36,8 @@ namespace CarRacer.Game.Net
         private readonly Dictionary<byte, RemoteCar> _remotes = new Dictionary<byte, RemoteCar>();
 
         /// <summary>The body and colour each car was last built with, and whether as a truck, to notice a change of car or of event.</summary>
-        private readonly Dictionary<byte, (byte Body, byte Colour, bool Truck)> _looks = new Dictionary<byte, (byte, byte, bool)>();
+        private readonly Dictionary<byte, (CarModel Body, byte Colour, bool Truck)> _looks =
+            new Dictionary<byte, (CarModel, byte, bool)>();
         private readonly HashSet<byte> _inRoster = new HashSet<byte>();
         private readonly List<byte> _gone = new List<byte>();
         private readonly BumpSettings _bumpSettings = new BumpSettings();
@@ -45,7 +46,6 @@ namespace CarRacer.Game.Net
         private readonly List<OtherCar> _others = new List<OtherCar>();
         private readonly List<Bump> _bumps = new List<Bump>();
         private readonly List<OtherCar> _bumped = new List<OtherCar>();
-        private readonly HashSet<byte> _spunOut = new HashSet<byte>();
         private readonly Shield _shield = new Shield();
 
         // Monster Jam: when this phone last showed a crush on each victim, so the popup keeps to the host's cooldown.
@@ -62,7 +62,6 @@ namespace CarRacer.Game.Net
         private bool _offTrack;
         private Vector3 _lastPosition;
         private bool _spawned;
-        private bool _ownSpunOut;
         private byte _me;
         private uint _sequence;
         private float _sendTimer;
@@ -151,20 +150,6 @@ namespace CarRacer.Game.Net
 
         private void OnCarState(CarStateMessage state)
         {
-            // The host referees Battle lives: a spin-out (an item hit) costs one, counted on the rising edge.
-            if (_session.Race is HostRace race && (state.Flags & CarStateFlags.BotControlled) == 0)
-            {
-                bool spun = (state.Flags & CarStateFlags.SpunOut) != 0;
-                if (spun && _spunOut.Add(state.PlayerId))
-                {
-                    race.ReportSpinOut(state.PlayerId);
-                }
-                else if (!spun)
-                {
-                    _spunOut.Remove(state.PlayerId);
-                }
-            }
-
             if (_remotes.TryGetValue(state.PlayerId, out var car))
             {
                 car.OnState(state, NetworkSession.NowMs, _session.LatencyMsFor(state.PlayerId));
@@ -193,18 +178,13 @@ namespace CarRacer.Game.Net
             SendOwnState(now);
         }
 
-        /// <summary>On the host, reports this phone's own spin-outs; in an arena, takes the controls away once this phone's car is out.</summary>
+        /// <summary>In an arena, takes the controls away once this phone's car is out.</summary>
         private void FollowOwnArenaState()
         {
             var car = _screen.Car;
             if (car == null)
             {
                 return;
-            }
-
-            if (EventCars.SpinOutStarted(car.State.SpunOut, ref _ownSpunOut) && _session.Race is HostRace race)
-            {
-                race.ReportSpinOut(_me);
             }
 
             if (_phase == RacePhase.Racing)
@@ -260,27 +240,34 @@ namespace CarRacer.Game.Net
 
         private void OnHit(HitMessage hit)
         {
-            if (_screen.Car != null)
+            // An item hit that lands costs a Battle life, which the host referees.
+            if (_screen.Car != null && TakeHit(_screen.Car, _shield, _bumpMonitor, _me, hit))
             {
-                TakeHit(_screen.Car, _shield, _bumpMonitor, _me, hit);
+                _session.Race.ReportOwnItemHit();
             }
         }
 
         /// <summary>
         /// Applies a hit aimed at <paramref name="playerId"/>'s car, a player's or a bot's: its shield soaks up an item
-        /// hit, or else the car spins out; a bump the car missed is resolved by its bump monitor.
+        /// hit, or else the car spins out, or gets a flat tyre from Nails; a bump the car missed is resolved by its
+        /// bump monitor. Returns whether an item hit landed, which costs a Battle life.
         /// </summary>
-        public static void TakeHit(CarController car, Shield shield, BumpMonitor bumps, byte playerId, HitMessage hit)
+        public static bool TakeHit(CarController car, Shield shield, BumpMonitor bumps, byte playerId, HitMessage hit)
         {
             switch (ItemHitResponse.Resolve(hit, shield))
             {
                 case ItemHitOutcome.Blocked:
-                    break;
+                    return false;
                 case ItemHitOutcome.SpinOut:
                     car.AddImpulse(hit.Impulse.ToUnity());
                     car.SpinOut();
                     car.TakeItemHit();
-                    break;
+                    return true;
+                case ItemHitOutcome.FlatTyre:
+                    car.AddImpulse(hit.Impulse.ToUnity());
+                    car.PopTyre();
+                    car.TakeItemHit();
+                    return true;
                 default:
                     if (bumps.OnHit(hit, playerId, NetworkSession.NowMs, out var bump))
                     {
@@ -288,7 +275,7 @@ namespace CarRacer.Game.Net
                         car.TakeBump(bump.Impulse.ToUnity());
                     }
 
-                    break;
+                    return false;
             }
         }
 
@@ -385,20 +372,20 @@ namespace CarRacer.Game.Net
             {
                 if (pair.Value.HasState)
                 {
-                    _others.Add(new OtherCar(pair.Key, pair.Value.transform.position.ToCore(), pair.Value.Velocity.ToCore(), pair.Value.HeadingRadians));
+                    _others.Add(Seen(pair.Key, pair.Value));
                 }
             }
 
             var own = _screen.Car;
             if (own != null && own != car)
             {
-                _others.Add(new OtherCar(_me, own.BodyPosition.ToCore(), own.BodyVelocity.ToCore(), own.State.Heading));
+                _others.Add(new OtherCar(_me, own.BumpBody));
             }
 
             _botCars?.AddCarsBesides(car, _others);
             _bumps.Clear();
             _bumped.Clear();
-            monitor.Step(playerId, car.BodyPosition.ToCore(), car.BodyVelocity.ToCore(), car.State.Heading, _others, NetworkSession.NowMs, _bumps);
+            monitor.Step(playerId, car.BumpBody, _others, NetworkSession.NowMs, _bumps);
             foreach (var bump in _bumps)
             {
                 car.AddImpulse(bump.Self.Impulse.ToUnity(), bump.Self.Spin);
@@ -418,6 +405,21 @@ namespace CarRacer.Game.Net
             }
 
             return _bumped;
+        }
+
+        /// <summary>
+        /// Another phone's car where this phone predicts it, as its own phone simulates it: with the footprint of the
+        /// body the roster gives it, and its weight, or a garage car's with car stats off for the event (design doc
+        /// §11).
+        /// </summary>
+        private OtherCar Seen(byte playerId, RemoteCar remote)
+        {
+            var body = _looks.TryGetValue(playerId, out var look) ? look.Body : CarModels.Race;
+            var race = _session.Race;
+            bool carStats = race == null || race.Rules.CarStatsIn(race.Phase);
+            return new OtherCar(
+                playerId, remote.transform.position.ToCore(), remote.Velocity.ToCore(), remote.HeadingRadians,
+                carStats ? body.Weight : BumpMonitor.CarMass, body.Footprint);
         }
 
         private bool ScoringStunts => _session.Race != null && _session.Race.Mode == GameMode.Monster && _session.Race.Phase == RacePhase.Racing;
@@ -576,11 +578,13 @@ namespace CarRacer.Game.Net
         {
             var race = _session.Race;
             bool truck = race != null && EventCars.AreTrucks(race.Mode, race.Phase);
+            bool silly = race != null
+                && EventCars.SillyVehiclesOut(race.Mode, race.Phase, race.Rules, _session.Settings.Rules);
             foreach (var player in _session.Players)
             {
-                var look = (player.BodyIndex, player.ColourIndex, truck);
+                var body = SillyVehicles.BodyFor(player.PlayerId, player.BodyIndex, silly);
+                var look = (body, player.ColourIndex, truck);
                 var colour = CarColours.ForIndex(player.ColourIndex);
-                var body = CarModels.ForIndex(player.BodyIndex);
                 bool restyled = _looks.TryGetValue(player.PlayerId, out var had) && had != look;
                 if (player.PlayerId == _me)
                 {

@@ -37,14 +37,9 @@ jobs:
           ref: 'refs/tags/${{ env.TAG }}'
           fetch-depth: 0
 
-      - uses: 'jlumbroso/free-disk-space@v1.3.1'
-        with:
-          android: true
-          dotnet: true
-          haskell: true
-          large-packages: false
-
-      - uses: 'actions/cache@v4.3.0'
+      # Restores `master`'s cache but saves none: only this tag could restore a cache saved here, and it would crowd
+      # `master`'s out of the repository's allowance (`build.yaml`).
+      - uses: 'actions/cache/restore@v4.3.0'
         with:
           path: 'Unity/Library'
           key: "Library-android-${{ hashFiles('Unity/Assets/**', 'Unity/Packages/**', 'Unity/ProjectSettings/**') }}"
@@ -153,7 +148,8 @@ jobs:
           ref: 'refs/tags/${{ env.TAG }}'
           fetch-depth: 0
 
-      - uses: 'actions/cache@v4.3.0'
+      # Restores but doesn't save, as in the APK job.
+      - uses: 'actions/cache/restore@v4.3.0'
         with:
           path: 'Unity/Library'
           key: "Library-linux-${{ hashFiles('Unity/Assets/**', 'Unity/Packages/**', 'Unity/ProjectSettings/**') }}"

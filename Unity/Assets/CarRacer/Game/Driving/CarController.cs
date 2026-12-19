@@ -82,8 +82,35 @@ namespace CarRacer.Game.Driving
         /// <summary>Its body's handling ratings (design doc §4), applied unless the host turns car stats off.</summary>
         public CarStats BodyStats = CarStats.Balanced;
 
-        /// <summary>Drives with <see cref="BodyStats"/>, or, with car stats off for the event (design doc §11), like every other car.</summary>
-        public void UseBodyStats(bool on) => (on ? BodyStats : CarStats.Balanced).ApplyTo(Tuning);
+        /// <summary>
+        /// Its body's mass (<see cref="Core.Art.CarModel.Weight"/>), applied with <see cref="BodyStats"/>.
+        /// </summary>
+        public float BodyWeight = 1f;
+
+        /// <summary>
+        /// Its body's outline for bumps (<see cref="Core.Art.CarModel.Footprint"/>), whatever the rules.
+        /// </summary>
+        public Footprint Footprint { get; private set; } = Footprint.Car;
+
+        /// <summary>Takes on a body's handling ratings, weight and footprint, as it drives in the lobby.</summary>
+        public void Handle(Core.Art.CarModel body)
+        {
+            BodyStats = body.Stats;
+            BodyWeight = body.Weight;
+            Footprint = body.Footprint;
+            UseBodyStats(true);
+        }
+
+        /// <summary>
+        /// Drives with <see cref="BodyStats"/> and weighs <see cref="BodyWeight"/>, or, with car stats off for the
+        /// event (design doc §11), like every other car. Mass divides every push the car takes
+        /// (<see cref="AddImpulse"/>), so a heavy body is moved less by the same bump or blast.
+        /// </summary>
+        public void UseBodyStats(bool on)
+        {
+            (on ? BodyStats : CarStats.Balanced).ApplyTo(Tuning);
+            _body.mass = on ? BodyWeight : 1f;
+        }
 
         /// <summary>
         /// Whether hits damage the car: on in a race and in practice, off in the lobby and the arenas,
@@ -136,7 +163,10 @@ namespace CarRacer.Game.Driving
         public bool Grounded { get; private set; }
         public CarInput LastInput { get; private set; }
 
-        /// <summary>The car was pushed by <see cref="AddImpulse"/> (a bump or a hit).</summary>
+        /// <summary>
+        /// The car was pushed by <see cref="AddImpulse"/> (a bump or a hit), by this impulse scaled to a garage car's
+        /// weight, so a heavy car is jolted as much less as it is moved less.
+        /// </summary>
         public event System.Action<Vector3> Pushed;
 
         /// <summary>A drift released a boost of this tier (1..3), or the car ran onto a boost pad.</summary>
@@ -150,6 +180,13 @@ namespace CarRacer.Game.Driving
 
         /// <summary>The car landed after this many seconds off the ground.</summary>
         public event System.Action<float> Landed;
+
+        /// <summary>What the car weighs now: <see cref="BodyWeight"/>, or 1 with car stats off.</summary>
+        public float Mass => _body.mass;
+
+        /// <summary>The car as a <c>BumpMonitor</c> sees it.</summary>
+        public CarBody BumpBody =>
+            new CarBody(BodyPosition.ToCore(), BodyVelocity.ToCore(), Mass, _state.Heading, Footprint);
 
         /// <summary>Speed along the car's heading in m/s; negative when reversing.</summary>
         public float ForwardSpeed => _body == null ? 0f : Vector3.Dot(_body.linearVelocity, _state.Forward.ToUnity());
@@ -182,7 +219,7 @@ namespace CarRacer.Game.Driving
         {
             _pendingImpulse += impulse;
             _pendingSpin += spin;
-            Pushed?.Invoke(impulse);
+            Pushed?.Invoke(impulse / _body.mass);
         }
 
         /// <summary>Starts a boost (the Boost item) of <paramref name="speed"/> extra top speed for <paramref name="seconds"/>.</summary>
@@ -247,16 +284,26 @@ namespace CarRacer.Game.Driving
         }
 
         /// <summary>
+        /// Pops a tyre on a random side (Nails): the car limps on the flat for a while, pulling towards it.
+        /// </summary>
+        public void PopTyre()
+        {
+            _state = CarModel.PopTyre(_state, Tuning, Random.value < 0.5f ? -1 : 1);
+        }
+
+        /// <summary>
         /// Damage from a bump with another car that pushed this one by <paramref name="impulse"/>
         /// (mass × Δv), as <c>BumpMonitor</c> resolved it. <c>BumpResolver</c> sizes and clamps bumps
         /// per unit of reduced mass, which for two cars of equal mass is half a car's, so the impulse
         /// is measured the same way here; that puts it on the same scale as a closing speed and lets
-        /// the hardest bump do the full damage.
+        /// the hardest bump do the full damage. A heavier car takes as much less damage as it is
+        /// pushed less.
         /// </summary>
         public void TakeBump(Vector3 impulse)
         {
             impulse.y = 0f;
-            Damaged(_damageEnabled && Damage.AddBump(impulse.magnitude / BumpMonitor.ReducedMass, BumpScale));
+            float hit = impulse.magnitude / (BumpMonitor.ReducedMass * _body.mass);
+            Damaged(_damageEnabled && Damage.AddBump(hit, BumpScale));
         }
 
         /// <summary>Damage from an item hit that landed (not one a Shield soaked up).</summary>
@@ -380,7 +427,8 @@ namespace CarRacer.Game.Driving
             _visualDriftYaw = Mathf.Lerp(_visualDriftYaw, targetDriftYaw, blend);
             _visualLean = Mathf.Lerp(_visualLean, targetLean, blend);
 
-            _visual.rotation = Quaternion.Euler(0f, _state.Heading * Mathf.Rad2Deg + _visualDriftYaw, _visualLean);
+            float roll = _visualLean + FlatTyreLook.Roll(_state.FlatSide);
+            _visual.rotation = Quaternion.Euler(0f, _state.Heading * Mathf.Rad2Deg + _visualDriftYaw, roll);
             _visual.localScale = SquashLook.Scale(_state.Squashed, ref _flatness, dt);
         }
     }

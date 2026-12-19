@@ -345,7 +345,7 @@ namespace CarRacer.Core.Tests
             Tick();
             for (int i = 0; i < BattleRules.StartingLives; i++)
             {
-                _race.ReportSpinOut(bob);
+                _race.ReportItemHit(bob);
             }
 
             _now += 100;

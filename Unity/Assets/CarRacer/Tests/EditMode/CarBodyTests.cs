@@ -27,7 +27,7 @@ namespace CarRacer.Tests
                 Assert.Greater(mesh.bounds.center.z, -0.5f);
 
                 var material = body.GetComponent<MeshRenderer>().sharedMaterial;
-                Assert.AreEqual(SimpleMaterials.ShaderName, material.shader.name);
+                Assert.AreEqual(SimpleMaterials.GlossyShaderName, material.shader.name);
                 Assert.IsNotNull(material.mainTexture);
                 Assert.AreEqual(512, material.mainTexture.width);
             }
@@ -76,6 +76,32 @@ namespace CarRacer.Tests
                     Assert.IsTrue(CarBodies.TryBuild(visual, Color.magenta, model), model.Name);
                     var mesh = visual.GetChild(0).GetComponent<MeshFilter>().sharedMesh;
                     Assert.AreEqual(CarModels.Length, mesh.bounds.size.z * model.Scale, 0.05f, model.Name);
+                }
+                finally
+                {
+                    Object.DestroyImmediate(visual.gameObject);
+                }
+            }
+        }
+
+        [Test]
+        public void EverySillyVehicleBuildsInCodeAtItsOwnSizeInThePlayersPaint()
+        {
+            foreach (var model in SillyVehicles.All)
+            {
+                var visual = new GameObject(model.Name).transform;
+                try
+                {
+                    Assert.IsTrue(CarBodies.TryBuild(visual, Color.magenta, model), model.Name);
+                    var body = visual.GetChild(0);
+                    var mesh = body.GetComponent<MeshFilter>().sharedMesh;
+                    Assert.AreEqual(model.Name, mesh.name);
+                    Assert.AreEqual(0f, mesh.bounds.min.y, 0.01f, model.Name);
+                    Assert.AreEqual(Vector3.one, body.localScale, model.Name);
+                    Assert.Greater(mesh.bounds.size.z, 2f, model.Name);
+
+                    // The race car's paint strip, so its material in a colour is the race car's.
+                    Assert.AreEqual(CarModels.Race.Paint, model.Paint, model.Name);
                 }
                 finally
                 {
@@ -148,8 +174,10 @@ namespace CarRacer.Tests
             Assert.Greater(green[i + 1], 0, "green paint");
             Assert.AreEqual(0, green[i], "green paint");
             Assert.AreEqual(0, green[i + 2], "green paint");
+            Assert.Greater(red[i + 3], red[3], "the paint is glossier than the trim");
 
-            // The bottom and top rows are outside the paint strip, so they're the palette untouched.
+            // The bottom and top rows are outside the paint strip: recolouring leaves their colours alone and both
+            // paintings gloss them as trim, so the two match byte for byte.
             for (int j = 0; j < width * 4; j++)
             {
                 Assert.AreEqual(red[j], green[j], "bottom row");

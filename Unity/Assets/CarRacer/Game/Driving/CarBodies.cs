@@ -6,14 +6,22 @@ namespace CarRacer.Game.Driving
 {
     /// <summary>
     /// Kenney Car Kit bodies (design doc §13), built from the OBJ and palette in
-    /// <c>Resources/Models</c> by <see cref="ObjModel"/> rather than a model importer, and painted
-    /// in each player's colour (<see cref="PaintRecolour"/>). Each model's mesh, and each paint
+    /// <c>Resources/Models</c> by <see cref="ObjModel"/> rather than a model importer, or in code for
+    /// the silly vehicles (<see cref="CarModel.Build"/>), and painted in each player's colour
+    /// (<see cref="PaintRecolour"/>). Each model's mesh, and each paint
     /// strip's material in each colour, are made once and shared. In Monster Jam each body is drawn
     /// as a monster truck (<see cref="MonsterTruck"/>): the same model raised on big wheels, with
     /// its own shared mesh.
     /// </summary>
     public static class CarBodies
     {
+        /// <summary>How glossy the bodywork is, and the tyres, glass and trim, as <see cref="PaintRecolour.Gloss"/> takes them.</summary>
+        private const byte PaintGloss = 255;
+        private const byte TrimGloss = 70;
+
+        private const float Shininess = 0.3f;
+
+        private static readonly Color Highlight = new Color(0.45f, 0.45f, 0.45f);
         private static readonly Dictionary<string, Mesh> Meshes = new Dictionary<string, Mesh>();
         private static Color32[] _palette;
         private static int _paletteWidth;
@@ -49,10 +57,10 @@ namespace CarRacer.Game.Driving
                 return mesh;
             }
 
-            var asset = Resources.Load<TextAsset>("Models/" + model.Name + ".obj");
-            if (asset != null)
+            var asset = model.Build == null ? Resources.Load<TextAsset>("Models/" + model.Name + ".obj") : null;
+            if (model.Build != null || asset != null)
             {
-                var obj = ObjModel.Parse(asset.text);
+                var obj = model.Build != null ? model.Build() : ObjModel.Parse(asset.text);
                 mesh = Build(monster ? MonsterTruck.Build(obj) : obj, key);
             }
             else
@@ -133,14 +141,14 @@ namespace CarRacer.Game.Driving
             texture.LoadRawTextureData(bytes);
             texture.Apply(false, true);
 
-            material = SimpleMaterials.Textured(texture);
+            material = SimpleMaterials.Glossy(texture, Highlight, Shininess);
             Materials[key] = material;
             return material;
         }
 
         /// <summary>
         /// The shared palette as RGBA bytes, rows from the bottom up, with <paramref name="model"/>'s paint
-        /// recoloured to <paramref name="colour"/>; null if the palette can't be loaded. The texture can't be
+        /// recoloured to <paramref name="colour"/> and glossier than the rest; null if the palette can't be loaded. The texture can't be
         /// read back once uploaded, so this is also what tests check.
         /// </summary>
         public static byte[] PaintedPalette(CarModel model, Color colour, out int width, out int height)
@@ -180,6 +188,7 @@ namespace CarRacer.Game.Driving
 
             Color32 paint = colour;
             PaintRecolour.Recolour(bytes, width, height, model.Paint, paint.r, paint.g, paint.b);
+            PaintRecolour.Gloss(bytes, width, height, model.Paint, PaintGloss, TrimGloss);
             return bytes;
         }
     }

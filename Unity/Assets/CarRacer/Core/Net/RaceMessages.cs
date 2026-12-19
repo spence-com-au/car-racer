@@ -194,6 +194,19 @@ namespace CarRacer.Core.Net
         }
     }
 
+    /// <summary>
+    /// Guest → host, in Battle (design doc §7.0): an item hit landed on this phone's own car (a Shield didn't stop it),
+    /// which costs a life. The car's phone decides that, as only it knows whether its Shield was up.
+    /// </summary>
+    public sealed class ItemHitTakenMessage : IGameMessage
+    {
+        public byte PlayerId;
+
+        public MessageType Type => MessageType.ItemHitTaken;
+
+        public void Write(NetWriter w) => w.WriteByte(PlayerId);
+    }
+
     /// <summary>Host → all: results are done; everyone goes back to the same lobby for a rematch (design doc §11).</summary>
     public sealed class ReturnToLobbyMessage : IGameMessage
     {

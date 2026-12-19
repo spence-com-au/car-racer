@@ -30,19 +30,32 @@ jobs:
         with:
           fetch-depth: 0
 
-      # The Unity Android image is large; make room on the runner.
-      - uses: 'jlumbroso/free-disk-space@v1.3.1'
-        with:
-          android: true
-          dotnet: true
-          haskell: true
-          large-packages: false
+      # The editor image takes about three minutes to pull. Pulling it in the background lets the cache restore at the
+      # same time, rather than GameCI's `docker run` pulling it only afterwards.
+      - name: 'Start pulling the Unity image'
+        id: 'image'
+        run: |
+          version="$(sed -n 's/^m_EditorVersion: //p' Unity/ProjectSettings/ProjectVersion.txt)"
+          image="unityci/editor:ubuntu-${version}-android-3"
+          echo "name=${image}" >> "${GITHUB_OUTPUT}"
+          (
+            status=0
+            docker pull --quiet "${image}" || status=$?
+            echo "${status}" > "${RUNNER_TEMP}/unity-image.status"
+          ) > "${RUNNER_TEMP}/unity-image.log" 2>&1 < /dev/null &
 
-      - uses: 'actions/cache@v4.3.0'
+      - uses: 'actions/cache/restore@v4.3.0'
+        id: 'library'
         with:
           path: 'Unity/Library'
           key: "Library-android-${{ hashFiles('Unity/Assets/**', 'Unity/Packages/**', 'Unity/ProjectSettings/**') }}"
           restore-keys: 'Library-android-'
+
+      - name: 'Finish pulling the Unity image'
+        run: |
+          until [ -s "${RUNNER_TEMP}/unity-image.status" ]; do sleep 1; done
+          cat "${RUNNER_TEMP}/unity-image.log"
+          exit "$(cat "${RUNNER_TEMP}/unity-image.status")"
 
       - uses: 'game-ci/unity-builder@v4.8.2'
         env:
@@ -51,6 +64,7 @@ jobs:
           UNITY_PASSWORD: '${{ secrets.UNITY_PASSWORD }}'
         with:
           projectPath: 'Unity'
+          customImage: '${{ steps.image.outputs.name }}'
           targetPlatform: 'Android'
           buildName: 'CarRacer'
           buildMethod: 'CarRacer.Editor.BuildScript.BuildFromCommandLine'
@@ -64,6 +78,14 @@ jobs:
           path: 'build/Android/*.apk'
           if-no-files-found: 'error'
 
+      # Only `master` saves. A pull request can restore `master`'s cache but not another pull request's, and a run's
+      # three caches come to about 4 GB, so saving from every push evicts `master`'s, the one they all restore.
+      - uses: 'actions/cache/save@v4.3.0'
+        if: "github.ref == 'refs/heads/master' && steps.library.outputs.cache-hit != 'true'"
+        with:
+          path: 'Unity/Library'
+          key: '${{ steps.library.outputs.cache-primary-key }}'
+
   server:
     name: 'Server Build'
     runs-on: 'ubuntu-latest'
@@ -76,7 +98,8 @@ jobs:
         with:
           fetch-depth: 0
 
-      - uses: 'actions/cache@v4.3.0'
+      - uses: 'actions/cache/restore@v4.3.0'
+        id: 'library'
         with:
           path: 'Unity/Library'
           key: "Library-linux-${{ hashFiles('Unity/Assets/**', 'Unity/Packages/**', 'Unity/ProjectSettings/**') }}"
@@ -143,6 +166,13 @@ jobs:
           path: 'build/StandaloneLinux64'
           if-no-files-found: 'error'
 
+      # Only `master` saves, as in the Android job.
+      - uses: 'actions/cache/save@v4.3.0'
+        if: "github.ref == 'refs/heads/master' && steps.library.outputs.cache-hit != 'true'"
+        with:
+          path: 'Unity/Library'
+          key: '${{ steps.library.outputs.cache-primary-key }}'
+
   test:
     name: 'Unity Tests'
     runs-on: 'ubuntu-latest'
@@ -153,15 +183,8 @@ jobs:
     steps:
       - uses: 'actions/checkout@v4.4.0'
 
-      # The Unity Android image is large; make room on the runner.
-      - uses: 'jlumbroso/free-disk-space@v1.3.1'
-        with:
-          android: true
-          dotnet: true
-          haskell: true
-          large-packages: false
-
-      - uses: 'actions/cache@v4.3.0'
+      - uses: 'actions/cache/restore@v4.3.0'
+        id: 'library'
         with:
           path: 'Unity/Library'
           key: "Library-test-${{ hashFiles('Unity/Assets/**', 'Unity/Packages/**', 'Unity/ProjectSettings/**') }}"
@@ -196,3 +219,10 @@ jobs:
         with:
           name: 'unity-test-results'
           path: '${{ steps.tests.outputs.artifactsPath }}'
+
+      # Only `master` saves, as in the Android job.
+      - uses: 'actions/cache/save@v4.3.0'
+        if: "github.ref == 'refs/heads/master' && steps.library.outputs.cache-hit != 'true'"
+        with:
+          path: 'Unity/Library'
+          key: '${{ steps.library.outputs.cache-primary-key }}'

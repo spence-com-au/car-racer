@@ -10,7 +10,15 @@ namespace CarRacer.Core.Platform
         High = 2,
     }
 
-    /// <summary>What a quality level changes. Everything else (flat shading, no shadows) is the same on every phone.</summary>
+    /// <summary>The sun's shadows: none, hard-edged or soft-edged.</summary>
+    public enum ShadowLevel
+    {
+        Off = 0,
+        Hard = 1,
+        Soft = 2,
+    }
+
+    /// <summary>What a quality level changes. Everything else (the sky, haze and textures) is the same on every phone.</summary>
     public struct QualitySettingsValues
     {
         /// <summary>Rendering resolution as a share of the screen's native resolution.</summary>
@@ -21,12 +29,17 @@ namespace CarRacer.Core.Platform
 
         /// <summary>The share of the trees a track gets (<see cref="Art.TrackScenery"/>), from 0 to 1.</summary>
         public float TreeShare;
+
+        public ShadowLevel Shadows;
+
+        /// <summary>How far from the camera, in metres, things cast shadows.</summary>
+        public float ShadowDistance;
     }
 
     /// <summary>
     /// Picks a quality level on first launch (design doc §14) from the GPU's name and the phone's
     /// memory, whichever is lower. The Pixel 2 XL (Adreno 540, 4 GB) is the baseline and gets Low,
-    /// which renders at 0.65 of native resolution to hold 60 fps.
+    /// which renders at 0.65 of native resolution with no shadows to hold 60 fps.
     /// </summary>
     public static class QualityPresets
     {
@@ -38,11 +51,11 @@ namespace CarRacer.Core.Platform
             switch (level)
             {
                 case QualityLevel.High:
-                    return new QualitySettingsValues { RenderScale = 1f, Msaa = 4, TreeShare = 1f };
+                    return new QualitySettingsValues { RenderScale = 1f, Msaa = 4, TreeShare = 1f, Shadows = ShadowLevel.Soft, ShadowDistance = 80f };
                 case QualityLevel.Medium:
-                    return new QualitySettingsValues { RenderScale = 0.75f, Msaa = 2, TreeShare = 1f };
+                    return new QualitySettingsValues { RenderScale = 0.75f, Msaa = 2, TreeShare = 1f, Shadows = ShadowLevel.Hard, ShadowDistance = 50f };
                 default:
-                    return new QualitySettingsValues { RenderScale = 0.65f, Msaa = 0, TreeShare = 0.5f };
+                    return new QualitySettingsValues { RenderScale = 0.65f, Msaa = 0, TreeShare = 0.5f, Shadows = ShadowLevel.Off };
             }
         }
 

@@ -233,6 +233,9 @@ namespace CarRacer.Core.Session
         /// <summary>A joined guest reported a Monster Jam stunt by its own truck (see <c>HostRace</c>).</summary>
         public event Action<StuntMessage> StuntReceived;
 
+        /// <summary>A joined guest reported a Battle item hit landing on its own car (see <c>HostRace</c>).</summary>
+        public event Action<ItemHitTakenMessage> ItemHitTakenReceived;
+
         /// <summary>
         /// A joined guest left (disconnected) between events, with the name they had. Raised before the roster updates.
         /// Mid-event a bot takes their car over instead, marking them <see cref="LobbyPlayer.IsBot"/> (design doc §12).
@@ -428,6 +431,9 @@ namespace CarRacer.Core.Session
                     break;
                 case StuntMessage stunt when joined && stunt.PlayerId == playerId:
                     StuntReceived?.Invoke(stunt);
+                    break;
+                case ItemHitTakenMessage taken when joined && taken.PlayerId == playerId:
+                    ItemHitTakenReceived?.Invoke(taken);
                     break;
                 case ControlReturnedMessage echo when joined && echo.PlayerId == playerId:
                     _handingBack.Remove(playerId);

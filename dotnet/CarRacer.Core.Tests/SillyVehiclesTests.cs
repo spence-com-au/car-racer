@@ -1,0 +1,155 @@
+using System;
+using System.Linq;
+using CarRacer.Core.Art;
+using CarRacer.Core.Driving;
+using CarRacer.Core.Numerics;
+using CarRacer.Core.Physics;
+using Xunit;
+
+namespace CarRacer.Core.Tests
+{
+    public class SillyVehiclesTests
+    {
+        public static TheoryData<string> Vehicles()
+        {
+            var data = new TheoryData<string>();
+            foreach (var vehicle in SillyVehicles.All)
+            {
+                data.Add(vehicle.Name);
+            }
+
+            return data;
+        }
+
+        [Fact]
+        public void TheSillyVehiclesAreDealtRoundTheLobby()
+        {
+            var names = SillyVehicles.All.Select(CarModels.DisplayName);
+            Assert.Equal(new[] { "Golf buggy", "Army tank", "Semi trailer", "Toilet", "Bus" }, names);
+
+            // The first five players on the same garage car get different vehicles, and changing car changes vehicle.
+            int count = SillyVehicles.All.Length;
+            Assert.Equal(count, Enumerable.Range(0, count).Select(id => SillyVehicles.For(id, 5)).Distinct().Count());
+            Assert.NotSame(SillyVehicles.For(2, 5), SillyVehicles.For(2, 6));
+            Assert.Same(SillyVehicles.For(2, 5), SillyVehicles.For(2, 5));
+            Assert.Same(SillyVehicles.For(200, 11), SillyVehicles.All[(200 + 11) % count]);
+        }
+
+        [Fact]
+        public void APlayerDrivesTheirGarageCarUnlessTheSillyVehiclesAreOut()
+        {
+            Assert.Same(CarModels.ForIndex(4), SillyVehicles.BodyFor(1, 4, silly: false));
+            Assert.Same(SillyVehicles.For(1, 4), SillyVehicles.BodyFor(1, 4, silly: true));
+        }
+
+        [Fact]
+        public void EachHandlesFairlyButTheTankIsHeaviestAndTheBuggyLightest()
+        {
+            Assert.All(SillyVehicles.All, v => Assert.Equal(CarStats.Total, v.Stats.Sum));
+            Assert.All(CarModels.Bodies, b => Assert.Equal(1f, b.Weight));
+            Assert.True(SillyVehicles.GolfBuggy.Weight < 1f);
+            Assert.True(SillyVehicles.SemiTrailer.Weight > 1f);
+            Assert.True(SillyVehicles.ArmyTank.Weight > SillyVehicles.SemiTrailer.Weight);
+            float lightest = SillyVehicles.GolfBuggy.Weight;
+            float heaviest = SillyVehicles.ArmyTank.Weight;
+            Assert.All(SillyVehicles.All, v => Assert.InRange(v.Weight, lightest, heaviest));
+            Assert.Equal(SillyVehicles.SemiTrailer.Stats.TopSpeed, SillyVehicles.All.Max(v => v.Stats.TopSpeed));
+            Assert.Equal(SillyVehicles.GolfBuggy.Stats.Steering, SillyVehicles.All.Max(v => v.Stats.Steering));
+        }
+
+        [Fact]
+        public void TheyAreBuiltInCodeUnderNamesNoGarageBodyHas()
+        {
+            Assert.All(SillyVehicles.All, v => Assert.NotNull(v.Build));
+            Assert.All(CarModels.Bodies, b => Assert.Null(b.Build));
+            var names = SillyVehicles.All.Select(v => v.Name).Concat(CarModels.Bodies.Select(b => b.Name)).ToList();
+            Assert.Equal(names.Count, names.Distinct().Count());
+        }
+
+        [Theory]
+        [MemberData(nameof(Vehicles))]
+        public void EachSitsOnTheGroundFacingForwardAndLowEnoughToSeeOver(string name)
+        {
+            var vehicle = SillyVehicles.All.Single(v => v.Name == name);
+            var model = vehicle.Build();
+            Assert.Equal(1f, vehicle.Scale);
+            Assert.Equal(0f, model.Min.Y, 3);
+            Assert.InRange(model.Max.Y, 1f, 1.7f);
+            Assert.InRange(model.Max.X - model.Min.X, 1.1f, 1.85f);
+            Assert.InRange(model.Max.Z - model.Min.Z, 2.2f, 5.5f);
+
+            // Left and right alike, and about the middle front to back, so the sphere is under it.
+            Assert.Equal(-model.Min.X, model.Max.X, 2);
+            Assert.InRange(model.Min.Z + model.Max.Z, -1f, 1f);
+        }
+
+        [Theory]
+        [MemberData(nameof(Vehicles))]
+        public void EachBumpsAsBigAsItIsDrawn(string name)
+        {
+            var vehicle = SillyVehicles.All.Single(v => v.Name == name);
+            var model = vehicle.Build();
+            var footprint = vehicle.Footprint;
+
+            // Out to its sides and ends or a little past, as a garage car's is, but for the tank's gun barrel.
+            Assert.InRange(footprint.HalfWidth, model.Max.X - 0.01f, model.Max.X + 0.15f);
+            float nearerEnd = MathF.Min(-model.Min.Z, model.Max.Z);
+            float fartherEnd = MathF.Max(-model.Min.Z, model.Max.Z);
+            Assert.InRange(footprint.HalfLength, nearerEnd, fartherEnd + 0.15f);
+            if (vehicle != SillyVehicles.ArmyTank)
+            {
+                Assert.True(footprint.HalfLength >= fartherEnd, $"{name}'s ends are inside it");
+            }
+        }
+
+        [Fact]
+        public void GarageCarsAndTheSmallVehiclesShareAFootprint()
+        {
+            Assert.All(CarModels.Bodies, b => Assert.Equal(Footprint.Car, b.Footprint));
+            Assert.Equal(Footprint.Car, SillyVehicles.GolfBuggy.Footprint);
+            Assert.Equal(Footprint.Car, SillyVehicles.Toilet.Footprint);
+            Assert.Equal(1f, Footprint.Car.TurnResistance);
+            Assert.True(SillyVehicles.Bus.Footprint.TurnResistance > 3f);
+        }
+
+        [Theory]
+        [MemberData(nameof(Vehicles))]
+        public void EveryFaceFacesOutwardAsTheFilesDo(string name)
+        {
+            var model = SillyVehicles.All.Single(v => v.Name == name).Build();
+            var part = Assert.Single(model.Parts);
+            Assert.Equal(part.Positions.Count, part.Normals.Count);
+            Assert.Equal(part.Positions.Count, part.Uvs.Count);
+            Assert.Equal(0, part.Triangles.Count % 3);
+            for (int i = 0; i < part.Triangles.Count; i += 3)
+            {
+                var a = part.Positions[part.Triangles[i]];
+                var b = part.Positions[part.Triangles[i + 1]];
+                var c = part.Positions[part.Triangles[i + 2]];
+
+                // Clockwise seen from outside, as ObjModelTests.RewindsTrianglesSoTheyStillFaceOutward has it.
+                var facing = Vec3.Cross(b - a, c - a);
+                Assert.True(Vec3.Dot(facing, part.Normals[part.Triangles[i]]) > 0f, $"triangle {i / 3} of {name}");
+            }
+        }
+
+        [Theory]
+        [MemberData(nameof(Vehicles))]
+        public void EachIsDrawnInWholePaletteCellsWithSomeOfItInThePlayersPaint(string name)
+        {
+            var vehicle = SillyVehicles.All.Single(v => v.Name == name);
+            var uvs = vehicle.Build().Parts.SelectMany(p => p.Uvs).ToList();
+            foreach (var uv in uvs)
+            {
+                // The middle of a cell, well clear of its neighbours however the texture is filtered.
+                Assert.Equal(0.5f, uv.X * CarModels.PaletteCells % 1f, 3);
+                Assert.Equal(0.5f, uv.Y * CarModels.PaletteCells % 1f, 3);
+            }
+
+            var paint = vehicle.Paint;
+            bool Painted(Vec2 uv) => uv.X >= paint.UMin && uv.X < paint.UMax && uv.Y >= paint.VMin && uv.Y < paint.VMax;
+            Assert.Contains(uvs, Painted);
+            Assert.Contains(uvs, uv => !(uv.X >= paint.UMin && uv.X < paint.UMax));
+        }
+    }
+}

@@ -95,9 +95,9 @@ Contact must feel instant and fair for both drivers, even though no single machi
 1. Cars never meet in the physics engine. Remote cars are shown at their predicted positions **with no PhysX collider**,
    so they never act as immovable walls, and the cars a phone simulates (the host's own and its bots) are on a layer
    that doesn't collide with itself (`CarController.Layer`). Each physics step, a `BumpMonitor` per simulated car checks
-   it against every other car, each a **2.6 × 1.4 m rectangle** on the ground plane turned to its heading
-   (`BumpResolver.HalfLength` and `HalfWidth`, a little larger than the drawn bodies). Cars step after the monitors, so
-   both cars of a pair one phone simulates are judged on the velocities they met at.
+   it against every other car, each a rectangle on the ground plane turned to its heading and a little larger than its
+   drawn body (`CarModel.Footprint`): **2.6 × 1.4 m** for every garage car, and a silly vehicle's own size (§11). Cars
+   step after the monitors, so both cars of a pair one phone simulates are judged on the velocities they met at.
 2. When a monitor detects contact between **its car** and another, it calls `BumpResolver.Resolve(self, other)` and
    applies the result **only to its car**. The formula is antisymmetric on the ground plane, so the other car's monitor,
    on its own phone or the same one, computes the equal and opposite push for that car from its own view. In the common
@@ -106,13 +106,16 @@ Contact must feel instant and fair for both drivers, even though no single machi
      most recently), and the contact point is halfway into the overlap of the two cars' edges there.
    - **Push:** a rigid-body impulse at that point: (1 + restitution) × the cars' centres' approach speed along the face
      × exaggeration (arcade), divided by the sum of each car's 1/m and how hard it is to turn about that point, then
-     clamped between a minimum and a maximum × reduced mass, plus a small equal upward "pop".
-   - **Turn:** the push also turns each car by arm × push ÷ (mass × `BumpSettings.YawInertia`), at most
-     `BumpSettings.MaxSpin` (5 rad/s), so the two turns keep angular momentum. Running into one corner of a car's tail
-     slews it away from that side, shoving its tail sideways swings its nose toward the shove, and a square hit turns
-     neither car. The turn goes into `CarState.KnockYawRate`, which turns the car's heading but not its momentum, so it
-     slides off its line; it dies away (`CarTuning.KnockYawDecay`) and loosens the tyres toward drift grip while it
-     lasts (`CarTuning.KnockLooseYawRate`), so the driver can catch it with the steering.
+     clamped between a minimum and a maximum × reduced mass, plus a small equal upward "pop". m is each car's weight
+     (§11), which every phone knows, with each car's footprint, from the roster and the event's rules, so both size the
+     bump alike.
+   - **Turn:** the push also turns each car by arm × push ÷ (mass × `BumpSettings.YawInertia` ×
+     `Footprint.TurnResistance`, which is 1 for a garage car and grows with the square of a bigger footprint's size), at
+     most `BumpSettings.MaxSpin` (5 rad/s), so the two turns keep angular momentum. Running into one corner of a car's
+     tail slews it away from that side, shoving its tail sideways swings its nose toward the shove, and a square hit
+     turns neither car. The turn goes into `CarState.KnockYawRate`, which turns the car's heading but not its momentum,
+     so it slides off its line; it dies away (`CarTuning.KnockYawDecay`) and loosens the tyres toward drift grip while
+     it lasts (`CarTuning.KnockLooseYawRate`), so the driver can catch it with the steering.
 3. **Fallback:** if A detects contact that B might miss because of timing, A sends `HitMessage` with the push and turn
    for B (the turn since protocol 32); only a car on another phone needs one. B applies it unless it already handled
    contact with A in the last **100 ms** (`HitDeduplicator`), so contacts are neither missed nor doubled. B clamps the
@@ -205,7 +208,7 @@ or just watching, can follow it.
 
 | Area       | Choice                                                                                                                                                    |
 | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Engine     | **Unity 6.3 LTS** (`6000.3.26f1`), **URP**                                                                                                                |
+| Engine     | **Unity 6.3 LTS** (`6000.3.26f1`), the **built-in render pipeline** (the URP package is installed but not set up)                                         |
 | Networking | `com.unity.netcode.gameobjects` 2.13.x, `com.unity.transport` 2.7.x                                                                                       |
 | Input      | `com.unity.inputsystem` (touch + gamepad)                                                                                                                 |
 | UI         | **UI Toolkit**, built from code (no UXML/USS assets) for every screen and the HUD; shapes (mini-map, meters, touch buttons) drawn with the vector painter |
@@ -260,7 +263,8 @@ performance readout.
 - **Car stats** (`CarStats`): each garage body has a 1–5 rating for top speed, steering and acceleration, and every
   body's three add up to 9, so each trades one strength for another and none is better overall. A 3 is the base tuning;
   each step either side changes top speed by 4%, turn rate by 7% and acceleration by 10%, so the extremes are about ±8%
-  top speed, ±14% turn rate and ±20% acceleration. Mass, grip, drifting and boosts are the same for every car. The
+  top speed, ±14% turn rate and ±20% acceleration. Mass, grip, drifting and boosts are the same for every garage body;
+  only the silly vehicles (§11) weigh more or less, and with car stats off they weigh the same as everyone too. The
   ratings are applied where the car is simulated (its owner's phone, or the host for a bot), including when a car
   changes body in the lobby, and shown as bars in the garage and the lobby's car picker.
 
@@ -270,10 +274,11 @@ performance readout.
   - **What damages a car:** a bump with another car does 2–12% by how hard it was (the same range `BumpSettings` uses),
     as `BumpMonitor` resolved it; a wall hit does 3–20% by the speed straight into the wall, from 6 m/s up to 26 m/s, so
     scraping along a wall is free; an item hit that lands does 25% (a Shield's soak costs nothing).
-  - **What damage does:** it takes away up to 15% of top speed and acceleration (`CarModel.Step`'s performance factor;
-    boosts still add their full speed). At 100% the car is **wrecked**: it gets no input and slides to a stop, with
-    "Wrecked! n" on its phone, a bang, and heavy smoke, then after 2 s it is mended where it stands, so a wreck costs
-    time, not position. Nothing more lands on a wreck, and a wreck can't use its item (it keeps it for later).
+  - **What damage does:** it takes away up to 30% of top speed, acceleration and turn rate (`CarModel.Step`'s
+    performance factor; boosts still add their full speed). At 100% the car is **wrecked**: it gets no input and slides
+    to a stop, with "Wrecked! n" on its phone, a bang, and heavy smoke, then after 2 s it is mended where it stands, so
+    a wreck costs time, not position. Nothing more lands on a wreck, and a wreck can't use its item (it keeps it for
+    later).
   - **Mending:** after 3 s without a hit, damage mends at 5% a second. A race start or a respawn mends it.
   - **Showing it:** the top bar shows "Damage n%". Every phone sees smoke from damaged cars (light from 33%, heavy from
     67% or while wrecked), carried in the car state's spare flag bits (`DamageFlags`: `Wrecked`, `SmokeLight`,
@@ -402,15 +407,18 @@ performance readout.
   they lasted. An event with one player lasts until they are out.
 - **Start:** cars start evenly round a circle at 70% of the arena's radius, facing the centre.
 - **Referee** (`HostRace` in Sumo or Battle mode): the countdown carries the mode. In Sumo the host checks every car it
-  can see against the platform each tick; in Battle the game reports each spin-out (`ReportSpinOut`), which costs a
-  life, so a hit the Shield soaks up costs nothing. Standings reuse the race message: `LapsCompleted` carries lives and
-  `FinishPosition` a place once out. Results carry how long each player lasted as the race time.
+  can see against the platform each tick; in Battle the game reports each item hit that lands, a spin-out or a flat tyre
+  (`ReportItemHit`), which costs a life, so a hit the Shield soaks up costs nothing. Standings reuse the race message:
+  `LapsCompleted` carries lives and `FinishPosition` a place once out. Results carry how long each player lasted as the
+  race time.
 - **Venues** (`ArenaLayout`, `ArenaVenues`): the Sumo and Battle arenas sit in the track scene, far enough off either
   end of it that nothing overlaps: the Sumo platform floats 40 m up, with a catch floor 30 m below it for the cars that
   fall off, and the Battle bowl sits at ground level. The Battle item boxes share the track's box list; each event only
   reaches its own. Every phone sizes the shrinking platform from the shared start time. The host picks the mode in the
-  lobby (remembered). Out players lose their controls; the host reports spin-outs for its own car, for guests (the
-  rising edge of their `SpunOut` flag) and for bots, which an `ArenaBotDriver` drives in arenas.
+  lobby (remembered). Out players lose their controls. Each item hit that lands goes to the referee from the phone whose
+  car it lands on, as only that phone knows whether its Shield was up: a guest sends `ItemHitTaken` (reliable; the host
+  takes it only for the sender's own car), the host reports its own car's and its bots', which an `ArenaBotDriver`
+  drives in arenas. Every hit counts, so a second Nails hit on a car still on its flat costs another life.
 
 ### 7.1 Race rules (`RaceTracker`, host side)
 
@@ -435,15 +443,15 @@ performance readout.
 
 ## 8. Items
 
-Nine items: **Boost**, **Shield**, **Shockwave** (radial bump), **Homing missile**, **Oil slick / mine** (dropped
+Ten items: **Boost**, **Shield**, **Shockwave** (radial bump), **Homing missile**, **Oil slick / mine** (dropped
 hazard), **Bouncing bomb** (lobbed projectile), **Lightning** (strikes every car ahead), **Fake box** (a hazard that
-looks like an item box) and **Seeker** (hunts the leader).
+looks like an item box), **Seeker** (hunts the leader) and **Nails** (a dropped hazard that pops a tyre).
 
 | Who             | Responsibility                                                                                                                                                                                                            |
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Host            | Item box pickups (first to arrive), rolls (with catch-up weighting so players further back get better items), spawning and moving projectiles and hazards, **every hit decision** (projectile, hazard, shockwave radius). |
 | Firing phone    | Plays launch effects and sound immediately so it feels instant.                                                                                                                                                           |
-| Victim phone    | Applies spin-out and knock-back when the host's hit arrives (`HitMessage` with `IsItemHit`), through the same force path as bumps.                                                                                        |
+| Victim phone    | Applies spin-out (or a flat tyre) and knock-back when the host's hit arrives (`HitMessage` naming its `Item`), through the same force path as bumps.                                                                      |
 | Self-only items | Boost and Shield apply **locally at once**; the host is told afterwards.                                                                                                                                                  |
 
 - **Messages** (`HostItems`, `GuestItems`): the owner sends `ItemBoxClaim` and hides the box at once; the host answers
@@ -457,16 +465,23 @@ looks like an item box) and **Seeker** (hunts the leader).
   m/s straight away. An **Oil slick** lands 3 m behind its dropper, is harmless for 0.5 s, lasts 20 s and catches the
   first car on it (its dropper too), then is gone. The host tells everyone with `HazardGone`, and slicks that time out
   are removed everywhere without a message. Each relayed `ItemUsed` carries a host-assigned effect id for this. A hit
-  reaches its victim as a `HitMessage` with `IsItemHit`: a raised Shield soaks it up, otherwise the car takes the push
-  plus a small pop and **spins out** for 1 s (no control; it turns 1.5 times a second and its slide dies away;
+  reaches its victim as a `HitMessage` naming the item that hit: a raised Shield soaks it up, otherwise the car takes
+  the push plus a small pop and **spins out** for 1 s (no control; it turns 1.5 times a second and its slide dies away;
   `CarModel.SpinOut`).
 - **Lightning** strikes every car ahead of its user in the latest standings at once, wherever they are, leaving alone
   any that have finished (or are out of an arena): each gets the pop and the spin-out (a Shield still blocks it). The
   leader's Lightning strikes nobody. Every phone hears it at full volume, as it reaches everyone ahead.
 - **Fake box** drops behind like an Oil slick (3 m back, harmless for 0.5 s, gone after 20 s or once it catches a car,
   its dropper included) but is drawn as a spinning item box, a shade more orange than the real ones, and catches a car
-  at a real box's reach (1.6 m). It goes off with twice the pop of oil, then the spin-out. Both are hazards in
-  `HazardField` (`ItemEffects.IsDropped`).
+  at a real box's reach (1.6 m). It goes off with twice the pop of oil, then the spin-out.
+- **Nails** drop behind like an Oil slick (3 m back, harmless for 0.5 s, gone after 20 s or once they catch a car, their
+  dropper included, at oil's 2 m reach) and are drawn as a scatter of steel spikes. They don't spin a car out: they pop
+  a tyre at once (`CarModel.PopTyre`), on a side the victim's phone picks at random. For 5 s the car limps on the flat:
+  it has 60% of its top speed, acceleration and turn rate on top of any damage, and it pulls towards the flat as if
+  steered 30% of the way there, so the driver has to steer against it. Its phone shows "Flat tyre! n", and every phone
+  sees the body sag onto that side, from the car state's `FlatLeft` and `FlatRight` flags. The hit also does an item
+  hit's damage, and a Shield blocks it like any other. Oil slicks, Fake boxes and Nails are all hazards in `HazardField`
+  (`ItemEffects.IsDropped`).
 - **Seeker** chases the leader among the cars still racing (the leader's own goes for the next car): 55 m/s, turning at
   up to 360°/s, for up to 9 s, flying past every other car. On reaching its target it blows up, hitting every car within
   5 m of the target but its owner's, 12 m/s away from the blast. Its target gets the same "Missile!" warning and arrow
@@ -484,10 +499,10 @@ looks like an item box) and **Seeker** (hunts the leader).
 - **Boxes** (`ItemBoxField`): rows from the track definition, four across the road. A car's owner notices it has touched
   a box (centres within 1.6 m) and claims it; the host grants the first claim on a box that is still up and tells
   everyone. A taken box comes back after 3 s.
-- **Catch-up rolls** (`ItemRoll`): the odds are interpolated between a leader's table (mostly Shield, Oil slick and Fake
-  box; never a Missile, Lightning or Seeker) and last place's (mostly Boost, Missile and Shockwave, with a rare
-  Lightning or Seeker; never Oil or a Fake box) by how far back the player is. A lone racer rolls from the mid-pack
-  odds, where every item can turn up.
+- **Catch-up rolls** (`ItemRoll`): the odds are interpolated between a leader's table (mostly Shield, Oil slick, Nails
+  and Fake box; never a Missile, Lightning or Seeker) and last place's (mostly Boost, Missile and Shockwave, with a rare
+  Lightning or Seeker; never Oil, Nails or a Fake box) by how far back the player is. A lone racer rolls from the
+  mid-pack odds, where every item can turn up.
 
 ## 9. Bots
 
@@ -525,8 +540,8 @@ looks like an item box) and **Seeker** (hunts the leader).
   (Very easy is 3) and `LobbySettings.BotDifficulties` gives the lobby's easiest-first order.
 - **Items** (`BotItems`): Boost on a straight, Shield straight away, Shockwave with a rival within 7 m, Missile when
   there is a car ahead within 60 m, Oil with a rival behind within 20 m, Bomb with a rival ahead within 25 m, Fake box
-  like Oil, Lightning and Seeker whenever a car still racing is ahead in the standings. Anything held for 10 s is used
-  anyway.
+  and Nails like Oil, Lightning and Seeker whenever a car still racing is ahead in the standings. Anything held for 10 s
+  is used anyway.
 
 ## 10. Championship (`Championship`)
 
@@ -587,14 +602,32 @@ looks like an item box) and **Seeker** (hunts the leader).
    claims; with car stats off every car drives like the balanced 3/3/3 and goes back to its body's ratings in the lobby.
    Battle always has items, so its Items button reads "Items: always". Under them, on a row of their own, are the
    **silly** rules, each off until the host turns it on: **Ramps** puts jumps and boost pads on the tracks (§13; races
-   only, protocol 30), and **Gorillas** puts gorillas beside them that smash hammers down on the road (§13; races only,
-   protocol 31). While the next event has a silly rule on, the lobby has it out too, so everyone can try it before the
+   only, protocol 30), **Gorillas** puts gorillas beside them that smash hammers down on the road (§13; races only,
+   protocol 31) and **Vehicles** swaps every car for a silly vehicle (every mode but Monster Jam, whose cars are trucks;
+   protocol 33). While the next event has a silly rule on, the lobby has it out too, so everyone can try it before the
    countdown. During a race the corner shows what's off and what's silly ("Rules: no damage, equal cars. Silly: ramps,
    gorillas"). **The host decides**, but guests can vote for the track: a "Vote for a track" button steps through the
    tracks and back to no vote (`VoteTrackMessage`), every lobby shows the count ("Votes: Canyon 2 · Oval 1",
    `TrackVotes`), and the host gets a "Go with it" button when the most-voted track isn't their pick. A tie never
    overrides the host's pick. Votes go in the roster (protocol 17) and are cleared when the lobby reopens after an
    event.
+   - **Silly vehicles** (`SillyVehicles`): a golf buggy, an army tank, a semi trailer, a toilet and a bus, each painted
+     in its player's colour. Which one a car gets is dealt from its player id and garage body (`SillyVehicles.For`), so
+     every phone draws the same with nothing more on the wire, players on the same body get different vehicles (bar a
+     sixth, who matches the first, as there are five), and changing car in the lobby changes vehicle; the "Your car"
+     panel names the vehicle. Each has handling ratings adding up to 9 like a garage body's (buggy: slow, sharp
+     steering; tank: quick off the line; semi: fastest, steers worst; toilet: turns well but slow off the line; bus:
+     fast but steers heavily) and a weight, the mass of its physics sphere: the buggy 0.6, the toilet 1.2, the semi 2,
+     the bus 2.5, the tank 3. Weight divides every push a car takes, from a bump or a blast, and the damage, crunch and
+     buzz a bump gives, so the tank shoves the buggy aside and barely notices. Each phone applies the weight of the cars
+     it simulates (its own, and the host its bots') and sizes every bump by both cars' weights (§2.2), so two tanks
+     bounce apart as hard as two garage cars. They are built in code from boxes and cylinders (`CarModel.Build`), each
+     face one flat cell of the cars' palette, at their own sizes rather than the garage's common length: the semi is
+     over 5 m long, but none is taller than 1.7 m, so the chase camera sees the road over it. The tank, semi and bus
+     bump with footprints their own size (§2.2), the tank's round its hull but not its thin gun barrel, and a bigger
+     footprint is harder to turn as well as a heavier one. The buggy and the toilet are near enough a garage car's size
+     to share its footprint. Walls still meet every car's same 0.6 m physics sphere, so a long vehicle's nose or tail
+     can reach into a wall on a tight bend: accepted, as it only looks wrong for a moment.
 5. Guests tap **Ready**; the host taps **Start** to begin a synced countdown.
 6. After an event: results, then **back to the same lobby** for a one-tap rematch.
 
@@ -677,12 +710,31 @@ looks like an item box) and **Seeker** (hunts the leader).
   road. Every pit lane is level, 10 m clear of the rest of the road and out of reach of anyone on the road.
 - **Crossovers:** `FindNearestDistance` measures in 3D, so a car under the bridge matches its own road, and checkpoint
   gates only reach 2 m below and 5 m above the road, so a car on the bridge doesn't cross the gate below it.
-- **Art:** CC0 low-poly packs (Kenney Car Kit, Racing Kit), flat-shaded, bright toy-like look.
+- **Art:** CC0 low-poly packs (Kenney Car Kit, Racing Kit) out in the open on a clear afternoon: a real sky and sun,
+  haze, shadows and textured asphalt, grass and barriers.
+  - **Sky and light** (`Daylight`): Unity's procedural sky with the sun in it; a warm sun 40° up that casts shadows as
+    far as the quality level allows (§14); ambient light from the sky above, the horizon and the grass below; and
+    exponential haze the colour of the horizon, a third of the way to opaque at 80 m and nine tenths at 460 m, so the
+    far grass fades out rather than ending at its edge. The settings are global, so the menus have them too, but they
+    draw nothing far enough off to show the haze. A build keeps only the haze's fog variants (`ProjectConfigurator`):
+    automatic stripping keeps the fog the build's scenes use, and its one scene is empty.
+  - **Surfaces** (`SurfaceTextures`, `TrackSurfaces`), drawn in code so no image files ship: asphalt as wide as the
+    road, repeating every road width, with fine grain over broader blotches, dustier margins and a worn white line about
+    0.35 m in from each edge; grass with lush, paler and dry patches, repeating every 12 m; and walls of 2 m concrete
+    blocks painted red and white, weathered, with road grime at the foot. They are mipmapped and filtered at grazing
+    angles (4× anisotropic), and drawn once a launch, the first time a track screen opens (about 0.15 s on a desktop).
+    `RoadMeshBuilder` stretches the road's and walls' texture coordinates by under half a tile a lap, so a lap holds a
+    whole number of tiles and they meet at the start line without a seam. The walls cast shadows from both sides, since
+    their meshes face the road only; the road and grass cast none. The pit lane is asphalt and barrier too, mapped the
+    same way, with its service box painted flat yellow. Arenas, ramps, scenery and items keep flat colours, lit by the
+    same sky.
   - **Cars** are Kenney's race car (`CarModels`), read from its OBJ in `Resources/Models` by the game itself
     (`ObjModel`, mirroring x for Unity) rather than a model importer, so nothing depends on import settings or the
     pipeline's default shader. The kit's cars share one palette texture; each player's copy has the bodywork's strip of
-    it recoloured to their colour, keeping its shading (`PaintRecolour`). A car is one mesh and one material, shared by
-    every car of that colour. If the files can't be loaded the primitive placeholder is built instead.
+    it recoloured to their colour, keeping its shading (`PaintRecolour`), and glossier than the rest: the cars use a
+    specular shader that reads gloss from the texture's alpha, so the paint catches the sun and the tyres and trim
+    barely do. A car is one mesh and one material, shared by every car of that colour. If the files can't be loaded the
+    primitive placeholder is built instead.
   - **Track scenery** (`TrackScenery`, from the Racing Kit): a gantry over the start line and the pit lane, a metre past
     each wall; red and green banner towers beside it; up to three grandstands along the start straight, facing the road;
     and trees (two sizes, 6–9× scale, random turns) tried every 14 m on each side, 6–20 m beyond the wall. Nothing goes
@@ -718,9 +770,10 @@ looks like an item box) and **Seeker** (hunts the leader).
   list, so for now the Pixel 2 XL runs Vulkan.
 - Frame rate capped at 60. Quality preset is picked automatically on first launch, with a manual override. Built
   (`QualityPresets`, `GraphicsQuality`): the level is the lower of what the GPU and the memory allow. Adreno 5xx, Mali
-  before G72 or under 4.5 GB is **Low** (0.65 of native resolution, no MSAA). Adreno 600–639, Mali G72–G76 or under 7 GB
-  is **Medium** (0.75, 2× MSAA). Anything newer is **High** (full resolution, 4× MSAA). An unrecognised GPU goes by
-  memory. The main menu's Graphics button cycles auto / Low / Medium / High (remembered).
+  before G72 or under 4.5 GB is **Low** (0.65 of native resolution, no MSAA, no shadows). Adreno 600–639, Mali G72–G76
+  or under 7 GB is **Medium** (0.75, 2× MSAA, hard shadows to 50 m). Anything newer is **High** (full resolution, 4×
+  MSAA, soft shadows to 80 m). An unrecognised GPU goes by memory. The main menu's Graphics button cycles auto / Low /
+  Medium / High (remembered).
 - **Only the current track is drawn.** Every track is built at once, and the 600 m view would otherwise draw all of
   them; the others' road, walls and scenery are hidden (colliders kept) until racing moves there. Their grass stays, so
   the world doesn't end at the track's edge.
@@ -776,7 +829,8 @@ looks like an item box) and **Seeker** (hunts the leader).
 | **M17: More tracks and cars**                 | Six more Car Kit bodies (sedan, SUV, taxi, pickup, delivery truck and a kart), each with its own handling (protocol 23); three more tracks, Dune Jumps, Carousel Ring and Ridge Run, each with its own tune and in both cups (protocol 24).                                                                           |
 | **M18: Monster Jam**                          | A fourth event type: monster trucks in a stunt stadium with ramps, scoring air time and crushes. Rules, scoring, messages (protocol 25), the truck model and bots; the stadium, truck handling and looks, stunt reporting, HUD and lobby.                                                                             |
 | **M19: TV viewer**                            | Cast the room to a Chromecast from a Linux server: a 2D broadcast view drawn on the server and streamed with ffmpeg to the Default Media Receiver, a Cast to TV button for the room leader, and optional TV music.                                                                                                    |
-| **M20: Silly settings**                       | Ramps and boost pads on the tracks (protocol 30) and gorillas that smash hammers down on the road (protocol 31), each silly setting a toggle of its own in the host's rules.                                                                                                                                          |
+| **M20: Silly settings**                       | Ramps and boost pads on the tracks (protocol 30), gorillas that smash hammers down on the road (protocol 31) and silly vehicles for cars (protocol 33), each silly setting a toggle of its own in the host's rules.                                                                                                   |
+| **M21: Realistic look**                       | Asphalt, grass and painted barrier textures drawn in code in place of flat colours, under a procedural sky with haze and sun shadows by quality level.                                                                                                                                                                |
 | Later                                         | A custom Cast receiver drawing the viewer on the TV.                                                                                                                                                                                                                                                                  |
 
 Not planned: internet play, accounts, analytics, host migration, publishing to Google Play (releases go to GitHub

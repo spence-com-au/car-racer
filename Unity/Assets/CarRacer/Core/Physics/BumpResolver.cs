@@ -3,22 +3,51 @@ using CarRacer.Core.Numerics;
 
 namespace CarRacer.Core.Physics
 {
+    /// <summary>
+    /// A car's outline on the ground plane for bumps (design doc §2.2), centred on it and turned to its heading: a
+    /// little larger than its drawn body.
+    /// </summary>
+    public readonly struct Footprint
+    {
+        /// <summary>A garage car's: the drawn bodies are 2.43 m long and most 1.1–1.4 m wide.</summary>
+        public static readonly Footprint Car = new Footprint(1.3f, 0.7f);
+
+        public Footprint(float halfLength, float halfWidth)
+        {
+            HalfLength = halfLength;
+            HalfWidth = halfWidth;
+        }
+
+        public float HalfLength { get; }
+        public float HalfWidth { get; }
+
+        /// <summary>
+        /// How hard the car is to turn for its mass, against a garage car's: a box's moment of inertia grows with the
+        /// square of its size.
+        /// </summary>
+        public float TurnResistance => Spread / Car.Spread;
+
+        private float Spread => HalfLength * HalfLength + HalfWidth * HalfWidth;
+    }
+
     /// <summary>A car's physical state as one phone sees it at the moment of contact.</summary>
     public struct CarBody
     {
         public Vec3 Position;
         public Vec3 Velocity;
         public float Mass;
+        public Footprint Footprint;
 
         /// <summary>Which way the car faces, in radians like <see cref="Driving.CarState.Heading"/>; its footprint turns with it.</summary>
         public float Heading;
 
-        public CarBody(Vec3 position, Vec3 velocity, float mass = 1f, float heading = 0f)
+        public CarBody(Vec3 position, Vec3 velocity, float mass = 1f, float heading = 0f, Footprint? footprint = null)
         {
             Position = position;
             Velocity = velocity;
             Mass = mass;
             Heading = heading;
+            Footprint = footprint ?? Footprint.Car;
         }
 
         public Vec3 Forward => Angles.Forward(Heading);
@@ -68,9 +97,10 @@ namespace CarRacer.Core.Physics
         public float LiftFraction = 0.15f;
 
         /// <summary>
-        /// A car's moment of inertia about its upright axis per unit of mass (m²): how hard an off-centre hit finds it
-        /// to turn the car. A solid box the size of <see cref="BumpResolver"/>'s footprint has (2.6² + 1.4²) ÷ 12 ≈
-        /// 0.73; a little more keeps a light tap from twitching the car.
+        /// A garage car's moment of inertia about its upright axis per unit of mass (m²): how hard an off-centre hit
+        /// finds it to turn the car. A solid box the size of <see cref="Footprint.Car"/> has (2.6² + 1.4²) ÷ 12 ≈
+        /// 0.73; a little more keeps a light tap from twitching the car. A bigger footprint's is as much more as
+        /// <see cref="Footprint.TurnResistance"/>.
         /// </summary>
         public float YawInertia = 1.2f;
 
@@ -93,7 +123,7 @@ namespace CarRacer.Core.Physics
     /// <summary>
     /// Arcade car-to-car collision response for owner-authoritative cars (design doc §2.2).
     ///
-    /// Each car is a rectangle on the ground plane, turned to its heading and a little larger than the drawn car. Two
+    /// Each car is a rectangle on the ground plane (<see cref="Footprint"/>), turned to its heading. Two
     /// cars meet across the side they overlap least on, and the push lands where they touch, so a hit away from a car's
     /// middle turns it as well as pushing it: run into one corner of a car's tail and it slews away from that side, or
     /// shove its tail sideways and it swings round.
@@ -104,12 +134,6 @@ namespace CarRacer.Core.Physics
     /// </summary>
     public static class BumpResolver
     {
-        /// <summary>Half a car's length for bumps: the drawn cars are 2.43 m long.</summary>
-        public const float HalfLength = 1.3f;
-
-        /// <summary>Half a car's width for bumps: most drawn cars are 1.1–1.4 m wide.</summary>
-        public const float HalfWidth = 0.7f;
-
         /// <summary>
         /// What touching <paramref name="other"/> does to <paramref name="self"/>, or nothing if the cars aren't
         /// touching or aren't approaching.
@@ -134,14 +158,15 @@ namespace CarRacer.Core.Physics
             // Pushing a car anywhere but straight through its middle turns it too, which takes some of the push.
             float selfTurn = Turn(point - self.Position, normal);
             float otherTurn = Turn(point - other.Position, normal);
-            float selfInertia = self.Mass * settings.YawInertia;
-            float otherInertia = other.Mass * settings.YawInertia;
-            float inverseMassSum = 1f / self.Mass + 1f / other.Mass;
-            float resistance = inverseMassSum + selfTurn * selfTurn / selfInertia + otherTurn * otherTurn / otherInertia;
+            float selfInertia = Inertia(self, settings);
+            float otherInertia = Inertia(other, settings);
+            float reducedMass = ReducedMass(self, other);
+            float resistance = 1f / reducedMass
+                + selfTurn * selfTurn / selfInertia
+                + otherTurn * otherTurn / otherInertia;
             float physical = (1f + settings.Restitution) * approachSpeed / resistance * settings.Exaggeration;
 
             // Clamp using the reduced mass so the clamped value is the same from both sides.
-            float reducedMass = 1f / inverseMassSum;
             float impulse = Math.Clamp(physical, settings.MinImpulsePerMass * reducedMass, settings.MaxImpulsePerMass * reducedMass);
 
             // The least push is only there to part two cars that barely touched, so it turns neither of them.
@@ -150,6 +175,16 @@ namespace CarRacer.Core.Physics
                 normal * impulse + Vec3.Up * (impulse * settings.LiftFraction),
                 Math.Clamp(spin, -settings.MaxSpin, settings.MaxSpin));
         }
+
+        /// <summary>
+        /// The mass that sizes a bump between two cars, 1 ÷ (1/m₁ + 1/m₂): half a car's for two of the same weight, and
+        /// near the lighter one's when the other is far heavier.
+        /// </summary>
+        public static float ReducedMass(CarBody a, CarBody b) => 1f / (1f / a.Mass + 1f / b.Mass);
+
+        /// <summary>How hard <paramref name="car"/> is to turn about its upright axis (kg·m²).</summary>
+        private static float Inertia(CarBody car, BumpSettings settings) =>
+            car.Mass * settings.YawInertia * car.Footprint.TurnResistance;
 
         /// <summary>True if two cars' footprints overlap on the ground plane.</summary>
         public static bool AreTouching(CarBody a, CarBody b) => TryFindAxis(a, b, out _, out _);
@@ -229,7 +264,9 @@ namespace CarRacer.Core.Physics
                     _ => bRight,
                 };
                 float side = Vec3.Dot(apart, candidate);
-                float overlap = Extent(aForward, aRight, candidate) + Extent(bForward, bRight, candidate) - MathF.Abs(side);
+                float overlap = Extent(a.Footprint, aForward, aRight, candidate)
+                    + Extent(b.Footprint, bForward, bRight, candidate)
+                    - MathF.Abs(side);
                 if (overlap <= 0f)
                 {
                     return false;
@@ -251,8 +288,9 @@ namespace CarRacer.Core.Physics
         }
 
         /// <summary>How far a car's footprint reaches from its centre along <paramref name="axis"/>.</summary>
-        private static float Extent(Vec3 forward, Vec3 right, Vec3 axis) =>
-            HalfLength * MathF.Abs(Vec3.Dot(forward, axis)) + HalfWidth * MathF.Abs(Vec3.Dot(right, axis));
+        private static float Extent(Footprint footprint, Vec3 forward, Vec3 right, Vec3 axis) =>
+            footprint.HalfLength * MathF.Abs(Vec3.Dot(forward, axis))
+            + footprint.HalfWidth * MathF.Abs(Vec3.Dot(right, axis));
 
         /// <summary>
         /// Clips the edge of <paramref name="incident"/> that faces <paramref name="reference"/>'s side
@@ -307,15 +345,15 @@ namespace CarRacer.Core.Physics
             Vec3 middle = car.Position.Flattened;
             if (MathF.Abs(ahead) >= MathF.Abs(across))
             {
-                centre = middle + forward * (MathF.Sign(ahead) * HalfLength);
+                centre = middle + forward * (MathF.Sign(ahead) * car.Footprint.HalfLength);
                 along = right;
-                halfLength = HalfWidth;
+                halfLength = car.Footprint.HalfWidth;
             }
             else
             {
-                centre = middle + right * (MathF.Sign(across) * HalfWidth);
+                centre = middle + right * (MathF.Sign(across) * car.Footprint.HalfWidth);
                 along = forward;
-                halfLength = HalfLength;
+                halfLength = car.Footprint.HalfLength;
             }
         }
     }

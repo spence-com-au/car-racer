@@ -140,6 +140,45 @@ namespace CarRacer.Core.Tests
 
         [Theory]
         [MemberData(nameof(Tracks))]
+        public void TheLaneIsTexturedInStepWithTheRoadBesideIt(int track)
+        {
+            var layout = TrackCatalog.Layouts[track];
+            float height = layout.Definition.WallHeight;
+            var plain = RoadMeshBuilder.Build(layout.Spline, height);
+            var mesh = RoadMeshBuilder.Build(layout.Spline, height, pit: layout.PitLane);
+
+            // The back of the pit wall carries the barrier's blocks where its front, the road's wall, does: the same
+            // place in a tile, as a tile ends where the lap does.
+            var front = new Dictionary<string, Vec2>();
+            for (int i = 0; i < plain.RightWall.Vertices.Count; i++)
+            {
+                front[Key(plain.RightWall.Vertices[i])] = plain.RightWall.Uvs[i];
+            }
+
+            int backs = 0;
+            for (int i = 0; i < mesh.PitWalls.Vertices.Count; i++)
+            {
+                if (front.TryGetValue(Key(mesh.PitWalls.Vertices[i]), out var uv))
+                {
+                    float back = mesh.PitWalls.Uvs[i].X;
+                    float apart = MathF.Abs(uv.X - back) % 1f;
+                    Assert.True(Math.Min(apart, 1f - apart) < 1e-3f, $"{uv.X} on the wall's front, {back} behind");
+                    Assert.Equal(uv.Y, mesh.PitWalls.Uvs[i].Y);
+                    backs++;
+                }
+            }
+
+            Assert.True(backs > 0);
+
+            // Its floor takes a tile of asphalt every lane width, and crosses the start line on a whole tile.
+            Assert.Equal(0f, mesh.PitRoad.Uvs.Min(uv => uv.Y));
+            Assert.Equal(MathF.Round(layout.Spline.Length / PitLane.Width), mesh.PitRoad.Uvs.Max(uv => uv.Y), 2);
+
+            static string Key(Vec3 v) => $"{v.X:0.000},{v.Y:0.000},{v.Z:0.000}";
+        }
+
+        [Theory]
+        [MemberData(nameof(Tracks))]
         public void TheLaneFloorFacesUpAndItsWallsFaceTheWayTheirNormalsSay(int track)
         {
             var layout = TrackCatalog.Layouts[track];

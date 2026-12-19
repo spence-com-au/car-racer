@@ -27,7 +27,7 @@ namespace CarRacer.Core.Bots
     /// <summary>
     /// When a bot uses its item (design doc §9: "use items opportunistically"). Each item waits for
     /// its moment: Boost on a straight, Shockwave with a rival close by, Missile when there is a car
-    /// ahead, Oil or a Fake box with a rival behind, Bomb with a rival in front, Lightning and Seeker
+    /// ahead, Oil, a Fake box or Nails with a rival behind, Bomb with a rival in front, Lightning and Seeker
     /// whenever anyone still racing is ahead in the standings. Nothing is used before the bot's
     /// skill delay, and anything held too long is used anyway.
     /// </summary>
@@ -107,11 +107,11 @@ namespace CarRacer.Core.Bots
                 case ItemKind.Missile:
                     return situation.HasCarAhead && situation.NearestAhead <= MissileRange;
                 case ItemKind.OilSlick:
+                case ItemKind.FakeBox:
+                case ItemKind.Nails:
                     return situation.NearestBehind <= OilRange;
                 case ItemKind.Bomb:
                     return situation.NearestAhead <= BombRange;
-                case ItemKind.FakeBox:
-                    return situation.NearestBehind <= OilRange;
                 case ItemKind.Lightning:
                 case ItemKind.Seeker:
                     return situation.HasCarAhead;

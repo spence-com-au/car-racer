@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using CarRacer.Core.Arena;
+using CarRacer.Core.Items;
 using CarRacer.Core.Net;
 using CarRacer.Core.Numerics;
 using Xunit;
@@ -92,12 +93,13 @@ namespace CarRacer.Core.Tests
         {
             var hit = Assert.IsType<HitMessage>(MessageCodec.Decode(MessageCodec.Encode(new HitMessage
             {
-                AttackerId = 1, TargetId = 2, SentAtMs = 99, Impulse = new Vec3(3f, 1f, -4f), Spin = -1.25f, IsItemHit = true,
+                AttackerId = 1, TargetId = 2, SentAtMs = 99, Impulse = new Vec3(3f, 1f, -4f), Spin = -1.25f, Item = ItemKind.Nails,
             })));
             Assert.Equal((byte)1, hit.AttackerId);
             Assert.Equal((byte)2, hit.TargetId);
             Assert.Equal(new Vec3(3f, 1f, -4f), hit.Impulse);
             Assert.Equal(-1.25f, hit.Spin);
+            Assert.Equal(ItemKind.Nails, hit.Item);
             Assert.True(hit.IsItemHit);
 
             var cp = Assert.IsType<CheckpointReachedMessage>(MessageCodec.Decode(MessageCodec.Encode(new CheckpointReachedMessage

@@ -60,9 +60,9 @@ namespace CarRacer.Core.Tests
             var low = QualityPresets.For(QualityLevel.Low);
             var medium = QualityPresets.For(QualityLevel.Medium);
             var high = QualityPresets.For(QualityLevel.High);
-            Assert.Equal((0.65f, 0, 0.5f), (low.RenderScale, low.Msaa, low.TreeShare));
-            Assert.Equal((0.75f, 2, 1f), (medium.RenderScale, medium.Msaa, medium.TreeShare));
-            Assert.Equal((1f, 4, 1f), (high.RenderScale, high.Msaa, high.TreeShare));
+            Assert.Equal((0.65f, 0, 0.5f, ShadowLevel.Off), (low.RenderScale, low.Msaa, low.TreeShare, low.Shadows));
+            Assert.Equal((0.75f, 2, 1f, ShadowLevel.Hard, 50f), (medium.RenderScale, medium.Msaa, medium.TreeShare, medium.Shadows, medium.ShadowDistance));
+            Assert.Equal((1f, 4, 1f, ShadowLevel.Soft, 80f), (high.RenderScale, high.Msaa, high.TreeShare, high.Shadows, high.ShadowDistance));
         }
     }
 }

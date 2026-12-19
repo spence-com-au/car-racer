@@ -1,6 +1,6 @@
 namespace CarRacer.Core.Items
 {
-    /// <summary>The nine items (design doc §8). The values travel in network messages, so don't reorder them.</summary>
+    /// <summary>The ten items (design doc §8). The values travel in network messages, so don't reorder them.</summary>
     public enum ItemKind : byte
     {
         None = 0,
@@ -31,6 +31,9 @@ namespace CarRacer.Core.Items
 
         /// <summary>A fast projectile that hunts down the race leader.</summary>
         Seeker = 9,
+
+        /// <summary>A hazard dropped behind the car that pops the tyre of the car that runs over it.</summary>
+        Nails = 10,
     }
 
     public static class ItemNames
@@ -58,6 +61,8 @@ namespace CarRacer.Core.Items
                     return "FAKE";
                 case ItemKind.Seeker:
                     return "SEEKER";
+                case ItemKind.Nails:
+                    return "NAILS";
                 default:
                     return "ITEM";
             }

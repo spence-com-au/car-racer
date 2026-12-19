@@ -40,10 +40,16 @@ namespace CarRacer.Core.Track
 
     /// <summary>
     /// Generates the road surface and inward-facing barrier walls along a track spline, and the track's pit lane beside
-    /// them.
+    /// them. The road's u runs 0..1 across it and its v a unit per road width along it; a wall's u runs a unit per
+    /// <see cref="WallTileMetres"/> along it and its v 0..1 up it. Each is stretched by under half a unit a lap so the
+    /// lap holds a whole number of units, and a tiling texture meets itself where the lap closes. The pit lane's floor
+    /// and walls are mapped the same way, its floor's v a unit per lane width.
     /// </summary>
     public static class RoadMeshBuilder
     {
+        /// <summary>How far along a wall one tile of its texture reaches: a red and a white 2 m block.</summary>
+        public const float WallTileMetres = 4f;
+
         /// <summary>
         /// The service box is painted this far in from the lane's sides, and this far above its surface.
         /// </summary>
@@ -79,25 +85,27 @@ namespace CarRacer.Core.Track
         private static MeshData BuildRoad(List<TrackSample> samples)
         {
             var mesh = new MeshData();
-            // V advances by each step's length over the local width (one texture tile is roughly
-            // square), accumulated so a change in width can't make it run backwards.
-            float v = 0f;
+
+            // V advances by each step's length over the local width (one texture tile is roughly square), accumulated
+            // so a change in width can't make it run backwards.
+            var vs = new float[samples.Count];
+            for (int i = 1; i < samples.Count; i++)
+            {
+                var previous = samples[i - 1];
+                vs[i] = vs[i - 1] + (samples[i].Distance - previous.Distance) / ((samples[i].Width + previous.Width) / 2f);
+            }
+
+            float stretch = WholeLapStretch(vs[vs.Length - 1]);
             for (int i = 0; i < samples.Count; i++)
             {
                 var s = samples[i];
-                if (i > 0)
-                {
-                    var previous = samples[i - 1];
-                    v += (s.Distance - previous.Distance) / ((s.Width + previous.Width) / 2f);
-                }
-
                 Vec3 half = s.Right * (s.Width / 2f);
                 mesh.Vertices.Add(s.Position - half);
                 mesh.Vertices.Add(s.Position + half);
                 mesh.Normals.Add(s.Up);
                 mesh.Normals.Add(s.Up);
-                mesh.Uvs.Add(new Vec2(0f, v));
-                mesh.Uvs.Add(new Vec2(1f, v));
+                mesh.Uvs.Add(new Vec2(0f, vs[i] * stretch));
+                mesh.Uvs.Add(new Vec2(1f, vs[i] * stretch));
             }
 
             for (int i = 0; i < samples.Count - 1; i++)
@@ -118,11 +126,12 @@ namespace CarRacer.Core.Track
         private static MeshData BuildWall(List<TrackSample> samples, float height, bool leftSide, Func<int, bool> kept)
         {
             var mesh = new MeshData();
+            float stretch = WholeLapStretch(samples[samples.Count - 1].Distance / WallTileMetres);
             foreach (var s in samples)
             {
                 Vec3 edge = s.Position + s.Right * (leftSide ? -s.Width / 2f : s.Width / 2f);
                 Vec3 inward = leftSide ? s.Right : -s.Right;
-                float u = s.Distance / height;
+                float u = s.Distance / WallTileMetres * stretch;
                 mesh.Vertices.Add(edge);
                 mesh.Vertices.Add(edge + s.Up * height);
                 mesh.Normals.Add(inward);
@@ -165,6 +174,9 @@ namespace CarRacer.Core.Track
             mesh.PitRoad = new MeshData();
             mesh.PitWalls = new MeshData();
             var rise = Vec3.Up * wallHeight;
+            float lap = samples[samples.Count - 1].Distance;
+            float floorStretch = WholeLapStretch(lap / PitLane.Width) / PitLane.Width;
+            float wallStretch = WholeLapStretch(lap / WallTileMetres) / WallTileMetres;
             for (int i = 0; i < samples.Count - 1; i++)
             {
                 var a = samples[i];
@@ -179,17 +191,21 @@ namespace CarRacer.Core.Track
                 var innerB = pit.Edge(b);
                 var outerA = innerA + pit.Across(a) * pit.WidthAt(a.Distance);
                 var outerB = innerB + pit.Across(b) * pit.WidthAt(b.Distance);
-                AddFloor(mesh.PitRoad, innerA, outerA, innerB, outerB);
+                AddFloor(
+                    mesh.PitRoad, innerA, outerA, innerB, outerB, a.Distance * floorStretch, b.Distance * floorStretch);
 
                 // Walls face the lane: its outer one back towards the road, and the pit wall's back away from it.
-                AddWall(mesh.PitWalls, outerA, outerA + rise, outerB, outerB + rise, -a.Right, facesRight: false);
+                float u = a.Distance * wallStretch;
+                float nextU = b.Distance * wallStretch;
+                AddWall(
+                    mesh.PitWalls, outerA, outerA + rise, outerB, outerB + rise, -a.Right, facesRight: false, u, nextU);
                 if (pitWall)
                 {
                     var edgeA = a.Position + a.Right * (a.Width / 2f);
                     var edgeB = b.Position + b.Right * (b.Width / 2f);
                     AddWall(
                         mesh.PitWalls, edgeA, edgeA + a.Up * wallHeight, edgeB, edgeB + b.Up * wallHeight, a.Right,
-                        facesRight: true);
+                        facesRight: true, u, nextU);
                 }
             }
 
@@ -205,7 +221,7 @@ namespace CarRacer.Core.Track
             {
                 float along = pit.BoxStart + Math.Min(metre, PitLane.BoxLength);
                 var (nextLeft, nextRight) = BoxSides(pit, along);
-                AddFloor(box, left, right, nextLeft, nextRight);
+                AddFloor(box, left, right, nextLeft, nextRight, 0f, 1f);
                 (left, right) = (nextLeft, nextRight);
             }
 
@@ -226,32 +242,42 @@ namespace CarRacer.Core.Track
 
         /// <summary>
         /// A quad of floor facing up, between its <paramref name="left"/> and <paramref name="right"/> sides (looking
-        /// along the road) at one end and theirs at the next.
+        /// along the road) at one end and theirs at the next, its u 0..1 across and its v from <paramref name="v"/> to
+        /// <paramref name="nextV"/>.
         /// </summary>
-        private static void AddFloor(MeshData mesh, Vec3 left, Vec3 right, Vec3 nextLeft, Vec3 nextRight)
+        private static void AddFloor(
+            MeshData mesh, Vec3 left, Vec3 right, Vec3 nextLeft, Vec3 nextRight, float v, float nextV)
         {
             int start = mesh.Vertices.Count;
             mesh.Vertices.AddRange(new[] { left, right, nextLeft, nextRight });
             mesh.Normals.AddRange(new[] { Vec3.Up, Vec3.Up, Vec3.Up, Vec3.Up });
-            mesh.Uvs.AddRange(new[] { new Vec2(0f, 0f), new Vec2(1f, 0f), new Vec2(0f, 1f), new Vec2(1f, 1f) });
+            mesh.Uvs.AddRange(new[] { new Vec2(0f, v), new Vec2(1f, v), new Vec2(0f, nextV), new Vec2(1f, nextV) });
             mesh.Triangles.AddRange(new[] { start, start + 2, start + 3, start, start + 3, start + 1 });
         }
 
         /// <summary>
         /// A quad of wall from <paramref name="bottom"/> to <paramref name="nextBottom"/> along the road and up to
-        /// their tops, seen from the side <paramref name="normal"/> points to: the road's right if <paramref
-        /// name="facesRight"/>, as a left-hand wall is.
+        /// their tops, seen from the side <paramref name="normal"/> points to: the road's right if
+        /// <paramref name="facesRight"/>, as a left-hand wall is. Its u runs from <paramref name="u"/> to
+        /// <paramref name="nextU"/> and its v 0..1 up it.
         /// </summary>
         private static void AddWall(
-            MeshData mesh, Vec3 bottom, Vec3 top, Vec3 nextBottom, Vec3 nextTop, Vec3 normal, bool facesRight)
+            MeshData mesh, Vec3 bottom, Vec3 top, Vec3 nextBottom, Vec3 nextTop, Vec3 normal, bool facesRight, float u,
+            float nextU)
         {
             int start = mesh.Vertices.Count;
             mesh.Vertices.AddRange(new[] { bottom, top, nextBottom, nextTop });
             mesh.Normals.AddRange(new[] { normal, normal, normal, normal });
-            mesh.Uvs.AddRange(new[] { new Vec2(0f, 0f), new Vec2(0f, 1f), new Vec2(1f, 0f), new Vec2(1f, 1f) });
+            mesh.Uvs.AddRange(new[] { new Vec2(u, 0f), new Vec2(u, 1f), new Vec2(nextU, 0f), new Vec2(nextU, 1f) });
             mesh.Triangles.AddRange(facesRight
                 ? new[] { start, start + 1, start + 3, start, start + 3, start + 2 }
                 : new[] { start, start + 3, start + 1, start, start + 2, start + 3 });
         }
+
+        /// <summary>
+        /// What to multiply a texture coordinate by so a lap of <paramref name="units"/> becomes the nearest whole number
+        /// of them, at least one.
+        /// </summary>
+        private static float WholeLapStretch(float units) => units > 0f ? Math.Max(1f, MathF.Round(units)) / units : 1f;
     }
 }

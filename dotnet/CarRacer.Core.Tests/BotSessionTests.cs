@@ -158,7 +158,7 @@ namespace CarRacer.Core.Tests
             StartRacing();
             byte bot = Bots[0].PlayerId;
             int sentBefore = _transport.Sent.Count;
-            _host.SendHit(new HitMessage { AttackerId = _guest, TargetId = bot, IsItemHit = true });
+            _host.SendHit(new HitMessage { AttackerId = _guest, TargetId = bot, Item = ItemKind.Missile });
             Assert.Equal(bot, Assert.Single(_botHits).TargetId);
             Assert.DoesNotContain(_transport.Sent.Skip(sentBefore), s => s.Message is HitMessage);
         }
@@ -201,7 +201,7 @@ namespace CarRacer.Core.Tests
 
             for (int i = 0; i < BattleRules.StartingLives; i++)
             {
-                _race.ReportSpinOut(second);
+                _race.ReportItemHit(second);
             }
 
             Assert.True(ArenaStandings.IsOut(_race, second));
@@ -211,7 +211,7 @@ namespace CarRacer.Core.Tests
             var held = _items.Slots.Held(first);
             for (int i = 0; i < BattleRules.StartingLives; i++)
             {
-                _race.ReportSpinOut(first);
+                _race.ReportItemHit(first);
             }
 
             Assert.Equal(RacePhase.Racing, _race.Phase);
