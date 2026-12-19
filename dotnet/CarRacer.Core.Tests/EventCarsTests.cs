@@ -1,5 +1,4 @@
 using CarRacer.Core.Arena;
-using CarRacer.Core.Net;
 using CarRacer.Core.Race;
 using Xunit;
 
@@ -59,26 +58,6 @@ namespace CarRacer.Core.Tests
         {
             Assert.Equal(MonsterRules.BumpExaggeration, EventCars.BumpExaggeration(true, 1.4f));
             Assert.Equal(1.4f, EventCars.BumpExaggeration(false, 1.4f));
-        }
-
-        [Fact]
-        public void AnItemHitLandsOnceOnTheRisingEdgeOfASpinOutOrAFlatTyre()
-        {
-            var before = CarStateFlags.None;
-            Assert.False(EventCars.ItemHitLanded(CarStateFlags.Drifting, ref before));
-            Assert.True(EventCars.ItemHitLanded(CarStateFlags.SpunOut, ref before));
-            Assert.False(EventCars.ItemHitLanded(CarStateFlags.SpunOut, ref before), "the same spin-out");
-            Assert.False(EventCars.ItemHitLanded(CarStateFlags.None, ref before));
-            Assert.True(EventCars.ItemHitLanded(CarStateFlags.SpunOut, ref before), "a second spin-out counts again");
-
-            // Nails pop a tyre without a spin-out; a spin-out while still on the flat is a hit of its own.
-            before = CarStateFlags.None;
-            Assert.True(EventCars.ItemHitLanded(CarStateFlags.FlatLeft, ref before));
-            Assert.False(EventCars.ItemHitLanded(CarStateFlags.FlatLeft, ref before), "still on the same flat");
-            Assert.True(EventCars.ItemHitLanded(CarStateFlags.FlatLeft | CarStateFlags.SpunOut, ref before));
-            Assert.False(EventCars.ItemHitLanded(CarStateFlags.FlatLeft, ref before));
-            Assert.False(EventCars.ItemHitLanded(CarStateFlags.None, ref before));
-            Assert.True(EventCars.ItemHitLanded(CarStateFlags.FlatRight, ref before));
         }
     }
 }

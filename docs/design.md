@@ -411,8 +411,10 @@ performance readout.
   end of it that nothing overlaps: the Sumo platform floats 40 m up, with a catch floor 30 m below it for the cars that
   fall off, and the Battle bowl sits at ground level. The Battle item boxes share the track's box list; each event only
   reaches its own. Every phone sizes the shrinking platform from the shared start time. The host picks the mode in the
-  lobby (remembered). Out players lose their controls; the host reports spin-outs for its own car, for guests (the
-  rising edge of their `SpunOut` flag) and for bots, which an `ArenaBotDriver` drives in arenas.
+  lobby (remembered). Out players lose their controls. Each item hit that lands goes to the referee from the phone whose
+  car it lands on, as only that phone knows whether its Shield was up: a guest sends `ItemHitTaken` (reliable; the host
+  takes it only for the sender's own car), the host reports its own car's and its bots', which an `ArenaBotDriver`
+  drives in arenas. Every hit counts, so a second Nails hit on a car still on its flat costs another life.
 
 ### 7.1 Race rules (`RaceTracker`, host side)
 

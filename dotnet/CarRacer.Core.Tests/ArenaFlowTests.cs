@@ -129,7 +129,7 @@ namespace CarRacer.Core.Tests
         }
 
         [Fact]
-        public void InBattleSpinOutsCostLivesAndStandingsShowThem()
+        public void InBattleItemHitsCostLivesAndStandingsShowThem()
         {
             Start(GameMode.Battle);
             _race.ReportItemHit(GuestId);
@@ -157,11 +157,38 @@ namespace CarRacer.Core.Tests
         }
 
         [Fact]
-        public void SpinOutsDoNotCountOutsideBattle()
+        public void EachPhoneReportsTheItemHitsOnItsOwnCarAndEveryOneCostsALife()
+        {
+            Start(GameMode.Battle);
+            _guestRace.ReportOwnItemHit();
+
+            // A hit on a car still spinning, or still on a flat tyre, costs a life of its own.
+            _guestRace.ReportOwnItemHit();
+            _race.ReportOwnItemHit();
+            Assert.Equal(BattleRules.StartingLives - 2, _race.Arena.Lives(GuestId));
+            Assert.Equal(BattleRules.StartingLives - 1, _race.Arena.Lives(HostId));
+
+            var taken = MessageCodec.Decode(MessageCodec.Encode(new ItemHitTakenMessage { PlayerId = 7 }));
+            Assert.Equal(7, Assert.IsType<ItemHitTakenMessage>(taken).PlayerId);
+        }
+
+        [Fact]
+        public void AGuestCannotCostAnotherPlayerALife()
+        {
+            Start(GameMode.Battle);
+            _host.OnMessage(GuestLink.Connection, new ItemHitTakenMessage { PlayerId = HostId });
+            Assert.Equal(BattleRules.StartingLives, _race.Arena.Lives(HostId));
+        }
+
+        [Fact]
+        public void ItemHitsDoNotCountOutsideBattle()
         {
             Start(GameMode.Sumo);
             _race.ReportItemHit(GuestId);
+            _guestRace.ReportOwnItemHit();
+            _race.ReportOwnItemHit();
             Assert.Equal(1, _race.Arena.Lives(GuestId));
+            Assert.Equal(1, _race.Arena.Lives(HostId));
         }
 
         [Fact]

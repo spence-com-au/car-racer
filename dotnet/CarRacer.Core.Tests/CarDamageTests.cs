@@ -121,7 +121,6 @@ namespace CarRacer.Core.Tests
 
             state.FlatSide = -1;
             Assert.Equal(-1, CarFlags.FlatSide(CarFlags.For(state, false, damage)));
-            Assert.Equal(CarStateFlags.SpunOut | CarStateFlags.FlatLeft, CarFlags.ItemHits(state));
             Assert.Equal(0, CarFlags.FlatSide(CarFlags.For(new CarState(), false, damage)));
         }
 

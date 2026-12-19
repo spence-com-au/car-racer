@@ -41,6 +41,10 @@ namespace CarRacer.Core.Tests
         public void ReportOwnStunt(StuntKind kind, long airMs, byte victimId)
         {
         }
+
+        public void ReportOwnItemHit()
+        {
+        }
     }
 
     public class ViewerSceneTests

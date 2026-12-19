@@ -578,13 +578,18 @@ namespace CarRacer.Tests
 
             var shield = new Shield();
             shield.Raise();
-            NetworkedCars.TakeHit(car, shield, new BumpMonitor(), me, hit);
+            Assert.IsFalse(NetworkedCars.TakeHit(car, shield, new BumpMonitor(), me, hit), "a hit that doesn't land");
             Assert.IsFalse(car.State.SpunOut, "a shield soaks up the hit");
             Assert.IsFalse(shield.IsUp, "and drops");
 
             // The way the host's item referee delivers one aimed at the host's own car.
             session.SendHit(hit);
             Assert.IsTrue(car.State.SpunOut);
+
+            // Nails pop a tyre instead; a hit that lands, whichever, costs a Battle life.
+            hit.Item = ItemKind.Nails;
+            Assert.IsTrue(NetworkedCars.TakeHit(car, new Shield(), new BumpMonitor(), me, hit));
+            Assert.IsTrue(car.State.FlatTyre);
         }
 
         [UnityTest]

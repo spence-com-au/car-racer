@@ -36,6 +36,7 @@ namespace CarRacer.Core.Net
         Stunt = 26,
         TvStatus = 27,
         CastCommand = 28,
+        ItemHitTaken = 29,
     }
 
     [Flags]
@@ -91,12 +92,9 @@ namespace CarRacer.Core.Net
     /// <summary>The flags a car's owner sends with its state, the same for a player's car as for a bot's (design doc §9).</summary>
     public static class CarFlags
     {
-        /// <summary>Either flat tyre flag.</summary>
-        public const CarStateFlags FlatTyre = CarStateFlags.FlatLeft | CarStateFlags.FlatRight;
-
         public static CarStateFlags For(CarState state, bool shielded, CarDamage damage)
         {
-            var flags = DamageFlags.For(damage.SmokeLevel, damage.Wrecked) | ItemHits(state);
+            var flags = DamageFlags.For(damage.SmokeLevel, damage.Wrecked);
             if (state.Drifting)
             {
                 flags |= CarStateFlags.Drifting;
@@ -112,18 +110,16 @@ namespace CarRacer.Core.Net
                 flags |= CarStateFlags.Shielded;
             }
 
+            if (state.SpunOut)
+            {
+                flags |= CarStateFlags.SpunOut;
+            }
+
             if (state.Squashed)
             {
                 flags |= CarStateFlags.Squashed;
             }
 
-            return flags;
-        }
-
-        /// <summary>The flags that show an item hit landed on the car: spun out, or limping on a flat tyre.</summary>
-        public static CarStateFlags ItemHits(CarState state)
-        {
-            var flags = state.SpunOut ? CarStateFlags.SpunOut : CarStateFlags.None;
             if (state.FlatTyre)
             {
                 flags |= state.FlatSide < 0 ? CarStateFlags.FlatLeft : CarStateFlags.FlatRight;
@@ -491,6 +487,9 @@ namespace CarRacer.Core.Net
                     break;
                 case MessageType.CastCommand:
                     message = CastCommandMessage.Read(reader);
+                    break;
+                case MessageType.ItemHitTaken:
+                    message = new ItemHitTakenMessage { PlayerId = reader.ReadByte() };
                     break;
                 default:
                     throw new NetFormatException($"Unknown message type {(byte)type}.");
