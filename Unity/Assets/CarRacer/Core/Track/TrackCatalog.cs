@@ -97,7 +97,6 @@ namespace CarRacer.Core.Track
                 ItemBoxRows = definition.ItemBoxRows,
                 PitEntry = definition.PitEntry,
                 PitExit = definition.PitExit,
-                PitSide = definition.PitSide,
             };
         }
     }

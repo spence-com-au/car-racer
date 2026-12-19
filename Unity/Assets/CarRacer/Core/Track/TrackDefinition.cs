@@ -51,14 +51,13 @@ namespace CarRacer.Core.Track
         public float[] ItemBoxRows = Array.Empty<float>();
 
         /// <summary>
-        /// Where the pit lane (design doc §13) leaves the road and where it rejoins it, in metres along the lap from
-        /// the start line (negative before it), and the side it runs on: 1 for the right, -1 for the left. A track
-        /// whose exit isn't past its entry has no pit lane.
+        /// Where the pit lane (design doc §13), on the road's right, leaves the road and where it rejoins it, in metres
+        /// along the lap from the start line (negative before it). A track whose exit isn't past its entry has no pit
+        /// lane.
         /// </summary>
         public float PitEntry;
 
         public float PitExit;
-        public int PitSide = 1;
 
         /// <summary>Returns a list of problems; empty means the track is usable.</summary>
         public IReadOnlyList<string> Validate()
@@ -119,11 +118,6 @@ namespace CarRacer.Core.Track
 
             if (PitExit > PitEntry)
             {
-                if (PitSide != 1 && PitSide != -1)
-                {
-                    problems.Add($"Pit side {PitSide} must be 1 (right) or -1 (left).");
-                }
-
                 if (PitExit - PitEntry < PitLane.MinLength)
                 {
                     problems.Add($"The pit lane is shorter than {PitLane.MinLength} m.");

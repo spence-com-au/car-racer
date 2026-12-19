@@ -14,11 +14,10 @@ namespace CarRacer.Core.Track
     }
 
     /// <summary>
-    /// A track's pit lane (design doc §13): a lane beside the road around the start line, which leaves the road
+    /// A track's pit lane (design doc §13): a lane on the road's right around the start line, which leaves the road
     /// through a mouth in its wall, runs behind the wall (the pit wall) past the service box and comes back through
-    /// another mouth. Every track has one, built from its definition's <see cref="TrackDefinition.PitEntry"/>,
-    /// <see cref="TrackDefinition.PitExit"/> and <see cref="TrackDefinition.PitSide"/>; the mouths are walled off
-    /// while the pits are closed.
+    /// another mouth. Every track has one, built from its definition's <see cref="TrackDefinition.PitEntry"/> and
+    /// <see cref="TrackDefinition.PitExit"/>; the mouths are walled off while the pits are closed.
     /// </summary>
     public sealed class PitLane
     {
@@ -56,12 +55,11 @@ namespace CarRacer.Core.Track
 
         private readonly TrackSpline _spline;
 
-        private PitLane(TrackSpline spline, float entry, float exit, int side)
+        private PitLane(TrackSpline spline, float entry, float exit)
         {
             _spline = spline;
             Entry = entry;
             Exit = exit;
-            Side = side;
         }
 
         /// <summary>
@@ -71,9 +69,6 @@ namespace CarRacer.Core.Track
 
         /// <summary>Where the lane rejoins the road, further along the lap than <see cref="Entry"/>.</summary>
         public float Exit { get; }
-
-        /// <summary>Which side of the road the lane runs on: 1 for the right, -1 for the left.</summary>
-        public int Side { get; }
 
         public float Length => Exit - Entry;
 
@@ -85,7 +80,7 @@ namespace CarRacer.Core.Track
         {
             var definition = layout.Definition;
             return definition.PitExit > definition.PitEntry
-                ? new PitLane(layout.Spline, definition.PitEntry, definition.PitExit, definition.PitSide)
+                ? new PitLane(layout.Spline, definition.PitEntry, definition.PitExit)
                 : null;
         }
 
@@ -121,17 +116,17 @@ namespace CarRacer.Core.Track
         }
 
         /// <summary>
-        /// Where the lane's surface meets the road at <paramref name="road"/>: at the road's edge on the lane's side,
-        /// but no lower than <see cref="Floor"/>. The lane is level across from there.
+        /// Where the lane's surface meets the road at <paramref name="road"/>: at the road's right edge, but no lower
+        /// than <see cref="Floor"/>. The lane is level across from there.
         /// </summary>
         public Vec3 Edge(TrackSample road)
         {
-            var edge = road.Position + road.Right * (Side * road.Width / 2f);
+            var edge = road.Position + road.Right * (road.Width / 2f);
             return new Vec3(edge.X, Math.Max(edge.Y, Floor), edge.Z);
         }
 
         /// <summary>Flat and across the road, from the road towards the lane, at <paramref name="road"/>.</summary>
-        public Vec3 Across(TrackSample road) => road.Right.Flattened.Normalized * Side;
+        public Vec3 Across(TrackSample road) => road.Right.Flattened.Normalized;
 
         /// <summary>
         /// Whether a car whose sphere is centred at <paramref name="position"/> is in the lane or its box.

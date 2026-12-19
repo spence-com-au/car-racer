@@ -125,10 +125,8 @@ namespace CarRacer.Core.Tests
             var plain = RoadMeshBuilder.Build(layout.Spline, height);
             var mesh = RoadMeshBuilder.Build(layout.Spline, height, pit: lane);
 
-            bool right = lane.Side > 0;
-            var (wall, otherWall) = right ? (mesh.RightWall, mesh.LeftWall) : (mesh.LeftWall, mesh.RightWall);
-            var (whole, otherWhole) = right ? (plain.RightWall, plain.LeftWall) : (plain.LeftWall, plain.RightWall);
-            Assert.Equal(Triangles(otherWhole), Triangles(otherWall));
+            var (wall, whole) = (mesh.RightWall, plain.RightWall);
+            Assert.Equal(Triangles(plain.LeftWall), Triangles(mesh.LeftWall));
             Assert.True(Triangles(wall).Count < Triangles(whole).Count);
             Assert.NotEmpty(mesh.PitMouths.Triangles);
             var plugged = Triangles(wall).Concat(Triangles(mesh.PitMouths)).OrderBy(t => t, StringComparer.Ordinal);
@@ -182,7 +180,6 @@ namespace CarRacer.Core.Tests
             var line = layout.CheckpointGates()[0];
             Assert.Equal(lane.WidthAt(0f), line.PitWidth, 3);
             Assert.True(line.PitWidth > 5f, $"{layout.Definition.Id}: {line.PitWidth:0.0} m of lane at the line");
-            Assert.Equal(lane.Side, line.PitSide);
             foreach (var gate in layout.CheckpointGates())
             {
                 Assert.Equal(lane.WidthAt(gate.Sample.Distance), gate.PitWidth, 3);
@@ -213,8 +210,7 @@ namespace CarRacer.Core.Tests
             definition.PitExit = definition.PitEntry + PitLane.MinLength - 1f;
             Assert.NotEmpty(definition.Validate());
             definition.PitExit = definition.PitEntry + PitLane.MinLength;
-            definition.PitSide = 0;
-            Assert.NotEmpty(definition.Validate());
+            Assert.Empty(definition.Validate());
         }
 
         private static List<string> Triangles(MeshData mesh)

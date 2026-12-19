@@ -664,14 +664,14 @@ looks like an item box) and **Seeker** (hunts the leader).
   to everyone else (`CarStateFlags.Squashed`; the flags grew to 16 bits for it, protocol 31). The gorillas are drawn
   from primitives (`GorillasView`) and collide with nothing.
 - **Pit lane** (`PitLane`): every track has one, 6 m wide, on the right of the start straight, from 10–24 m before the
-  line to 20–44 m after it (`TrackDefinition.PitEntry`, `PitExit` and `PitSide`; at least 34 m long). It leaves the road
-  through a 12 m mouth in the road's wall, opening out on a smooth curve, runs behind the wall (here the pit wall) past
-  a 10 m yellow service box halfway along and comes back through another mouth. Its floor is level across, from the
-  road's edge out, and never below the grass; it is built with the road, with its own outer wall and the back of the pit
-  wall. While the pits are closed, and for now they always are, the mouths are walled off by the stretches of the road's
-  wall they leave out. A car is in the lane once its middle is 0.6 m past the road's edge between the mouths. The start
-  line's gate reaches across the lane, so a car in it still laps; scenery and gorillas keep clear of it, and the gantry
-  spans it too.
+  line to 20–44 m after it (`TrackDefinition.PitEntry` and `PitExit`; at least 34 m long). It leaves the road through a
+  12 m mouth in the road's wall, opening out on a smooth curve, runs behind the wall (here the pit wall) past a 10 m
+  yellow service box halfway along and comes back through another mouth. Its floor is level across, from the road's edge
+  out, and never below the grass; it is built with the road, with its own outer wall and the back of the pit wall. While
+  the pits are closed, and for now they always are, the mouths are walled off by the stretches of the road's wall they
+  leave out. A car is in the lane once its middle is 0.6 m past the road's edge between the mouths. The start line's
+  gate reaches across the lane, so a car in it still laps; scenery and gorillas keep clear of it, and the gantry spans
+  it too.
 - **Track checks** (`TrackCatalogTests`, `PitLaneTests`): every track keeps its roads 4 m apart (or 6 m above each
   other), has no slope over 20% or bend under an 11 m radius and bots lap it at every difficulty without leaving the
   road. Every pit lane is level, 10 m clear of the rest of the road and out of reach of anyone on the road.

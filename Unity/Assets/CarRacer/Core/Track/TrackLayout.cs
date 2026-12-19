@@ -13,12 +13,8 @@ namespace CarRacer.Core.Track
         public int Index;
         public TrackSample Sample;
 
-        /// <summary>
-        /// How wide the pit lane is beside the gate (0 where there is none), and on which side (1 right, -1 left).
-        /// </summary>
+        /// <summary>How wide the pit lane is beside the gate, on the road's right (0 where there is none).</summary>
         public float PitWidth;
-
-        public int PitSide;
     }
 
     public struct GridSlot
@@ -87,7 +83,6 @@ namespace CarRacer.Core.Track
                     Index = i,
                     Sample = Spline.SampleAtDistance(distance),
                     PitWidth = PitLane?.WidthAt(distance) ?? 0f,
-                    PitSide = PitLane?.Side ?? 0,
                 });
             }
 

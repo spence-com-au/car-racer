@@ -96,7 +96,7 @@ namespace CarRacer.Core.Art
             // Banner towers beside the gantry, and grandstands along the straight, facing the road.
             foreach (int side in new[] { -1, 1 })
             {
-                float beyond = start.Width / 2f + Clearance + TowerRadius + 0.5f + (side == pit?.Side ? pitWidth : 0f);
+                float beyond = start.Width / 2f + Clearance + TowerRadius + 0.5f + (side > 0 ? pitWidth : 0f);
                 var spot = start.Position + start.Right * (side * beyond);
                 TryAdd(placements, footprints, road, side < 0 ? TowerRed : TowerGreen, spot, heading, TowerScale, TowerRadius);
             }

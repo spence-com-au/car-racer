@@ -61,17 +61,16 @@ namespace CarRacer.Core.Track
 
             // Where the road's wall on the pit lane's side opens into it, between sample i and the next.
             bool Mouth(int i) => pit.InMouth(samples[i].Distance) || pit.InMouth(samples[i + 1].Distance);
-            Func<int, bool> Kept(int side) => pit == null || pit.Side != side ? (Func<int, bool>)null : i => !Mouth(i);
             var mesh = new TrackMesh
             {
                 Road = BuildRoad(samples),
-                LeftWall = BuildWall(samples, wallHeight, leftSide: true, Kept(-1)),
-                RightWall = BuildWall(samples, wallHeight, leftSide: false, Kept(1)),
+                LeftWall = BuildWall(samples, wallHeight, leftSide: true, kept: null),
+                RightWall = BuildWall(samples, wallHeight, leftSide: false, kept: pit == null ? null : i => !Mouth(i)),
             };
             if (pit != null)
             {
                 BuildPitLane(mesh, samples, wallHeight, pit, Mouth);
-                mesh.PitMouths = BuildWall(samples, wallHeight, leftSide: pit.Side < 0, kept: Mouth);
+                mesh.PitMouths = BuildWall(samples, wallHeight, leftSide: false, kept: Mouth);
             }
 
             return mesh;
@@ -180,26 +179,17 @@ namespace CarRacer.Core.Track
                 var innerB = pit.Edge(b);
                 var outerA = innerA + pit.Across(a) * pit.WidthAt(a.Distance);
                 var outerB = innerB + pit.Across(b) * pit.WidthAt(b.Distance);
-                if (pit.Side > 0)
-                {
-                    AddFloor(mesh.PitRoad, innerA, outerA, innerB, outerB);
-                }
-                else
-                {
-                    AddFloor(mesh.PitRoad, outerA, innerA, outerB, innerB);
-                }
+                AddFloor(mesh.PitRoad, innerA, outerA, innerB, outerB);
 
                 // Walls face the lane: its outer one back towards the road, and the pit wall's back away from it.
-                var towardsRoad = a.Right * -pit.Side;
-                AddWall(
-                    mesh.PitWalls, outerA, outerA + rise, outerB, outerB + rise, towardsRoad, facesRight: pit.Side < 0);
+                AddWall(mesh.PitWalls, outerA, outerA + rise, outerB, outerB + rise, -a.Right, facesRight: false);
                 if (pitWall)
                 {
-                    var edgeA = a.Position + a.Right * (pit.Side * a.Width / 2f);
-                    var edgeB = b.Position + b.Right * (pit.Side * b.Width / 2f);
+                    var edgeA = a.Position + a.Right * (a.Width / 2f);
+                    var edgeB = b.Position + b.Right * (b.Width / 2f);
                     AddWall(
-                        mesh.PitWalls, edgeA, edgeA + a.Up * wallHeight, edgeB, edgeB + b.Up * wallHeight, -towardsRoad,
-                        facesRight: pit.Side > 0);
+                        mesh.PitWalls, edgeA, edgeA + a.Up * wallHeight, edgeB, edgeB + b.Up * wallHeight, a.Right,
+                        facesRight: true);
                 }
             }
 
@@ -231,7 +221,7 @@ namespace CarRacer.Core.Track
             var lift = Vec3.Up * BoxRaise;
             var inner = pit.Edge(road) + pit.Across(road) * BoxInset + lift;
             var outer = pit.Edge(road) + pit.Across(road) * (PitLane.Width - BoxInset) + lift;
-            return pit.Side > 0 ? (inner, outer) : (outer, inner);
+            return (inner, outer);
         }
 
         /// <summary>

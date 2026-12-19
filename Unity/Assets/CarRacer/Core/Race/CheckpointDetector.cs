@@ -86,7 +86,7 @@ namespace CarRacer.Core.Race
             float t = before / (before - after);
             Vec3 crossing = from + (to - from) * t;
             float lateral = Vec3.Dot((crossing - gate.Position).Flattened, right);
-            float pit = Math.Sign(lateral) == checkpoint.PitSide ? checkpoint.PitWidth : 0f;
+            float pit = lateral > 0f ? checkpoint.PitWidth : 0f;
             float reach = gate.Width / 2f + EdgeMargin + pit;
             float height = crossing.Y - gate.Position.Y;
             if (Math.Abs(lateral) > reach || height < -GateBelow || height > GateAbove)
