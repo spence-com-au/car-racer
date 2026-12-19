@@ -4,22 +4,24 @@ using UnityEngine;
 namespace CarRacer.Game
 {
     /// <summary>
-    /// Flat-coloured and textured materials, and collider-free primitive parts for placeholder geometry.
+    /// Flat-coloured and textured materials, and collider-free primitive parts for placeholder geometry, drawn with the
+    /// Universal Render Pipeline's shaders. A build keeps only the shaders and shader variants its assets use, and these
+    /// materials are made in code, so <c>RenderPipelineSetup</c> saves a template of each shader's into the build's
+    /// resources (<see cref="NewTemplate"/>).
     /// </summary>
     public static class SimpleMaterials
     {
-        /// <summary>
-        /// A cheap lit shader that is always in the build: <c>ProjectConfigurator</c> adds it to the
-        /// always-included shaders. A build only keeps shaders that some asset references, so the
-        /// default primitive material's Standard shader was stripped and everything rendered pink.
-        /// </summary>
-        public const string ShaderName = "Legacy Shaders/Diffuse";
+        /// <summary>A cheap lit shader: the sun and the sky light it, with no highlight.</summary>
+        public const string ShaderName = "Universal Render Pipeline/Simple Lit";
 
         /// <summary>
-        /// The cars' shader: <see cref="ShaderName"/>'s lighting plus a highlight from the sun, as strong as the
-        /// texture's alpha says (<c>PaintRecolour.Gloss</c>). Always included in builds too.
+        /// The cars' shader, physically based: the paint catches the sun and the tyres barely do, as the texture's
+        /// alpha says how smooth each part is (<c>PaintRecolour.Gloss</c>).
         /// </summary>
-        public const string GlossyShaderName = "Legacy Shaders/Specular";
+        public const string GlossyShaderName = "Universal Render Pipeline/Lit";
+
+        /// <summary>Every shader these materials use.</summary>
+        public static readonly string[] ShaderNames = { ShaderName, GlossyShaderName };
 
         private static readonly Dictionary<Color, Material> Cache = new Dictionary<Color, Material>();
         private static readonly Dictionary<string, Material> Templates = new Dictionary<string, Material>();
@@ -41,14 +43,41 @@ namespace CarRacer.Game
             new Material(Template(ShaderName)) { name = texture.name, color = Color.white, mainTexture = texture };
 
         /// <summary>
-        /// A new material showing <paramref name="texture"/> untinted and glossy where its alpha is high, with a
-        /// <paramref name="highlight"/>-coloured highlight from the sun, tighter the higher <paramref name="shininess"/> (0.03–1).
+        /// A new material showing <paramref name="texture"/> untinted, as smooth as <paramref name="smoothness"/> (0–1)
+        /// where its alpha is 1 and rougher where it is lower.
         /// </summary>
-        public static Material Glossy(Texture2D texture, Color highlight, float shininess)
+        public static Material Glossy(Texture2D texture, float smoothness)
         {
             var material = new Material(Template(GlossyShaderName)) { name = texture.name, color = Color.white, mainTexture = texture };
-            material.SetColor("_SpecColor", highlight);
-            material.SetFloat("_Shininess", shininess);
+            material.SetFloat("_Smoothness", smoothness);
+            return material;
+        }
+
+        /// <summary>
+        /// A material of <paramref name="shaderName"/>'s set up as all of this class's are, or null if the shader is
+        /// missing. A material made in code gets no keywords from its properties, as one made in the editor's material
+        /// inspector would, so this turns on the ones it needs.
+        /// </summary>
+        public static Material NewTemplate(string shaderName)
+        {
+            var shader = Shader.Find(shaderName);
+            if (shader == null)
+            {
+                return null;
+            }
+
+            var material = new Material(shader) { name = shaderName };
+            if (shaderName == GlossyShaderName)
+            {
+                material.SetFloat("_Metallic", 0f);
+                material.SetFloat("_SmoothnessTextureChannel", 1f);
+                material.EnableKeyword("_SMOOTHNESS_TEXTURE_ALBEDO_CHANNEL_A");
+
+                // Nothing draws a reflection of a sky made in code, so the paint reflects the ambient light's colour.
+                material.SetFloat("_EnvironmentReflections", 0f);
+                material.EnableKeyword("_ENVIRONMENTREFLECTIONS_OFF");
+            }
+
             return material;
         }
 
@@ -59,17 +88,13 @@ namespace CarRacer.Game
                 return template;
             }
 
-            var shader = Shader.Find(shaderName);
-            if (shader != null)
-            {
-                template = new Material(shader);
-            }
-            else if (shaderName != ShaderName)
+            template = NewTemplate(shaderName);
+            if (template == null && shaderName != ShaderName)
             {
                 Debug.LogError($"Shader '{shaderName}' is missing from the build; falling back to '{ShaderName}'.");
                 template = Template(ShaderName);
             }
-            else
+            else if (template == null)
             {
                 Debug.LogError($"Shader '{ShaderName}' is missing from the build; falling back to the default material.");
                 var probe = GameObject.CreatePrimitive(PrimitiveType.Cube);

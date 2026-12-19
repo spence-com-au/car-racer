@@ -1,3 +1,4 @@
+using CarRacer.Game.Platform;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -46,8 +47,7 @@ namespace CarRacer.Game.Screens
             sun.color = SunColour;
             sun.intensity = 1.1f;
 
-            // Soft, but the quality level has the last word: hard ones, or none.
-            sun.shadows = LightShadows.Soft;
+            sun.shadows = GraphicsQuality.SunShadows;
             sun.shadowStrength = 0.8f;
             sun.transform.SetParent(parent, false);
             sun.transform.rotation = Quaternion.Euler(40f, -30f, 0f);

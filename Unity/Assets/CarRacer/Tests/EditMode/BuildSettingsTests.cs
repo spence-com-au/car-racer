@@ -13,6 +13,8 @@ using UnityEditor.Android;
 using UnityEditor.Build;
 #endif
 using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 
 namespace CarRacer.Tests
 {
@@ -20,13 +22,36 @@ namespace CarRacer.Tests
     public class BuildSettingsTests
     {
         [Test]
-        public void TheShadersCodeAsksForAreAlwaysIncludedInBuilds()
+        public void TheSkysShaderIsAlwaysIncludedInBuilds()
         {
             ProjectConfigurator.Apply();
-            foreach (string shader in new[] { SimpleMaterials.ShaderName, SimpleMaterials.GlossyShaderName, Daylight.SkyShaderName })
+            Assert.IsNotNull(Shader.Find(Daylight.SkyShaderName));
+            Assert.IsTrue(ProjectConfigurator.IsAlwaysIncluded(Daylight.SkyShaderName));
+        }
+
+        [Test]
+        public void BuildsDrawWithTheUniversalRenderPipelineAndTheSunsShadows()
+        {
+            ProjectConfigurator.Apply();
+            var pipeline = GraphicsSettings.defaultRenderPipeline as UniversalRenderPipelineAsset;
+            Assert.IsNotNull(pipeline);
+            Assert.AreEqual(RenderPipelineSetup.PipelinePath, AssetDatabase.GetAssetPath(pipeline));
+            Assert.IsTrue(pipeline.supportsMainLightShadows);
+            Assert.IsTrue(pipeline.supportsSoftShadows);
+        }
+
+        [Test]
+        public void BuildsKeepATemplateOfEachMaterialShaderWithItsKeywords()
+        {
+            ProjectConfigurator.Apply();
+            foreach (string shader in SimpleMaterials.ShaderNames)
             {
-                Assert.IsNotNull(Shader.Find(shader), shader);
-                Assert.IsTrue(ProjectConfigurator.IsAlwaysIncluded(shader), shader);
+                string path = RenderPipelineSetup.TemplatePath(shader);
+                var template = AssetDatabase.LoadAssetAtPath<Material>(path);
+                Assert.IsNotNull(template, path);
+                StringAssert.Contains("/Resources/", path);
+                Assert.AreEqual(shader, template.shader.name);
+                CollectionAssert.AreEquivalent(SimpleMaterials.NewTemplate(shader).shaderKeywords, template.shaderKeywords, shader);
             }
         }
 

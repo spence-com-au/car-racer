@@ -3,7 +3,9 @@
     "rootNamespace": "CarRacer.Editor",
     "references": [
         "CarRacer.Core",
-        "CarRacer.Game"
+        "CarRacer.Game",
+        "Unity.RenderPipelines.Core.Runtime",
+        "Unity.RenderPipelines.Universal.Runtime"
     ],
     "includePlatforms": [
         "Editor"
