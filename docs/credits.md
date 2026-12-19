@@ -2,15 +2,16 @@
 
 ## Models
 
-From Kenney's [Car Kit](https://kenney.nl/assets/car-kit), released under
+From version 3.1 of Kenney's [Car Kit](https://kenney.nl/assets/car-kit) (also on
+[OpenGameArt](https://opengameart.org/sites/default/files/kenney_car-kit_3.1.zip)), released under
 [CC0 1.0](http://creativecommons.org/publicdomain/zero/1.0/), unchanged except for the `.bytes` extension, so Unity
 treats them as plain data.
 
-| File in `Unity/Assets/CarRacer/Resources/Models`                                                                                                                                                                                               | Source                                             |
-| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
-| `race.obj.bytes`                                                                                                                                                                                                                               | Car Kit: `Models/OBJ format/race.obj`              |
-| `race-future.obj.bytes`, `sedan-sports.obj.bytes`, `hatchback-sports.obj.bytes`, `suv-luxury.obj.bytes`, `van.obj.bytes`, `sedan.obj.bytes`, `suv.obj.bytes`, `taxi.obj.bytes`, `truck.obj.bytes`, `delivery.obj.bytes`, `kart-oopi.obj.bytes` | Car Kit: the same names under `Models/OBJ format`  |
-| `colormap.png.bytes`                                                                                                                                                                                                                           | Car Kit: `Models/OBJ format/Textures/colormap.png` |
+| File in `Unity/Assets/CarRacer/Resources/Models`                                                                                                                                                                                                                                                                 | Source                                             |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| `race.obj.bytes`                                                                                                                                                                                                                                                                                                 | Car Kit: `Models/OBJ format/race.obj`              |
+| `race-future.obj.bytes`, `sedan-sports.obj.bytes`, `hatchback-sports.obj.bytes`, `suv-luxury.obj.bytes`, `van.obj.bytes`, `sedan.obj.bytes`, `suv.obj.bytes`, `taxi.obj.bytes`, `truck.obj.bytes`, `delivery.obj.bytes`, `kart-oopi.obj.bytes`, `police.obj.bytes`, `ambulance.obj.bytes`, `firetruck.obj.bytes` | Car Kit: the same names under `Models/OBJ format`  |
+| `colormap.png.bytes`                                                                                                                                                                                                                                                                                             | Car Kit: `Models/OBJ format/Textures/colormap.png` |
 
 And from Kenney's [Racing Kit](https://kenney.nl/assets/racing-kit), also CC0, unchanged except for the extension:
 `overhead`, `grandStand`, `treeLarge`, `treeSmall`, `bannerTowerRed` and `bannerTowerGreen` (each `.obj.bytes` with its

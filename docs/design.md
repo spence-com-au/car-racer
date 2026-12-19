@@ -248,7 +248,9 @@ mini-map, drift meter, edge arrows) with the vector painter on one full-screen e
 labels for its text and the top bar's buttons. Nothing uses IMGUI any more. Each new screen fades in from black
 (`ScreenFader`, `ScreenFade`): covered for 0.05 s while it is built, then an eased 0.3 s fade, moved on by at most a 30
 fps frame at a time so a slow first frame can't skip it. The cover never takes touches, and it sits under the
-performance readout.
+performance readout. With no theme, a `ScrollView` has none of its usual styles either, so `UiKit.Scroll` sets the two a
+list needs: its content keeps its full height, which the view clips. Without them the content shrinks to fit and its
+rows land on top of each other instead of scrolling.
 
 ## 4. Driving model
 
@@ -300,18 +302,27 @@ performance readout.
   | Pickup           | 4         | 1        | 4            |
   | Delivery truck   | 1         | 3        | 5            |
   | Kart             | 2         | 4        | 3            |
+  | Police car       | 4         | 4        | 1            |
+  | Ambulance        | 3         | 1        | 5            |
+  | Fire truck       | 5         | 1        | 3            |
 
 ## 5. Controls
 
 - **Landscape only**, safe-area aware.
 - **Left half of the screen: analog steering** (the right half, left-handed; see Accessibility). Touch anywhere and drag
-  left or right; the centre is wherever the thumb first lands.
+  left or right; the centre is wherever the thumb first lands, and dragging past full lock drags it along. A **gauge**
+  under the thumb shows the steering (`RaceHud`): a bar from full left lock to full right at the thumb's height, a tick
+  at straight ahead, the steer filled in yellow once past the 6% dead zone and a knob under the thumb.
+- **Steering sensitivity** (Settings, "Sensitivity" beside tilt steering; `SteeringSensitivity`): Low, Normal (the
+  default) or High. For full lock the thumb drags 0.8, 0.6 or 0.45 inches and, with tilt steering, the phone turns 40°,
+  30° or 22.5°; tilt's dead zone stays 3°. Every step still reaches full lock, so none limits how hard the car turns,
+  and a gamepad's stick is left alone, since its full lock is the end of its travel. The choice is remembered.
 - **Right half:** large **Drift** and **Brake/Reverse** buttons; item use is also on the right.
 - **Auto-accelerate on by default** (settings toggle).
 - **Tilt steering** is optional in settings (off by default; `TiltSteering`): turn the phone like a steering wheel, full
-  lock at 30°, with 3° of dead zone, and straight ahead while the phone lies flat. It reads gravity in screen axes, so
-  either landscape way round works, and it is one more device: the strongest steer wins, so the left thumb can still
-  correct it.
+  lock at 30° (at Normal sensitivity), with 3° of dead zone and straight ahead while the phone lies flat. It reads
+  gravity in screen axes, so either landscape way round works, and it is one more device: the strongest steer wins, so
+  the left thumb can still correct it.
 - **Gamepad support** through the Input System: left stick steers, A or the right trigger accelerates, B or the left
   trigger brakes, either shoulder drifts, Y or X uses the item, and clicking the left stick looks back. The keyboard
   (arrows/WASD, Space to drift, E to use the item, Q to look back) works too, for testing in the editor. All devices
@@ -580,19 +591,21 @@ looks like an item box), **Seeker** (hunts the leader) and **Nails** (a dropped 
 2. Menu: **Host Game**, **Join Game** (discovered list + join by IP/QR), **Practice**, **Garage**, **Settings**. Built
    (`MainMenu`): name entry on first launch, Host, Join (game cards + join by IP) and Practice (a free drive), joining
    from the host's QR code, Garage and Settings.
-   - **Settings** gathers sound and music volume, graphics quality, the performance readout, haptics, auto-accelerate
-     and tilt steering on one page, with an Accessibility page beside it (§5); each choice is remembered as soon as it
-     changes. Haptics and auto-accelerate can also be switched while driving.
-3. Garage: car body (12 Kenney models) and colour. Colour clashes are auto-adjusted for the later joiner, and the
+   - **Settings** gathers sound and music volume, graphics quality, the performance readout, haptics, auto-accelerate,
+     tilt steering and steering sensitivity on one page, with an Accessibility page beside it (§5); each choice is
+     remembered as soon as it changes. Haptics and auto-accelerate can also be switched while driving.
+3. Garage: car body (15 Kenney models) and colour. Colour clashes are auto-adjusted for the later joiner, and the
    palette is colour-blind safe.
-   - Built so far: twelve Car Kit bodies (`CarModels.Bodies`: race, race future, sedan sports, hatchback sports, SUV
-     luxury, van, sedan, SUV, taxi, pickup, delivery truck and a kart with its driver), each drawn 2.43 m long so they
-     fill the same physics car, and each with its own handling ratings (§4, car stats); no two bodies share a set. New
-     bodies go on the end of the list so remembered and sent body indices keep their meaning (protocol 23). Bots take
-     every other body, so a full grid of them shows cars from across the garage. The choice (`Garage`, remembered on the
-     phone) goes in the join request; the host keeps the player's colour unless someone has it, when they get the next
-     free colour along (`LobbyRoster`), and the roster tells every phone each player's body. Practice uses the garage
-     car.
+   - Built so far: fifteen Car Kit bodies (`CarModels.Bodies`: race, race future, sedan sports, hatchback sports, SUV
+     luxury, van, sedan, SUV, taxi, pickup, delivery truck, a kart with its driver, a police car, an ambulance and a
+     fire truck), each drawn 2.43 m long so they fill the same physics car, and each with its own handling ratings (§4,
+     car stats); no two bodies share a set. New bodies go on the end of the list so remembered and sent body indices
+     keep their meaning (protocols 23 and 36). The emergency vehicles keep their look in any colour: the fire truck's
+     red bodywork takes the player's colour as other cars' paint does, the ambulance's red cab and stripes do on its
+     white box, and the police car's white panels do under its dark body and light bar. Bots take every other body, so a
+     full grid of them shows cars from across the garage. The choice (`Garage`, remembered on the phone) goes in the
+     join request; the host keeps the player's colour unless someone has it, when they get the next free colour along
+     (`LobbyRoster`), and the roster tells every phone each player's body. Practice uses the garage car.
    - The **Garage** page (from the main menu) shows the car turning on a turntable (`GaragePreview`: its own camera, far
      below the menu, rendering to a texture), arrows to step through the bodies, the body's top speed, steering and
      acceleration as bars (with the number beside each, so they don't rest on colour), and a swatch per colour. Choices
@@ -600,7 +613,8 @@ looks like an item box), **Seeker** (hunts the leader) and **Nails** (a dropped 
    - **In the lobby**, a "Your car" panel beside the lobby list has the same arrows, compact stat bars and swatches
      (colours other players have are drawn small and can't be picked). A guest sends `ChangeCarMessage`; the host takes
      any body, and the colour unless someone else has it, then sends the roster, and every phone swaps that car's body
-     where it stands. Not mid-event. The pick is remembered in the garage too.
+     where it stands. Not mid-event. The body and colour are remembered in the garage too. While the host's Vehicles
+     rule is on (below), the arrows step through the silly vehicles too.
 4. Host lobby: mode, track/arena (or random), laps, bots and difficulty, and the event's **rules** (`EventRules`,
    remembered on the host's phone): **Damage**, **Pit stops**, **Items** and **Car stats**, each on or off. They go out
    in every countdown (`RaceCountdownMessage.Rules`, a byte where zero means the default rules), so each phone plays the
@@ -610,31 +624,40 @@ looks like an item box), **Seeker** (hunts the leader) and **Nails** (a dropped 
    its body's ratings in the lobby. Battle always has items, so its Items button reads "Items: always". Under them, on a
    row of their own, are the **silly** rules, each off until the host turns it on: **Ramps** puts jumps and boost pads
    on the tracks (§13; races only, protocol 30), **Gorillas** puts gorillas beside them that smash hammers down on the
-   road (§13; races only, protocol 31) and **Vehicles** swaps every car for a silly vehicle (every mode but Monster Jam,
-   whose cars are trucks; protocol 33). While the next event has pit stops or a silly rule on, the lobby has it out too,
-   so everyone can try it before the countdown. During a race the corner shows what's changed and what's silly ("Rules:
-   pit stops, no damage, equal cars. Silly: ramps, gorillas"). **The host decides**, but guests can vote for the track:
-   a "Vote for a track" button steps through the tracks and back to no vote (`VoteTrackMessage`), every lobby shows the
-   count ("Votes: Canyon 2 · Oval 1", `TrackVotes`), and the host gets a "Go with it" button when the most-voted track
-   isn't their pick. A tie never overrides the host's pick. Votes go in the roster (protocol 17) and are cleared when
-   the lobby reopens after an event.
+   road (§13; races only, protocol 31) and **Vehicles** swaps each car for a silly vehicle unless its player keeps their
+   own (every mode but Monster Jam, whose cars are trucks; protocols 33 and 35). While the next event has pit stops or a
+   silly rule on, the lobby has it out too, so everyone can try it before the countdown. During a race the corner shows
+   what's changed and what's silly ("Rules: pit stops, no damage, equal cars. Silly: ramps, gorillas"). **The host
+   decides**, but guests can vote for the track: a "Vote for a track" button steps through the tracks and back to no
+   vote (`VoteTrackMessage`), every lobby shows the count ("Votes: Canyon 2 · Oval 1", `TrackVotes`), and the host gets
+   a "Go with it" button when the most-voted track isn't their pick. A tie never overrides the host's pick. Votes go in
+   the roster (protocol 17) and are cleared when the lobby reopens after an event.
+   - **Tabs** (`SessionOverlay`): the lobby panel splits these settings over three tabs, so no one page carries them
+     all. On the room leader's phone, **Players** lists who is in, then the join address, the next event in a line
+     ("Next: Race, 3 laps, Canyon Hairpins") and the guests' votes with "Go with it". **Event** has single event or cup,
+     mode, laps, track and bots, and **Rules** the seven rules. A guest's phone has the same tabs: **Players** who is
+     in, **Event** the next event and their track vote, and **Rules** the leader's rules, as text rather than buttons.
+     The tabs stay at the top of the panel and Start, or a guest's Ready, at its bottom, so whichever tab is open, it is
+     in reach and only what's between them scrolls.
    - **Silly vehicles** (`SillyVehicles`): a golf buggy, an army tank, a semi trailer, a toilet and a bus, each painted
-     in its player's colour. Which one a car gets is dealt from its player id and garage body (`SillyVehicles.For`), so
-     every phone draws the same with nothing more on the wire, players on the same body get different vehicles (bar a
-     sixth, who matches the first, as there are five), and changing car in the lobby changes vehicle; the "Your car"
-     panel names the vehicle. Each has handling ratings adding up to 9 like a garage body's (buggy: slow, sharp
-     steering; tank: quick off the line; semi: fastest, steers worst; toilet: turns well but slow off the line; bus:
-     fast but steers heavily) and a weight, the mass of its physics sphere: the buggy 0.6, the toilet 1.2, the semi 2,
-     the bus 2.5, the tank 3. Weight divides every push a car takes, from a bump or a blast, and the damage, crunch and
-     buzz a bump gives, so the tank shoves the buggy aside and barely notices. Each phone applies the weight of the cars
-     it simulates (its own, and the host its bots') and sizes every bump by both cars' weights (§2.2), so two tanks
-     bounce apart as hard as two garage cars. They are built in code from boxes and cylinders (`CarModel.Build`), each
-     face one flat cell of the cars' palette, at their own sizes rather than the garage's common length: the semi is
-     over 5 m long, but none is taller than 1.7 m, so the chase camera sees the road over it. The tank, semi and bus
-     bump with footprints their own size (§2.2), the tank's round its hull but not its thin gun barrel, and a bigger
-     footprint is harder to turn as well as a heavier one. The buggy and the toilet are near enough a garage car's size
-     to share its footprint. Walls still meet every car's same 0.6 m physics sphere, so a long vehicle's nose or tail
-     can reach into a wall on a tight bend: accepted, as it only looks wrong for a moment.
+     in its player's colour. The host deals each player one by player id as they join (`LobbyRoster.Add`), so the first
+     five get different ones (a sixth matches the first, as there are five). While the rule is out, the "Your car"
+     panel's arrows step through the five vehicles and then the garage bodies (`CarChoice.Step`), so a player can pick
+     another vehicle or keep their own car; the panel names the pick. It goes in `ChangeCarMessage` and the roster
+     (`CarChoice.SillyVehicle`, protocol 35), so every phone draws the same, and lasts the session but isn't remembered
+     in the garage. Bots keep the vehicles they were dealt. Each has handling ratings adding up to 9 like a garage
+     body's (buggy: slow, sharp steering; tank: quick off the line; semi: fastest, steers worst; toilet: turns well but
+     slow off the line; bus: fast but steers heavily) and a weight, the mass of its physics sphere: the buggy 0.6, the
+     toilet 1.2, the semi 2, the bus 2.5, the tank 3. Weight divides every push a car takes, from a bump or a blast, and
+     the damage, crunch and buzz a bump gives, so the tank shoves the buggy aside and barely notices. Each phone applies
+     the weight of the cars it simulates (its own, and the host its bots') and sizes every bump by both cars' weights
+     (§2.2), so two tanks bounce apart as hard as two garage cars. They are built in code from boxes and cylinders
+     (`CarModel.Build`), each face one flat cell of the cars' palette, at their own sizes rather than the garage's
+     common length: the semi is over 5 m long, but none is taller than 1.7 m, so the chase camera sees the road over it.
+     The tank, semi and bus bump with footprints their own size (§2.2), the tank's round its hull but not its thin gun
+     barrel, and a bigger footprint is harder to turn as well as a heavier one. The buggy and the toilet are near enough
+     a garage car's size to share its footprint. Walls still meet every car's same 0.6 m physics sphere, so a long
+     vehicle's nose or tail can reach into a wall on a tight bend: accepted, as it only looks wrong for a moment.
 5. Guests tap **Ready**; the host taps **Start** to begin a synced countdown.
 6. After an event: results, then **back to the same lobby** for a one-tap rematch.
 
@@ -674,11 +697,11 @@ looks like an item box), **Seeker** (hunts the leader) and **Nails** (a dropped 
   - **Ridge Run** (`ridge`, ~565 m): a steady climb to a tight hairpin 9 m up, along the top, and down a run of esses to
     a sweeping finish. Each track has its own tune (credits).
   - Both cups race every track, so a new track joins them (a test enforces it).
-- **In the scene** (`TrackCatalog`): every track is built at once, each moved to its own patch of grass clear of the
-  others and of the arenas. The host picks the track in the lobby (remembered); the countdown carries its index
-  (protocol 10) and everyone lines up on that track's grid. Each phone's checkpoint detector, its bots' drivers and the
-  mini-map switch with it. The item box list holds every track's boxes and the Battle bowl's; each event only reaches
-  its own.
+- **In the scene** (`TrackCatalog`): every track is built at once, each moved to its own patch of ground clear of the
+  others and of the arenas, and one grass grid covers them all (§13 Art). The host picks the track in the lobby
+  (remembered); the countdown carries its index (protocol 10) and everyone lines up on that track's grid. Each phone's
+  checkpoint detector, its bots' drivers and the mini-map switch with it. The item box list holds every track's boxes
+  and the Battle bowl's; each event only reaches its own.
 - **Ramps and boosts** (`RampsAndBoosts`, the Ramps rule in §11): each track works out where its ramps and boost pads go
   from its own geometry, the same every time. A **ramp** (5 m wide, rising 1 m over 5.5 m, in the middle of the road)
   needs a flat, straight run-up and 24 m of straight-ish road to land on, clear of the grid, the item box rows and any
@@ -713,9 +736,11 @@ looks like an item box), **Seeker** (hunts the leader) and **Nails** (a dropped 
   road's edge between the mouths, and there it is held to 12 m/s (43 km/h, shown on the HUD), braking as hard as its
   brakes would if it comes in faster. A damaged car that reaches the box is stopped, its driver losing control until it
   is let go, and the crew mend it over 1 s plus 3 s for a wreck's worth of damage, steadily as they go, with "Pit stop
-  n" counting down on its phone. It isn't stopped again until it has left the lane. Each phone runs its own car's stop
-  and the host its bots', as for every hit (§2). The start line's gate reaches across the lane, so a car in it still
-  laps; scenery and gorillas keep clear of it, and the gantry spans it too. Bots pit as §9 says.
+  n" counting down on its phone. It isn't stopped again until it has left the lane. If the pits close with a car in the
+  lane, or in a mouth past the road's edge (the host turns pit stops off in the lobby), it is put at rest on the road
+  beside it, facing along the lap, so the mouths' walls don't shut it in; it keeps its damage. Each phone runs its own
+  car's stop and the host its bots', as for every hit (§2). The start line's gate reaches across the lane, so a car in
+  it still laps; scenery and gorillas keep clear of it, and the gantry spans it too. Bots pit as §9 says.
 - **Track checks** (`TrackCatalogTests`, `PitLaneTests`): every track keeps its roads 4 m apart (or 6 m above each
   other), has no slope over 20% or bend under an 11 m radius and bots lap it at every difficulty without leaving the
   road. Every pit lane is level, 10 m clear of the rest of the road and out of reach of anyone on the road. Bots at
@@ -740,6 +765,12 @@ looks like an item box), **Seeker** (hunts the leader) and **Nails** (a dropped 
     their meshes face the road only; the road and grass cast none. The pit lane is asphalt and barrier too, mapped the
     same way, with its service box painted flat yellow. Arenas, ramps, scenery and items keep flat colours, lit by the
     same sky.
+  - **The ground** (`TrackCatalog.WorldGround`, `GroundMeshBuilder`): one grass grid under the whole scene, reaching as
+    far past every track's ground and every arena's as the cameras see (600 m), so wherever the camera is the grass runs
+    into the haze rather than ending where a track's or arena's own ground does. Each track's own patch is only a
+    collider, at the grass's height, and arenas draw their own floors on top. Phones work the haze out at each vertex,
+    so the grid's cells are at most 30 m across: across a bigger triangle the grass by the camera would take on the haze
+    of its far corners. It is 82 by 87 cells, under 15,000 triangles. The Sumo catch floor still floats 10 m above it.
   - **Skid marks** (`SkidMarks`, `CarSkids`): a car above 4 m/s that drifts, or slips sideways faster than 1.5 m/s as in
     a spin or after a knock, leaves a strip behind each rear wheel on whatever ground is under it, darker the harder it
     slides. Each strip starts softly, lasts 10 s and fades over the last 4. The multiply particle shader draws them,
@@ -794,8 +825,8 @@ looks like an item box), **Seeker** (hunts the leader) and **Nails** (a dropped 
   MSAA, soft shadows to 80 m). An unrecognised GPU goes by memory. The main menu's Graphics button cycles auto / Low /
   Medium / High (remembered).
 - **Only the current track is drawn.** Every track is built at once, and the 600 m view would otherwise draw all of
-  them; the others' road, walls and scenery are hidden (colliders kept) until racing moves there. Their grass stays, so
-  the world doesn't end at the track's edge.
+  them; the others' road, walls and scenery are hidden (colliders kept) until racing moves there. The grass under them
+  all stays.
 - **Low quality keeps half the trees** (`QualitySettingsValues.TreeShare`): every other tree that higher levels place,
   in the same spots. Takes effect the next time a track screen is built.
 - Worst-case benchmark: **Pixel 2 XL hosting 6 cars with items**, plus a 20-minute session for thermal throttling.
@@ -849,8 +880,9 @@ looks like an item box), **Seeker** (hunts the leader) and **Nails** (a dropped 
 | **M18: Monster Jam**                          | A fourth event type: monster trucks in a stunt stadium with ramps, scoring air time and crushes. Rules, scoring, messages (protocol 25), the truck model and bots; the stadium, truck handling and looks, stunt reporting, HUD and lobby.                                                                             |
 | **M19: TV viewer**                            | Cast the room to a Chromecast from a Linux server: a 2D broadcast view drawn on the server and streamed with ffmpeg to the Default Media Receiver, a Cast to TV button for the room leader, and optional TV music.                                                                                                    |
 | **M20: Silly settings**                       | Ramps and boost pads on the tracks (protocol 30), gorillas that smash hammers down on the road (protocol 31) and silly vehicles for cars (protocol 33), each silly setting a toggle of its own in the host's rules.                                                                                                   |
-| **M21: Realistic look**                       | Asphalt, grass and painted barrier textures drawn in code in place of flat colours, under a procedural sky with haze and sun shadows by quality level. Then skid marks where cars slide.                                                                                                                              |
+| **M21: Realistic look**                       | Asphalt, grass and painted barrier textures drawn in code in place of flat colours, under a procedural sky with haze and sun shadows by quality level. Then grass under the whole scene, out to the haze, and skid marks where cars slide.                                                                            |
 | **M22: Pit stops**                            | A pit lane on every track, opened by a Pit stops rule: damage then mends only in the pits, where the crew stop the car and mend it, and bots pit when badly damaged (protocol 34).                                                                                                                                    |
+| **M23: Steering**                             | A gauge under the steering thumb and a steering sensitivity setting for the thumb's drag and the tilt.                                                                                                                                                                                                                |
 | Later                                         | A custom Cast receiver drawing the viewer on the TV.                                                                                                                                                                                                                                                                  |
 
 Not planned: internet play, accounts, analytics, host migration, publishing to Google Play (releases go to GitHub

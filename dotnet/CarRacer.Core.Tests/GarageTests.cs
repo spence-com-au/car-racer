@@ -57,9 +57,12 @@ namespace CarRacer.Core.Tests
 
             var roster = new LobbyRoster();
             roster.Add("Host", isHost: true, new CarChoice(5, 1));
+            roster.Add("Alice", car: new CarChoice(2, 3));
             var decoded = Assert.IsType<RosterMessage>(MessageCodec.Decode(MessageCodec.Encode(roster.ToMessage())));
             Assert.Equal(5, decoded.Players[0].BodyIndex);
             Assert.Equal(1, decoded.Players[0].ColourIndex);
+            Assert.Equal(1, decoded.Players[1].SillyVehicle);
+            Assert.Equal(3, decoded.Players[1].ColourIndex);
         }
 
         [Fact]

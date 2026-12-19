@@ -8,9 +8,10 @@ description: >-
 # Releasing a version
 
 Releases come from the `Release` workflow (`.github/workflows/release.yaml`; background in `docs/ci-setup.md` §4). You
-start it by hand on `master` with a version. It tags `master`, builds the release-signed APK and the Linux server,
-uploads them to a **draft** release, pushes the Docker image and then publishes the release. The repository's releases
-are **immutable**: once published, a release can't take assets and its version can't be reused.
+start it by hand on `master` with a version. It tags the tip of `master`, or an earlier commit on it, builds the
+release-signed APK and the Linux server, uploads them to a **draft** release, pushes the Docker image and then publishes
+the release. The repository's releases are **immutable**: once published, a release can't take assets and its version
+can't be reused.
 
 ## 1. Pick the version
 
@@ -21,11 +22,12 @@ are **immutable**: once published, a release can't take assets and its version c
 - Never reuse a version that has a **published** release, even one with no assets. A **draft** left by a failed run can
   be released again under the same version (step 4).
 - Confirm the version with the user before starting, unless they already named it.
+- Release the tip of `master` unless the user names an earlier commit on it.
 
 ## 2. Check `master`
 
-- The latest `master` commit's `Lint`, `Test` and `Build` runs should be green (`gh run list --branch master`). If
-  they're red or still running, tell the user and ask before going on.
+- The released commit's `Lint`, `Test` and `Build` runs should be green (`gh run list --branch master`). If they're red
+  or still running, tell the user and ask before going on.
 - Mention any open PR that looks meant for this release (for example, the rest of a milestone stack) so the user can
   wait for it.
 
@@ -37,6 +39,12 @@ Run the workflow with the `gh` CLI:
 started=$(date -u +%FT%TZ)
 gh workflow run release.yaml --ref master -f version=v0.13.0
 ```
+
+To release an earlier commit, add `-f commit=<sha>`: the run tags that commit instead, and stops without tagging
+anything if `master` doesn't have it. It can't tag a commit whose workflow files differ from `master`'s, which
+`git diff --stat <sha> origin/master -- .github/workflows` shows, because GitHub refuses the run's token. Ask the user
+to push that commit's tag instead (`git tag v0.13.0 <sha> && git push origin v0.13.0`): a Claude Code cloud session
+can't push tags.
 
 Without `gh`, a person can use **Actions → Release → Run workflow** in the browser or push the tag
 (`git tag v0.13.0 && git push origin v0.13.0`). Don't create the release on the Releases page: the published release
@@ -52,6 +60,10 @@ gh run list --workflow release.yaml --event workflow_dispatch --limit 1 \
 ```
 
 An empty list (`[]`) means it isn't there yet: run it again in a few seconds.
+
+To release several versions, start each only once the one before has published, oldest first. The last release to
+publish is marked Latest and pushes the Docker image's `:latest`, so a newer version released first would lose both to
+an older one.
 
 ## 4. Follow it through
 
