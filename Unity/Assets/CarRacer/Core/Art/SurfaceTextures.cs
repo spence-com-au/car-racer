@@ -5,7 +5,7 @@ namespace CarRacer.Core.Art
 {
     /// <summary>
     /// The race tracks' surface textures (design doc §13), drawn in code so no image files ship: asphalt with white
-    /// edge lines, grass, and the red and white painted blocks of the barrier walls. Each is RGBA bytes, 4 a pixel with
+    /// edge lines, grass and the red and white painted blocks of the barrier walls. Each is RGBA bytes, 4 a pixel with
     /// rows from the bottom up as Unity loads them; each tiles without a seam and is the same every time.
     /// </summary>
     public static class SurfaceTextures

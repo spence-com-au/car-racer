@@ -668,7 +668,7 @@ looks like an item box) and **Seeker** (hunts the leader).
 - **Crossovers:** `FindNearestDistance` measures in 3D, so a car under the bridge matches its own road, and checkpoint
   gates only reach 2 m below and 5 m above the road, so a car on the bridge doesn't cross the gate below it.
 - **Art:** CC0 low-poly packs (Kenney Car Kit, Racing Kit) out in the open on a clear afternoon: a real sky and sun,
-  haze, shadows, and textured asphalt, grass and barriers.
+  haze, shadows and textured asphalt, grass and barriers.
   - **Sky and light** (`Daylight`): Unity's procedural sky with the sun in it; a warm sun 40° up that casts shadows as
     far as the quality level allows (§14); ambient light from the sky above, the horizon and the grass below; and
     exponential haze the colour of the horizon, a third of the way to opaque at 80 m and nine tenths at 460 m, so the
