@@ -19,11 +19,11 @@ namespace CarRacer.Game.Net
 {
     /// <summary>
     /// The session screens drawn over the track (design doc §6, §11), on a UI Toolkit layer: the
-    /// lobby (players, Ready, votes and the car picker, and for the room leader mode, track, laps,
-    /// bots, rules and Start, which go to the host as commands, design doc §2.3), the
-    /// countdown, the race HUD (position and lap, or lives and who is left in an arena, and the
-    /// item slot) and the results with a rematch or the cup table. The lobby and results are
-    /// rebuilt only when what they show changes; the race HUD's text is updated every frame.
+    /// lobby (players, Ready, votes and the car picker, and for the room leader tabs for the
+    /// players, the event and its rules, with Start under them, which go to the host as commands,
+    /// design doc §2.3), the countdown, the race HUD (position and lap, or lives and who is left in
+    /// an arena, and the item slot) and the results with a rematch or the cup table. The lobby and
+    /// results are rebuilt only when what they show changes; the race HUD's text is updated every frame.
     /// </summary>
     public sealed class SessionOverlay : MonoBehaviour
     {
@@ -38,6 +38,14 @@ namespace CarRacer.Game.Net
 
         /// <summary>How often the host's own addresses are re-read, in case Wi-Fi or the hotspot comes up (or changes) after the lobby opens.</summary>
         private const float AddressRefreshSeconds = 3f;
+
+        /// <summary>The room leader's lobby tabs (design doc §11).</summary>
+        private enum LobbyTab
+        {
+            Players,
+            Event,
+            Rules,
+        }
 
         private static string[] _trackNames;
 
@@ -60,6 +68,7 @@ namespace CarRacer.Game.Net
         private Label _countdown;
         private VisualElement _view;
         private ScrollView _lobbyScroll;
+        private LobbyTab _lobbyTab;
         private VisualElement _raceHud;
         private Label _corner1;
         private Label _corner2;
@@ -266,8 +275,8 @@ namespace CarRacer.Game.Net
 
         /// <summary>
         /// The lobby rebuilds whenever anyone readies up, changes car or votes; carry the scroll
-        /// position over so the host isn't thrown back to the top, away from Start. The offset is
-        /// applied once the new list has been laid out, as until then there is nothing to scroll.
+        /// position over so nobody is thrown back to the top of what they had scrolled down. The offset
+        /// is applied once the new list has been laid out, as until then there is nothing to scroll.
         /// </summary>
         private void KeepScroll(ScrollView scroll)
         {
@@ -345,7 +354,8 @@ namespace CarRacer.Game.Net
         {
             // The lobby list and settings on the left: as tall as they need, scrolling if that's
             // more than the space below the status line. The column marks out that space; the
-            // panel shrinks to fit inside it.
+            // panel shrinks to fit inside it. The room leader's tabs stay at its top and Start at
+            // its bottom, so only what is between them scrolls.
             var column = new VisualElement { name = "lobby column", pickingMode = PickingMode.Ignore };
             column.style.position = Position.Absolute;
             column.style.left = 24f;
@@ -356,76 +366,43 @@ namespace CarRacer.Game.Net
             var panel = UiKit.Panel(540f);
             panel.style.maxHeight = Length.Percent(100);
             panel.style.flexShrink = 1f;
-            var scroll = new ScrollView(ScrollViewMode.Vertical);
-            scroll.verticalScrollerVisibility = ScrollerVisibility.Hidden;
-            scroll.horizontalScrollerVisibility = ScrollerVisibility.Hidden;
+            var scroll = UiKit.Scroll();
             scroll.style.flexGrow = 0f;
             scroll.style.flexShrink = 1f;
             KeepScroll(scroll);
             var content = scroll.contentContainer;
-            panel.Add(scroll);
             column.Add(panel);
             _view.Add(column);
 
-            content.Add(UiKit.Heading("Lobby"));
-            byte leader = _session.LeaderId;
-            foreach (var player in _session.Players)
-            {
-                string state = EventText.LobbyState(player, leader);
-                string you = player.PlayerId == me ? " (you)" : string.Empty;
-                var row = UiKit.Row();
-                row.Add(Dot(player.ColourIndex));
-                row.Add(UiKit.Space(8f));
-                row.Add(UiKit.Body(player.Name + you));
-                row.Add(UiKit.Grow());
-                row.Add(UiKit.Hint(state));
-                content.Add(row);
-            }
-
-            content.Add(UiKit.Space(8f));
-            _tv.AddTo(content);
-            var settings = _session.Settings;
             if (_session.LeadsRoom)
             {
-                if (_session.IsHost && _hostAddresses.Length > 0)
+                panel.Add(Pinned(UiKit.EvenRow(
+                    Tab("Players", LobbyTab.Players),
+                    Tab("Event", LobbyTab.Event),
+                    Tab("Rules", LobbyTab.Rules))));
+                panel.Add(scroll);
+                switch (_lobbyTab)
                 {
-                    content.Add(UiKit.Hint(_hostAddresses));
+                    case LobbyTab.Players:
+                        AddPlayers(content, me);
+                        AddRoomInfo(content);
+                        break;
+                    case LobbyTab.Event:
+                        AddEventSettings(content);
+                        break;
+                    case LobbyTab.Rules:
+                        AddRules(content);
+                        break;
                 }
 
-                _cup.AddLobbyChoice(content);
-                if (settings.CupChosen)
-                {
-                    var laps = UiKit.Row();
-                    AddLaps(laps);
-                    content.Add(laps);
-                }
-                else
-                {
-                    AddSingleEventSettings(content);
-                }
-
-                AddBotSettings(content);
-                AddRules(content);
-
-                // The room leader decides (design doc §11, §2.3); alone, it's a practice race.
-                bool canStart = _session.CanStart;
-                if (settings.CupChosen)
-                {
-                    _cup.AddStartButtons(content, canStart);
-                }
-                else
-                {
-                    content.Add(UiKit.Enabled(UiKit.Button(canStart ? $"Start {EventText.ModeName(settings.Mode)}" : "Waiting for everyone to be ready", () =>
-                    {
-                        if (_session.CanStart)
-                        {
-                            _session.Command(LobbyCommand.Start);
-                        }
-                    }, primary: true), canStart));
-                }
+                panel.Add(Pinned(StartButtons()));
             }
             else
             {
+                panel.Add(scroll);
+                content.Add(UiKit.Heading("Lobby"));
+                AddPlayers(content, me);
+                _tv.AddTo(content);
                 bool ready = _session.GuestSide.Ready;
                 content.Add(UiKit.Button(ready ? "Not ready" : "Ready", () =>
                 {
@@ -433,7 +410,7 @@ namespace CarRacer.Game.Net
                     Changed();
                 }, primary: !ready));
                 content.Add(UiKit.Hint(ready ? "Waiting for the race to start." : "Drive around, then tap Ready."));
-                content.Add(UiKit.Hint("Next: " + EventText.SettingsSummary(settings)));
+                content.Add(UiKit.Hint("Next: " + EventText.SettingsSummary(_session.Settings)));
                 AddTrackVote(content, me);
             }
 
@@ -457,6 +434,99 @@ namespace CarRacer.Game.Net
 
             AddCarPicker(side, me);
             _view.Add(side);
+        }
+
+        /// <summary>Keeps <paramref name="element"/> full height when the lobby panel shrinks to fit.</summary>
+        private static VisualElement Pinned(VisualElement element)
+        {
+            element.style.flexShrink = 0f;
+            return element;
+        }
+
+        /// <summary>A lobby tab; choosing one shows it from its top.</summary>
+        private Button Tab(string label, LobbyTab tab) => UiKit.Tab(label, tab == _lobbyTab, () =>
+        {
+            _lobbyTab = tab;
+            _lobbyScroll = null;
+            Changed();
+        });
+
+        /// <summary>Everyone in the lobby, with their colour and whether they are ready.</summary>
+        private void AddPlayers(VisualElement content, byte me)
+        {
+            byte leader = _session.LeaderId;
+            foreach (var player in _session.Players)
+            {
+                string state = EventText.LobbyState(player, leader);
+                string you = player.PlayerId == me ? " (you)" : string.Empty;
+                var row = UiKit.Row();
+                row.Add(Dot(player.ColourIndex));
+                row.Add(UiKit.Space(8f));
+                row.Add(UiKit.Body(player.Name + you));
+                row.Add(UiKit.Grow());
+                row.Add(UiKit.Hint(state));
+                content.Add(row);
+            }
+
+            content.Add(UiKit.Space(8f));
+        }
+
+        /// <summary>Under the leader's players: the TV, how to join, what's next and the guests' track votes.</summary>
+        private void AddRoomInfo(VisualElement content)
+        {
+            _tv.AddTo(content);
+            if (_session.IsHost && _hostAddresses.Length > 0)
+            {
+                content.Add(UiKit.Hint(_hostAddresses));
+            }
+
+            content.Add(UiKit.Hint("Next: " + EventText.SettingsSummary(_session.Settings)));
+            AddVotes(content);
+        }
+
+        /// <summary>The leader's Event tab: a single event or a cup, what and where to play, and the bots.</summary>
+        private void AddEventSettings(VisualElement content)
+        {
+            _cup.AddLobbyChoice(content);
+            if (_session.Settings.CupChosen)
+            {
+                var laps = UiKit.Row();
+                AddLaps(laps);
+                content.Add(laps);
+            }
+            else
+            {
+                AddSingleEventSettings(content);
+            }
+
+            AddBotSettings(content);
+        }
+
+        /// <summary>The room leader's Start (design doc §2.3, §11); alone, it's a practice race.</summary>
+        private VisualElement StartButtons()
+        {
+            var buttons = new VisualElement { pickingMode = PickingMode.Ignore };
+            var settings = _session.Settings;
+            bool canStart = _session.CanStart;
+            if (settings.CupChosen)
+            {
+                _cup.AddStartButtons(buttons, canStart);
+            }
+            else
+            {
+                string label = canStart
+                    ? $"Start {EventText.ModeName(settings.Mode)}"
+                    : "Waiting for everyone to be ready";
+                buttons.Add(UiKit.Enabled(UiKit.Button(label, () =>
+                {
+                    if (_session.CanStart)
+                    {
+                        _session.Command(LobbyCommand.Start);
+                    }
+                }, primary: true), canStart));
+            }
+
+            return buttons;
         }
 
         private static VisualElement Dot(int colourIndex)
@@ -521,7 +591,7 @@ namespace CarRacer.Game.Net
             return false;
         }
 
-        /// <summary>The leader's settings for a single event: mode, laps and track, and the guests' track votes.</summary>
+        /// <summary>The leader's settings for a single event: mode, laps and track.</summary>
         private void AddSingleEventSettings(VisualElement panel)
         {
             var settings = _session.Settings;
@@ -562,8 +632,20 @@ namespace CarRacer.Game.Net
                 s.Track = (s.Track + 1) % TrackCatalog.Count;
                 return s;
             })));
+        }
 
-            // Guests' votes only suggest; the leader can go with them in one tap, or not.
+        /// <summary>
+        /// The guests' track votes for a single race, on the leader's Players tab. Votes only suggest; the leader
+        /// can go with them in one tap, or not.
+        /// </summary>
+        private void AddVotes(VisualElement panel)
+        {
+            var settings = _session.Settings;
+            if (settings.CupChosen || settings.Mode != GameMode.Race)
+            {
+                return;
+            }
+
             var votes = TrackVotes.Count(_session.Players, TrackCatalog.Count);
             string summary = TrackVotes.Summary(votes, TrackNames());
             if (summary.Length == 0)
@@ -579,11 +661,12 @@ namespace CarRacer.Game.Net
             int leader = TrackVotes.Leader(votes, settings.Track);
             if (leader != settings.Track)
             {
-                var go = UiKit.Button("Go with it", () => Change(s =>
+                var go = UiKit.Button("Go with it", () =>
                 {
-                    s.Track = leader;
-                    return s;
-                }));
+                    var next = _session.Settings;
+                    next.Track = leader;
+                    _session.ChangeSettings(next);
+                });
                 go.style.width = 180f;
                 voteRow.Add(go);
             }

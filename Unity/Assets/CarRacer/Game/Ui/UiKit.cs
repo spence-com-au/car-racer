@@ -100,6 +100,26 @@ namespace CarRacer.Game.Ui
         }
 
         /// <summary>
+        /// One of a row of tabs, each a button showing one part of a page: the <paramref name="selected"/> one has
+        /// white text over a yellow underline, the others muted text. A little smaller than a button's text, so three
+        /// fit across a panel at large text.
+        /// </summary>
+        public static Button Tab(string text, bool selected, Action onClick)
+        {
+            var tab = Button(text, onClick);
+            tab.style.fontSize = Accessibility.Text(24);
+            tab.style.paddingLeft = tab.style.paddingRight = 6f;
+            tab.style.color = selected ? Color.white : Muted;
+            if (selected)
+            {
+                tab.style.borderBottomWidth = 5f;
+                tab.style.borderBottomColor = Accent;
+            }
+
+            return tab;
+        }
+
+        /// <summary>
         /// A labelled rating bar: <paramref name="value"/> lit segments out of <paramref name="max"/>,
         /// with the number after them so the rating doesn't rest on colour alone (design doc §6).
         /// </summary>
@@ -150,6 +170,21 @@ namespace CarRacer.Game.Ui
 
             Round(panel, 12f);
             return panel;
+        }
+
+        /// <summary>
+        /// A vertical list that scrolls by dragging, with no scroll bars. The theme is empty (<see cref="UiRoot"/>), so
+        /// nothing else keeps the content its full height, clipped to the view: without that it shrinks to fit,
+        /// squashing its rows on top of each other instead of scrolling.
+        /// </summary>
+        public static ScrollView Scroll()
+        {
+            var scroll = new ScrollView(ScrollViewMode.Vertical);
+            scroll.verticalScrollerVisibility = ScrollerVisibility.Hidden;
+            scroll.horizontalScrollerVisibility = ScrollerVisibility.Hidden;
+            scroll.contentViewport.style.overflow = Overflow.Hidden;
+            scroll.contentContainer.style.flexShrink = 0f;
+            return scroll;
         }
 
         /// <summary>An empty row for children side by side; space them with <see cref="Space"/>.</summary>

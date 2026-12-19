@@ -369,9 +369,7 @@ namespace CarRacer.Game.Menu
             panel.style.height = Length.Percent(100);
             Header(panel, "Join a game", Page.Main);
 
-            var scroll = new ScrollView(ScrollViewMode.Vertical);
-            scroll.verticalScrollerVisibility = ScrollerVisibility.Hidden;
-            scroll.horizontalScrollerVisibility = ScrollerVisibility.Hidden;
+            var scroll = UiKit.Scroll();
             scroll.style.flexGrow = 1f;
             scroll.style.flexShrink = 1f;
             _hostList = scroll.contentContainer;

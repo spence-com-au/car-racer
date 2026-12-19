@@ -39,6 +39,38 @@ namespace CarRacer.Tests
         }
 
         [UnityTest]
+        public IEnumerator AListTooLongForItsPanelKeepsItsRowsFullHeight()
+        {
+            var layer = UiRoot.Create(_host.transform, "Scroll layer");
+            var panel = UiKit.Panel(400f);
+            panel.style.height = 300f;
+            var scroll = UiKit.Scroll();
+            scroll.style.flexShrink = 1f;
+            panel.Add(scroll);
+            for (int i = 0; i < 8; i++)
+            {
+                scroll.Add(UiKit.Button($"Row {i}", () => { }));
+            }
+
+            layer.Safe.Add(panel);
+            yield return null;
+            yield return null;
+
+            // Eight 80-pixel rows don't fit in the panel's 260, so they run on past the list's view, to be scrolled to,
+            // rather than each shrinking to fit and landing on the next.
+            Assert.That(scroll.layout.height, Is.LessThanOrEqualTo(260.5f), "the list should stay inside its panel");
+            float above = 0f;
+            foreach (var row in scroll.contentContainer.Children())
+            {
+                Assert.That(row.layout.height, Is.EqualTo(UiKit.ButtonHeight).Within(0.5f), "rows keep their height");
+                Assert.That(row.layout.yMin, Is.GreaterThanOrEqualTo(above - 0.5f), "rows don't overlap");
+                above = row.layout.yMax;
+            }
+
+            Assert.That(above, Is.GreaterThan(scroll.layout.height), "the rows run on past the list's view");
+        }
+
+        [UnityTest]
         public IEnumerator TheSafeContainerIsInsetFromEachEdgeByTheSafeArea()
         {
             var layer = UiRoot.Create(_host.transform, "Safe layer");

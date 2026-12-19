@@ -15,9 +15,11 @@ using CarRacer.Game.Bots;
 using CarRacer.Game.Driving;
 using CarRacer.Game.Net;
 using CarRacer.Game.Screens;
+using CarRacer.Game.Ui;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
+using UnityEngine.UIElements;
 
 namespace CarRacer.Tests
 {
@@ -220,6 +222,53 @@ namespace CarRacer.Tests
             Assert.AreEqual(2, race.LapCount);
             Assert.AreEqual(1, race.TrackIndex);
             Assert.AreEqual(1, _screen.TrackIndex, "the screen moves to the event's track");
+        }
+
+        /// <summary>
+        /// The host's lobby (design doc §11) shows one tab of settings at a time, with Start under each, and every
+        /// button at its full height rather than squashed to fit the panel.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator TheHostsLobbyShowsOneTabAtATimeWithStartUnderEach()
+        {
+            _screen = TrackScreen.Create(new NoInput(), () => NetworkSession.StartHosting("Host", TestPort + 20));
+            VisualElement lobby = null;
+            for (int frame = 0; frame < 60 && FindButton(lobby, "Rules") == null; frame++)
+            {
+                yield return null;
+                var layer = _screen.transform.Find("Session");
+                lobby = layer != null ? layer.GetComponent<UiRoot>().Safe : null;
+            }
+
+            Assert.IsNotNull(FindButton(lobby, "Rules"), "the host's lobby should have tabs");
+
+            // Each tab, and text only that tab shows.
+            var tabs = new[] { ("Event", "Track: "), ("Rules", "Damage: on"), ("Players", "Host (you)") };
+            foreach (var (tab, only) in tabs)
+            {
+                Press(FindButton(lobby, tab));
+
+                // Rebuilt on the next update, and laid out on the panel's update after that.
+                yield return null;
+                yield return null;
+
+                var texts = lobby.Query<TextElement>().ToList();
+                foreach (var (otherTab, otherOnly) in tabs)
+                {
+                    bool shown = texts.Any(text => text.text.StartsWith(otherOnly, System.StringComparison.Ordinal));
+                    Assert.AreEqual(otherTab == tab, shown, $"\"{otherOnly}\" on the {tab} tab");
+                }
+
+                var start = FindButton(lobby, "Start Race");
+                Assert.IsNotNull(start, $"Start should be under the {tab} tab");
+                float bottom = lobby.worldBound.yMax + 0.5f;
+                Assert.That(start.worldBound.yMax, Is.LessThanOrEqualTo(bottom), $"Start on screen on the {tab} tab");
+                foreach (var button in lobby.Query<Button>().ToList())
+                {
+                    string where = $"\"{button.text}\" on the {tab} tab";
+                    Assert.That(button.layout.height, Is.EqualTo(UiKit.ButtonHeight).Within(0.5f), where);
+                }
+            }
         }
 
         [UnityTest]
@@ -831,6 +880,20 @@ namespace CarRacer.Tests
         private static float FlatDistance(Vector3 a, Vector3 b)
         {
             return Vector2.Distance(new Vector2(a.x, a.z), new Vector2(b.x, b.z));
+        }
+
+        /// <summary>The button reading <paramref name="text"/> under <paramref name="root"/>, or null.</summary>
+        private static Button FindButton(VisualElement root, string text) =>
+            root?.Query<Button>().ToList().FirstOrDefault(button => button.text == text);
+
+        /// <summary>Presses <paramref name="button"/> as a tap would.</summary>
+        private static void Press(Button button)
+        {
+            using (var submit = NavigationSubmitEvent.GetPooled())
+            {
+                submit.target = button;
+                button.SendEvent(submit);
+            }
         }
 
         /// <summary>A car colour nobody in the session has, to change to.</summary>
