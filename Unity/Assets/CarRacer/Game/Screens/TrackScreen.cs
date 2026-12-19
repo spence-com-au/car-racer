@@ -26,6 +26,9 @@ namespace CarRacer.Game.Screens
     /// </summary>
     public sealed class TrackScreen : MonoBehaviour
     {
+        /// <summary>How high the grass is: just below the road, so it never shows through.</summary>
+        private const float GrassHeight = -0.05f;
+
         private static readonly Color PitBoxColour = new Color(0.95f, 0.8f, 0.15f);
 
         private readonly List<Object> _owned = new List<Object>();
@@ -123,6 +126,7 @@ namespace CarRacer.Game.Screens
                 BuildTrack(layout);
             }
 
+            BuildWorldGround();
             DrawOnlyCurrentTrack();
             _rampsAndBoosts = RampsAndBoostsView.Build(transform);
             _gorillas = GorillasView.Build(transform);
@@ -148,7 +152,7 @@ namespace CarRacer.Game.Screens
             unityCamera.tag = "MainCamera";
             Daylight.Show(unityCamera);
             unityCamera.nearClipPlane = 0.3f;
-            unityCamera.farClipPlane = 600f;
+            unityCamera.farClipPlane = TrackCatalog.ViewDistance;
             cameraObject.AddComponent<AudioListener>();
             CameraRig = cameraObject.AddComponent<ChaseCamera>();
             CameraRig.LookBackInput = _playerInput;
@@ -181,7 +185,8 @@ namespace CarRacer.Game.Screens
 
         /// <summary>
         /// Builds a track's road, walls, pit lane (walled off until <see cref="ShowPits"/> opens it) and its own patch
-        /// of grass (<see cref="TrackCatalog.Ground"/>).
+        /// of ground (<see cref="TrackCatalog.Ground"/>) to land on, which <see cref="BuildWorldGround"/>'s grass
+        /// covers.
         /// </summary>
         private void BuildTrack(TrackLayout layout)
         {
@@ -192,16 +197,11 @@ namespace CarRacer.Game.Screens
             var ground = GameObject.CreatePrimitive(PrimitiveType.Plane);
             ground.name = name + " ground";
             ground.transform.SetParent(transform, false);
-            ground.transform.localPosition = new Vector3((minX + maxX) / 2f, -0.05f, (minZ + maxZ) / 2f);
+            ground.transform.localPosition = new Vector3((minX + maxX) / 2f, GrassHeight, (minZ + maxZ) / 2f);
             ground.transform.localScale = new Vector3((maxX - minX) / 10f, 1f, (maxZ - minZ) / 10f);
-            var grass = TrackSurfaces.Grass(maxX - minX, maxZ - minZ);
-            _owned.Add(grass);
-            var groundRenderer = ground.GetComponent<Renderer>();
-            groundRenderer.sharedMaterial = grass;
-            groundRenderer.shadowCastingMode = ShadowCastingMode.Off;
+            ground.GetComponent<Renderer>().enabled = false;
 
-            // The road, walls and scenery go under one object so they can be hidden together; the
-            // grass stays drawn so the world doesn't end at this track's edge.
+            // The road, walls and scenery go under one object so they can be hidden together.
             var drawn = new GameObject(name).transform;
             drawn.SetParent(transform, false);
             var meshes = RoadMeshBuilder.Build(layout.Spline, layout.Definition.WallHeight, pit: layout.PitLane);
@@ -401,6 +401,22 @@ namespace CarRacer.Game.Screens
             }
 
             car.Place(position.ToUnity() + Vector3.up * (CarController.SphereRadius + 0.1f), Mathf.Atan2(forward.X, forward.Z));
+        }
+
+        /// <summary>
+        /// Lays grass under the whole scene, out of sight past every track and arena
+        /// (<see cref="TrackCatalog.WorldGround"/>), so the world never ends at the edge of one's own ground. It is
+        /// only drawn: cars land on their track's ground or their arena's floor.
+        /// </summary>
+        private void BuildWorldGround()
+        {
+            var (minX, maxX, minZ, maxZ) = TrackCatalog.WorldGround();
+            var mesh = GroundMeshBuilder.Build(minX, maxX, minZ, maxZ, GrassHeight);
+
+            // The grid's u and v are metres, so it takes the grass a 1 m patch would.
+            var grass = TrackSurfaces.Grass(1f, 1f);
+            _owned.Add(grass);
+            AddSurface(transform, "World ground", mesh, grass, ShadowCastingMode.Off, solid: false);
         }
 
         private GameObject AddSurface(
