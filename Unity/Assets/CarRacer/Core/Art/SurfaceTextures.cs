@@ -153,9 +153,9 @@ namespace CarRacer.Core.Art
             int y0 = (int)Math.Floor(y);
             float tx = SmoothStep(0f, 1f, x - x0);
             float ty = SmoothStep(0f, 1f, y - y0);
-            float bottom = Lerp(Hash(x0, y0, periodX, periodY, seed), Hash(x0 + 1, y0, periodX, periodY, seed), tx);
-            float top = Lerp(Hash(x0, y0 + 1, periodX, periodY, seed), Hash(x0 + 1, y0 + 1, periodX, periodY, seed), tx);
-            return Lerp(bottom, top, ty);
+            float bottom = Interpolation.Lerp(Hash(x0, y0, periodX, periodY, seed), Hash(x0 + 1, y0, periodX, periodY, seed), tx);
+            float top = Interpolation.Lerp(Hash(x0, y0 + 1, periodX, periodY, seed), Hash(x0 + 1, y0 + 1, periodX, periodY, seed), tx);
+            return Interpolation.Lerp(bottom, top, ty);
         }
 
         /// <summary>A random value in [0, 1) for lattice point (x, y), wrapped to the period.</summary>
@@ -171,8 +171,6 @@ namespace CarRacer.Core.Art
         }
 
         private static int Wrap(int value, int period) => ((value % period) + period) % period;
-
-        private static float Lerp(float a, float b, float t) => a + (b - a) * t;
 
         private static float SmoothStep(float from, float to, float x)
         {
