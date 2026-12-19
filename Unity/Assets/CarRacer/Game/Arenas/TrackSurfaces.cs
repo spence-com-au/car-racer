@@ -5,7 +5,7 @@ namespace CarRacer.Game.Arenas
 {
     /// <summary>
     /// The race tracks' textured surfaces (design doc §13), drawn by <see cref="SurfaceTextures"/>: asphalt, the painted
-    /// barrier walls and grass. Each texture is made once, mipmapped and filtered at grazing angles so the road stays
+    /// barrier walls, grass and the marks tyres leave on them. Each texture is made once, mipmapped and filtered at grazing angles so the road stays
     /// smooth into the distance, and each material scales its texture to the size it should be in metres.
     /// </summary>
     public static class TrackSurfaces
@@ -15,6 +15,7 @@ namespace CarRacer.Game.Arenas
         private static Material _road;
         private static Material _wall;
         private static Texture2D _grass;
+        private static Material _skidMark;
 
         /// <summary>The road's asphalt, which <c>RoadMeshBuilder</c> maps across the road and a tile every road width along it.</summary>
         public static Material Road()
@@ -58,6 +59,21 @@ namespace CarRacer.Game.Arenas
             var grass = SimpleMaterials.Textured(_grass);
             grass.mainTextureScale = new Vector2(width / GrassTileMetres, depth / GrassTileMetres);
             return grass;
+        }
+
+        /// <summary>
+        /// The tyre marks, which <c>SkidMarks</c> maps across each strip and every <c>SkidMarks.TextureMetres</c> along
+        /// it, darkening the ground under them.
+        /// </summary>
+        public static Material SkidMark()
+        {
+            if (_skidMark == null)
+            {
+                var mark = Make("Skid mark", SurfaceTextures.SkidMark(), SurfaceTextures.SkidMarkWidth, SurfaceTextures.SkidMarkHeight);
+                _skidMark = SimpleMaterials.Darkening(mark);
+            }
+
+            return _skidMark;
         }
 
         private static Texture2D Make(string name, byte[] rgba, int width, int height)

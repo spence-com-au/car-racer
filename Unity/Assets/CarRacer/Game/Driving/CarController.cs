@@ -57,7 +57,7 @@ namespace CarRacer.Game.Driving
         private const float WallNormalMaxY = 0.5f;
 
         /// <summary>What the car can stand on: anything but another car, which it passes through.</summary>
-        private const int GroundLayers = Physics.DefaultRaycastLayers & ~(1 << Layer);
+        internal const int GroundLayers = Physics.DefaultRaycastLayers & ~(1 << Layer);
 
         private static readonly BumpSettings BumpScale = new BumpSettings();
 
@@ -86,6 +86,9 @@ namespace CarRacer.Game.Driving
 
         /// <summary>The smoke that shows this car's damage, if it has any.</summary>
         public CarSmoke Smoke;
+
+        /// <summary>The marks its tyres leave where it slides, if it leaves any.</summary>
+        public CarSkids Skids;
 
         /// <summary>Its body's handling ratings (design doc §4), applied unless the host turns car stats off.</summary>
         public CarStats BodyStats = CarStats.Balanced;
@@ -419,6 +422,11 @@ namespace CarRacer.Game.Driving
             if (Smoke != null)
             {
                 Smoke.Level = Damage.SmokeLevel;
+            }
+
+            if (Skids != null)
+            {
+                Skids.Slide = Grounded ? SkidMarks.Slide(_state.Heading, _state.Velocity, _state.Drifting) : 0f;
             }
         }
 

@@ -723,7 +723,7 @@ looks like an item box), **Seeker** (hunts the leader) and **Nails** (a dropped 
 - **Crossovers:** `FindNearestDistance` measures in 3D, so a car under the bridge matches its own road, and checkpoint
   gates only reach 2 m below and 5 m above the road, so a car on the bridge doesn't cross the gate below it.
 - **Art:** CC0 low-poly packs (Kenney Car Kit, Racing Kit) out in the open on a clear afternoon: a real sky and sun,
-  haze, shadows and textured asphalt, grass and barriers.
+  haze, shadows, textured asphalt, grass and barriers, and skid marks where cars slide.
   - **Sky and light** (`Daylight`): Unity's procedural sky with the sun in it; a warm sun 40° up that casts shadows as
     far as the quality level allows (§14); ambient light from the sky above, the horizon and the grass below; and
     exponential haze the colour of the horizon, a third of the way to opaque at 80 m and nine tenths at 460 m, so the
@@ -740,6 +740,13 @@ looks like an item box), **Seeker** (hunts the leader) and **Nails** (a dropped 
     their meshes face the road only; the road and grass cast none. The pit lane is asphalt and barrier too, mapped the
     same way, with its service box painted flat yellow. Arenas, ramps, scenery and items keep flat colours, lit by the
     same sky.
+  - **Skid marks** (`SkidMarks`, `CarSkids`): a car above 4 m/s that drifts, or slips sideways faster than 1.5 m/s as in
+    a spin or after a knock, leaves a strip behind each rear wheel on whatever ground is under it, darker the harder it
+    slides. Each strip starts softly, lasts 10 s and fades over the last 4. The multiply particle shader draws them,
+    darkening what is under them and fading into the haze, with a streaked tread texture drawn in code. Each car's marks
+    are one mesh of up to 320 quads, 0.5 m long, the oldest giving way to the newest. Every phone draws every car's:
+    another phone's from the heading, velocity and drift flag it already sends, with a raycast under each wheel for the
+    ground.
   - **Cars** are Kenney's race car (`CarModels`), read from its OBJ in `Resources/Models` by the game itself
     (`ObjModel`, mirroring x for Unity) rather than a model importer, so nothing depends on import settings or the
     pipeline's default shader. The kit's cars share one palette texture; each player's copy has the bodywork's strip of
@@ -842,7 +849,7 @@ looks like an item box), **Seeker** (hunts the leader) and **Nails** (a dropped 
 | **M18: Monster Jam**                          | A fourth event type: monster trucks in a stunt stadium with ramps, scoring air time and crushes. Rules, scoring, messages (protocol 25), the truck model and bots; the stadium, truck handling and looks, stunt reporting, HUD and lobby.                                                                             |
 | **M19: TV viewer**                            | Cast the room to a Chromecast from a Linux server: a 2D broadcast view drawn on the server and streamed with ffmpeg to the Default Media Receiver, a Cast to TV button for the room leader, and optional TV music.                                                                                                    |
 | **M20: Silly settings**                       | Ramps and boost pads on the tracks (protocol 30), gorillas that smash hammers down on the road (protocol 31) and silly vehicles for cars (protocol 33), each silly setting a toggle of its own in the host's rules.                                                                                                   |
-| **M21: Realistic look**                       | Asphalt, grass and painted barrier textures drawn in code in place of flat colours, under a procedural sky with haze and sun shadows by quality level.                                                                                                                                                                |
+| **M21: Realistic look**                       | Asphalt, grass and painted barrier textures drawn in code in place of flat colours, under a procedural sky with haze and sun shadows by quality level. Then skid marks where cars slide.                                                                                                                              |
 | **M22: Pit stops**                            | A pit lane on every track, opened by a Pit stops rule: damage then mends only in the pits, where the crew stop the car and mend it, and bots pit when badly damaged (protocol 34).                                                                                                                                    |
 | Later                                         | A custom Cast receiver drawing the viewer on the TV.                                                                                                                                                                                                                                                                  |
 

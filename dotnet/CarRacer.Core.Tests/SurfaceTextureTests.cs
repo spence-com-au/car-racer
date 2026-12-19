@@ -11,10 +11,13 @@ namespace CarRacer.Core.Tests
         private const int GrassSize = SurfaceTextures.GrassSize;
         private const int BarrierWidth = SurfaceTextures.BarrierWidth;
         private const int BarrierHeight = SurfaceTextures.BarrierHeight;
+        private const int SkidMarkWidth = SurfaceTextures.SkidMarkWidth;
+        private const int SkidMarkHeight = SurfaceTextures.SkidMarkHeight;
 
         private static readonly byte[] Asphalt = SurfaceTextures.Asphalt();
         private static readonly byte[] Grass = SurfaceTextures.Grass();
         private static readonly byte[] Barrier = SurfaceTextures.Barrier();
+        private static readonly byte[] SkidMark = SurfaceTextures.SkidMark();
 
         [Fact]
         public void EachTextureIsOpaqueAndTheSizeItSays()
@@ -34,6 +37,7 @@ namespace CarRacer.Core.Tests
             Assert.Equal(Asphalt, SurfaceTextures.Asphalt());
             Assert.Equal(Grass, SurfaceTextures.Grass());
             Assert.Equal(Barrier, SurfaceTextures.Barrier());
+            Assert.Equal(SkidMark, SurfaceTextures.SkidMark());
         }
 
         // The road repeats along its length and the grass both ways; a seam would show every few metres. (The barrier
@@ -82,6 +86,24 @@ namespace CarRacer.Core.Tests
 
             double foot = MeanLuma(Barrier, BarrierWidth, half, BarrierWidth, 0, BarrierHeight / 10);
             Assert.True(foot < 0.8 * MeanLuma(Barrier, BarrierWidth, half, BarrierWidth, top, BarrierHeight));
+        }
+
+        [Fact]
+        public void TheSkidMarkIsWhiteAndStrongestAlongItsMiddleInStreaks()
+        {
+            Assert.Equal(SkidMarkWidth * SkidMarkHeight * 4, SkidMark.Length);
+            Assert.True(Enumerable.Range(0, SkidMark.Length).Where(i => i % 4 != 3).All(i => SkidMark[i] == 255));
+
+            var columns = Enumerable.Range(0, SkidMarkWidth)
+                .Select(x => Enumerable.Range(0, SkidMarkHeight).Average(y => SkidMark[(y * SkidMarkWidth + x) * 4 + 3] / 255.0))
+                .ToArray();
+            Assert.True(columns[0] < 0.1 && columns[SkidMarkWidth - 1] < 0.1, $"edges {columns[0]:F2}, {columns[SkidMarkWidth - 1]:F2}");
+
+            // The tread streaks the mark along its length, so its middle columns differ: grain alone would even out down
+            // each.
+            var middle = columns.Skip(SkidMarkWidth / 4).Take(SkidMarkWidth / 2).ToArray();
+            Assert.InRange(middle.Average(), 0.5, 0.9);
+            Assert.True(middle.Max() - middle.Min() > 0.15, $"middle columns {middle.Min():F2} to {middle.Max():F2}");
         }
 
         /// <summary>

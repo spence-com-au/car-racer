@@ -1,3 +1,4 @@
+using CarRacer.Core.Driving;
 using CarRacer.Core.Net;
 using CarRacer.Core.Physics;
 using CarRacer.Game.Driving;
@@ -21,6 +22,7 @@ namespace CarRacer.Game.Net
         private float _driftYaw;
         private Transform _shieldRing;
         private CarSmoke _smoke;
+        private CarSkids _skids;
         private float _flatness;
 
         public byte PlayerId { get; private set; }
@@ -33,7 +35,8 @@ namespace CarRacer.Game.Net
         /// <summary>The car's last reported heading, in radians.</summary>
         public float HeadingRadians => _predictor.Latest.HeadingRadians;
 
-        public void Initialise(byte playerId, Color colour, Transform visual)
+        /// <param name="footprint">The outline of its body, which places the marks its tyres leave.</param>
+        public void Initialise(byte playerId, Color colour, Transform visual, Footprint footprint)
         {
             PlayerId = playerId;
             Colour = colour;
@@ -41,6 +44,7 @@ namespace CarRacer.Game.Net
             _visual.gameObject.SetActive(false);
             _shieldRing = ShieldRing.Build(transform);
             _smoke = CarSmoke.Build(transform);
+            _skids = CarSkids.Build(transform, visual, footprint);
         }
 
         public void OnState(CarStateMessage state, long nowMs, float latencyMs)
@@ -68,7 +72,8 @@ namespace CarRacer.Game.Net
 
             // Drift direction isn't sent; lean the body into the slide by which side the car is sliding towards.
             float targetDrift = 0f;
-            if ((latest.Flags & CarStateFlags.Drifting) != 0)
+            bool drifting = (latest.Flags & CarStateFlags.Drifting) != 0;
+            if (drifting)
             {
                 var forward = new Vector3(Mathf.Sin(latest.HeadingRadians), 0f, Mathf.Cos(latest.HeadingRadians));
                 var right = new Vector3(forward.z, 0f, -forward.x);
@@ -77,6 +82,7 @@ namespace CarRacer.Game.Net
 
             ShieldRing.Show(_shieldRing, (latest.Flags & CarStateFlags.Shielded) != 0);
             _smoke.Level = DamageFlags.SmokeLevel(latest.Flags);
+            _skids.Slide = SkidMarks.Slide(latest.HeadingRadians, latest.Velocity, drifting);
             _driftYaw = Mathf.Lerp(_driftYaw, targetDrift, blend);
             float roll = FlatTyreLook.Roll(CarFlags.FlatSide(latest.Flags));
             _visual.rotation = Quaternion.Euler(0f, _headingDegrees + _driftYaw, roll);
