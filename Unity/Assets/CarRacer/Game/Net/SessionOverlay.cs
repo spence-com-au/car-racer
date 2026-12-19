@@ -689,9 +689,11 @@ namespace CarRacer.Game.Net
             var ramps = UiKit.Button(
                 rules.RampsAndBoosts ? "Ramps: on" : "Ramps: off",
                 () => Choose(rules.WithRampsAndBoosts(!rules.RampsAndBoosts)));
+            var gorillas = UiKit.Button(
+                rules.Gorillas ? "Gorillas: on" : "Gorillas: off", () => Choose(rules.WithGorillas(!rules.Gorillas)));
 
             // Three to a row in the lobby panel, so smaller text than a full-width button.
-            foreach (var button in new[] { damage, items, stats, ramps })
+            foreach (var button in new[] { damage, items, stats, ramps, gorillas })
             {
                 button.style.fontSize = Accessibility.Text(21);
                 button.style.paddingLeft = button.style.paddingRight = 6f;
@@ -699,8 +701,10 @@ namespace CarRacer.Game.Net
 
             panel.Add(UiKit.EvenRow(damage, items, stats));
             panel.Add(UiKit.Hint("Car stats off makes every car drive the same. Damage only counts in races."));
-            panel.Add(UiKit.EvenRow(ramps));
-            panel.Add(UiKit.Hint("Ramps puts jumps and boost pads on race tracks; try them here first."));
+            panel.Add(UiKit.EvenRow(ramps, gorillas));
+            panel.Add(UiKit.Hint(
+                "Ramps adds jumps and boost pads to race tracks; gorillas beside them smash hammers down on the road. "
+                + "Try them here first."));
         }
 
         private static string[] TrackNames()

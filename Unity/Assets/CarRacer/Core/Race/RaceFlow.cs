@@ -674,7 +674,14 @@ namespace CarRacer.Core.Race
         /// everyone gets ready.
         /// </summary>
         public static bool RampsAndBoostsOut(GameMode mode, RacePhase phase, EventRules rules, EventRules next) =>
-            phase == RacePhase.Lobby ? next.RampsAndBoosts : mode == GameMode.Race && rules.RampsAndBoosts;
+            TrackExtraOut(mode, phase, rules.RampsAndBoosts, next.RampsAndBoosts);
+
+        /// <summary>Whether the track's gorillas are out, as <see cref="RampsAndBoostsOut"/> for ramps.</summary>
+        public static bool GorillasOut(GameMode mode, RacePhase phase, EventRules rules, EventRules next) =>
+            TrackExtraOut(mode, phase, rules.Gorillas, next.Gorillas);
+
+        private static bool TrackExtraOut(GameMode mode, RacePhase phase, bool now, bool next) =>
+            phase == RacePhase.Lobby ? next : mode == GameMode.Race && now;
 
         /// <summary>How much more dramatic than the physics bumps are: a truck's, or else <paramref name="carExaggeration"/>.</summary>
         public static float BumpExaggeration(bool trucks, float carExaggeration) => trucks ? MonsterRules.BumpExaggeration : carExaggeration;

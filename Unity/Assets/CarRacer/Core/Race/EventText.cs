@@ -141,7 +141,7 @@ namespace CarRacer.Core.Race
 
         /// <summary>
         /// Only what differs from the default rules: the rules that are off and the silly extras that are on, as
-        /// "Rules: no damage, equal cars. Silly: ramps", or nothing.
+        /// "Rules: no damage, equal cars. Silly: ramps, gorillas", or nothing.
         /// </summary>
         public static string RulesNote(EventRules rules)
         {
@@ -165,6 +165,11 @@ namespace CarRacer.Core.Race
             if (rules.RampsAndBoosts)
             {
                 silly.Add("ramps");
+            }
+
+            if (rules.Gorillas)
+            {
+                silly.Add("gorillas");
             }
 
             var notes = new List<string>();

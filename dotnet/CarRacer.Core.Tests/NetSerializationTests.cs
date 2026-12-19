@@ -60,7 +60,7 @@ namespace CarRacer.Core.Tests
         }
 
         [Fact]
-        public void CarStateRoundTripsAndIs43Bytes()
+        public void CarStateRoundTripsAndIs44Bytes()
         {
             var original = new CarStateMessage
             {
@@ -70,12 +70,12 @@ namespace CarRacer.Core.Tests
                 Position = new Vec3(10f, 0.5f, -20f),
                 Velocity = new Vec3(-1f, 0f, 30f),
                 HeadingRadians = 1.25f,
-                Flags = CarStateFlags.Drifting | CarStateFlags.Shielded,
+                Flags = CarStateFlags.Drifting | CarStateFlags.Shielded | CarStateFlags.Squashed,
             };
 
             byte[] bytes = MessageCodec.Encode(original);
-            // type(1) + player(1) + sequence(4) + sentAt(8) + position(12) + velocity(12) + heading(4) + flags(1).
-            Assert.Equal(43, bytes.Length);
+            // type(1) + player(1) + sequence(4) + sentAt(8) + position(12) + velocity(12) + heading(4) + flags(2).
+            Assert.Equal(44, bytes.Length);
 
             var decoded = Assert.IsType<CarStateMessage>(MessageCodec.Decode(bytes));
             Assert.Equal(original.PlayerId, decoded.PlayerId);

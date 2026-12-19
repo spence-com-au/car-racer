@@ -77,6 +77,13 @@ namespace CarRacer.Core.Track
             return d < 0f ? d + Length : d;
         }
 
+        /// <summary>How far apart two distances along the lap are, the shorter way round.</summary>
+        public float Gap(float a, float b)
+        {
+            float gap = WrapDistance(a - b);
+            return Math.Min(gap, Length - gap);
+        }
+
         public TrackSample SampleAtDistance(float distance)
         {
             float d = WrapDistance(distance);

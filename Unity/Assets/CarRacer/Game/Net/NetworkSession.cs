@@ -83,6 +83,12 @@ namespace CarRacer.Game.Net
 
         public static long NowMs => (long)(Time.realtimeSinceStartupAsDouble * 1000.0);
 
+        /// <summary>
+        /// The host's clock, as near as this phone can tell, so every phone can time things the same (the gorillas'
+        /// swings).
+        /// </summary>
+        public long HostNowMs => IsHost ? NowMs : NowMs + GuestSide.Clock.OffsetMs;
+
         /// <summary>This phone's player id, once it has one; a dedicated host never has one.</summary>
         public bool TryGetLocalPlayerId(out byte playerId)
         {

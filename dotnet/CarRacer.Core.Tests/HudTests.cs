@@ -58,8 +58,7 @@ namespace CarRacer.Core.Tests
             {
                 var (p, h) = Along(d);
                 progress.Update(p, h, 20f, 0.02f);
-                float gap = Oval.Spline.WrapDistance(progress.Distance - d);
-                Assert.True(Math.Min(gap, Oval.Spline.Length - gap) < 1f, $"at {d}: {progress.Distance}");
+                Assert.True(Oval.Spline.Gap(progress.Distance, d) < 1f, $"at {d}: {progress.Distance}");
             }
         }
 

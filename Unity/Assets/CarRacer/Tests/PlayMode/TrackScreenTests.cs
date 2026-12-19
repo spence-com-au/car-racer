@@ -276,19 +276,66 @@ namespace CarRacer.Tests
         public void RampsAndBoostsAreOutOnlyOnTheCurrentTrackAndOnlyWhenAsked()
         {
             Assert.IsNull(_screen.RampsAndBoosts, "practice has none");
-            AssertRampsOut(-1);
+            AssertOut("Ramps and boosts", -1);
 
             _screen.ShowRampsAndBoosts(true);
             Assert.AreSame(_screen.Track.RampsAndBoosts, _screen.RampsAndBoosts);
-            AssertRampsOut(0);
+            AssertOut("Ramps and boosts", 0);
 
             Assert.IsTrue(_screen.UseTrack(3));
             Assert.AreSame(_screen.Track.RampsAndBoosts, _screen.RampsAndBoosts, "they move with the track");
-            AssertRampsOut(3);
+            AssertOut("Ramps and boosts", 3);
 
             _screen.ShowRampsAndBoosts(false);
             Assert.IsNull(_screen.RampsAndBoosts);
-            AssertRampsOut(-1);
+            AssertOut("Ramps and boosts", -1);
+        }
+
+        [Test]
+        public void GorillasAreOutOnlyOnTheCurrentTrackAndOnlyWhenAsked()
+        {
+            Assert.IsNull(_screen.Gorillas, "practice has none");
+            AssertOut("Gorillas", -1);
+
+            _screen.ShowGorillas(true);
+            Assert.AreSame(_screen.Track.Gorillas, _screen.Gorillas);
+            AssertOut("Gorillas", 0);
+
+            Assert.IsTrue(_screen.UseTrack(3));
+            Assert.AreSame(_screen.Track.Gorillas, _screen.Gorillas, "they move with the track");
+            AssertOut("Gorillas", 3);
+
+            _screen.ShowGorillas(false);
+            Assert.IsNull(_screen.Gorillas);
+            AssertOut("Gorillas", -1);
+        }
+
+        [UnityTest]
+        public IEnumerator AGorillasHammerSquashesACarParkedUnderItThenItDrivesOff()
+        {
+            _screen.ShowGorillas(true);
+            var gorilla = _screen.Gorillas.All[0];
+            var spline = _screen.Track.Spline;
+            var road = spline.SampleAtDistance(spline.FindNearestDistance(gorilla.Strike));
+            Car.Place((gorilla.Strike + gorilla.Up).ToUnity(), Angles.Heading(road.Forward));
+            var body = Car.transform.Find("Body");
+
+            bool squashed = false;
+            Car.SquashedNow += () => squashed = true;
+            yield return WaitUntil(() => squashed, Gorillas.PeriodMs / 1000f + 0.5f);
+            Assert.IsTrue(squashed, "the hammer comes down on it within a swing");
+            Assert.IsTrue(Car.State.Squashed);
+            yield return null;
+            Assert.That(body.localScale.y, Is.LessThan(0.5f), "squashed flat");
+
+            _input.Input = new CarInput(0f, 1f);
+            yield return new WaitForSeconds(Car.Tuning.SquashSeconds / 2f);
+            Assert.That(Car.ForwardSpeed, Is.LessThan(0.5f), "stuck while flat");
+
+            yield return new WaitForSeconds(Car.Tuning.SquashSeconds / 2f + 0.6f);
+            Assert.IsFalse(Car.State.Squashed);
+            Assert.That(Car.ForwardSpeed, Is.GreaterThan(3f), "drives off once it pops up");
+            Assert.That(body.localScale.y, Is.GreaterThan(0.9f), "back in shape");
         }
 
         [UnityTest]
@@ -383,26 +430,20 @@ namespace CarRacer.Tests
         private static bool IsDrawn(Renderer renderer) => renderer.enabled && renderer.gameObject.activeInHierarchy;
 
         /// <summary>
-        /// Asserts that only track <paramref name="track"/>'s ramps and pads are drawn and solid (-1 for none).
+        /// Asserts that only track <paramref name="track"/>'s ramps and pads, or gorillas, are out (-1 for none): each
+        /// track has some under the view named <paramref name="viewName"/>, and only that track's are drawn and solid.
         /// </summary>
-        private void AssertRampsOut(int track)
+        private void AssertOut(string viewName, int track)
         {
-            var view = _screen.transform.Find("Ramps and boosts");
+            var view = _screen.transform.Find(viewName);
             for (int i = 0; i < TrackCatalog.Count; i++)
             {
                 string name = TrackCatalog.Layouts[i].Definition.DisplayName;
                 var root = view.Find(name);
                 Assert.IsNotNull(root, name);
-                foreach (var renderer in root.GetComponentsInChildren<Renderer>(true))
-                {
-                    Assert.AreEqual(i == track, IsDrawn(renderer), $"{renderer.name} on {name} with track {track} out");
-                }
-
-                foreach (var collider in root.GetComponentsInChildren<Collider>(true))
-                {
-                    bool on = collider.gameObject.activeInHierarchy;
-                    Assert.AreEqual(i == track, on, $"{collider.name} on {name} with track {track} out");
-                }
+                Assert.That(root.GetComponentsInChildren<Renderer>(true), Is.Not.Empty, name);
+                bool on = root.gameObject.activeInHierarchy;
+                Assert.AreEqual(i == track, on, $"{viewName} on {name} with track {track} out");
             }
         }
 

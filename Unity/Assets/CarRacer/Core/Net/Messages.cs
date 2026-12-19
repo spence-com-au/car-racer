@@ -38,7 +38,7 @@ namespace CarRacer.Core.Net
     }
 
     [Flags]
-    public enum CarStateFlags : byte
+    public enum CarStateFlags : ushort
     {
         None = 0,
         Drifting = 1 << 0,
@@ -53,6 +53,9 @@ namespace CarRacer.Core.Net
         /// <summary>How damaged the car looks, for its smoke: light, or heavy (both bits).</summary>
         SmokeLight = 1 << 6,
         SmokeHeavy = 1 << 7,
+
+        /// <summary>Squashed flat by a gorilla's hammer (design doc §13).</summary>
+        Squashed = 1 << 8,
     }
 
     /// <summary>Packs a car's damage into its state flags and back, so every phone can draw its smoke.</summary>
@@ -106,6 +109,11 @@ namespace CarRacer.Core.Net
                 flags |= CarStateFlags.SpunOut;
             }
 
+            if (state.Squashed)
+            {
+                flags |= CarStateFlags.Squashed;
+            }
+
             return flags;
         }
     }
@@ -140,7 +148,7 @@ namespace CarRacer.Core.Net
             w.WriteVec3(Position);
             w.WriteVec3(Velocity);
             w.WriteFloat(HeadingRadians);
-            w.WriteByte((byte)Flags);
+            w.WriteUShort((ushort)Flags);
         }
 
         public static CarStateMessage Read(NetReader r) => new CarStateMessage
@@ -151,7 +159,7 @@ namespace CarRacer.Core.Net
             Position = r.ReadVec3(),
             Velocity = r.ReadVec3(),
             HeadingRadians = r.ReadFloat(),
-            Flags = (CarStateFlags)r.ReadByte(),
+            Flags = (CarStateFlags)r.ReadUShort(),
         };
     }
 

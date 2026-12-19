@@ -19,7 +19,8 @@ namespace CarRacer.Core.Track
     }
 
     /// <summary>
-    /// Gameplay placements derived from a track's spline: checkpoints, start grid, item boxes, ramps and boost pads.
+    /// Gameplay placements derived from a track's spline: checkpoints, start grid, item boxes, ramps and boost pads,
+    /// and gorillas.
     /// </summary>
     public sealed class TrackLayout
     {
@@ -28,6 +29,7 @@ namespace CarRacer.Core.Track
 
         private readonly float[] _checkpointDistances;
         private readonly Lazy<RampsAndBoosts> _rampsAndBoosts;
+        private readonly Lazy<Gorillas> _gorillas;
 
         public TrackLayout(TrackDefinition definition)
         {
@@ -40,6 +42,7 @@ namespace CarRacer.Core.Track
             }
 
             _rampsAndBoosts = new Lazy<RampsAndBoosts>(() => RampsAndBoosts.Place(this));
+            _gorillas = new Lazy<Gorillas>(() => Gorillas.Place(this));
         }
 
         public TrackDefinition Definition { get; }
@@ -50,6 +53,12 @@ namespace CarRacer.Core.Track
         /// Where the track's ramps and boost pads go, for an event the host turns them on for; worked out on first use.
         /// </summary>
         public RampsAndBoosts RampsAndBoosts => _rampsAndBoosts.Value;
+
+        /// <summary>
+        /// Where the track's gorillas stand, for an event the host turns them on for; worked out on first use, clear of
+        /// the ramps and pads.
+        /// </summary>
+        public Gorillas Gorillas => _gorillas.Value;
 
         public float CheckpointDistance(int index) => _checkpointDistances[index];
 

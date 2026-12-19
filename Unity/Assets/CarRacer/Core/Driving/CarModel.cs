@@ -88,6 +88,9 @@ namespace CarRacer.Core.Driving
 
         /// <summary>How quickly a spun-out car's slide dies away (per second, exponential).</summary>
         public float SpinDrag = 1.5f;
+
+        /// <summary>How long a gorilla's hammer leaves a car squashed flat, stopped and out of control.</summary>
+        public float SquashSeconds = 1.5f;
     }
 
     /// <summary>The handling state that persists between steps (and is sent over the network as flags).</summary>
@@ -112,6 +115,11 @@ namespace CarRacer.Core.Driving
         public float SpinSecondsLeft;
 
         public bool SpunOut => SpinSecondsLeft > 0f;
+
+        /// <summary>Seconds left squashed flat by a gorilla's hammer; 0 when not.</summary>
+        public float SquashSecondsLeft;
+
+        public bool Squashed => SquashSecondsLeft > 0f;
 
         public Vec3 Forward => Angles.Forward(Heading);
 
@@ -174,6 +182,14 @@ namespace CarRacer.Core.Driving
             if (state.BoostSecondsLeft <= 0f)
             {
                 state.BoostSpeed = 0f;
+            }
+
+            if (state.SquashSecondsLeft > 0f)
+            {
+                // Squashed flat: stuck where the hammer left it until it pops back up.
+                state.SquashSecondsLeft = Math.Max(0f, state.SquashSecondsLeft - deltaSeconds);
+                state.Velocity = Vec3.Zero;
+                return state;
             }
 
             if (state.SpinSecondsLeft > 0f)
@@ -323,6 +339,20 @@ namespace CarRacer.Core.Driving
             EndDrift(ref state, tuning, releaseBoost: false);
             state.BoostSecondsLeft = 0f;
             state.BoostSpeed = 0f;
+            return state;
+        }
+
+        /// <summary>
+        /// Squashes the car flat (a gorilla's hammer): it stops dead, and any drift, boost and spin are lost.
+        /// </summary>
+        public static CarState Squash(CarState state, CarTuning tuning)
+        {
+            EndDrift(ref state, tuning, releaseBoost: false);
+            state.BoostSecondsLeft = 0f;
+            state.BoostSpeed = 0f;
+            state.SpinSecondsLeft = 0f;
+            state.Velocity = Vec3.Zero;
+            state.SquashSecondsLeft = tuning.SquashSeconds;
             return state;
         }
 
