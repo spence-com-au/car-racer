@@ -27,7 +27,7 @@ namespace CarRacer.Tests
                 Assert.Greater(mesh.bounds.center.z, -0.5f);
 
                 var material = body.GetComponent<MeshRenderer>().sharedMaterial;
-                Assert.AreEqual(SimpleMaterials.ShaderName, material.shader.name);
+                Assert.AreEqual(SimpleMaterials.GlossyShaderName, material.shader.name);
                 Assert.IsNotNull(material.mainTexture);
                 Assert.AreEqual(512, material.mainTexture.width);
             }
@@ -148,6 +148,7 @@ namespace CarRacer.Tests
             Assert.Greater(green[i + 1], 0, "green paint");
             Assert.AreEqual(0, green[i], "green paint");
             Assert.AreEqual(0, green[i + 2], "green paint");
+            Assert.Greater(red[i + 3], red[3], "the paint is glossier than the trim");
 
             // The bottom and top rows are outside the paint strip, so they're the palette untouched.
             for (int j = 0; j < width * 4; j++)

@@ -57,6 +57,7 @@ namespace CarRacer.Editor
 #endif
             EditorUserBuildSettings.buildAppBundle = false;
             EnsureAlwaysIncludedShader(SimpleMaterials.ShaderName);
+            EnsureAlwaysIncludedShader(SimpleMaterials.GlossyShaderName);
             EnsureAlwaysIncludedShader(Daylight.SkyShaderName);
             KeepOnlyFogVariants(Daylight.Haze);
             AssetDatabase.SaveAssets();

@@ -21,8 +21,8 @@ namespace CarRacer.Game.Screens
         /// </summary>
         public const FogMode Haze = FogMode.Exponential;
 
-        /// <summary>A third of the light is lost to the haze 90 m away, and nine tenths 500 m away.</summary>
-        private const float HazeDensity = 0.0045f;
+        /// <summary>A third of the light is lost to the haze 80 m away, and nine tenths 460 m away.</summary>
+        private const float HazeDensity = 0.005f;
 
         private static readonly Color SunColour = new Color(1f, 0.95f, 0.86f);
         private static readonly Color HazeColour = new Color(0.74f, 0.81f, 0.89f);
@@ -31,7 +31,10 @@ namespace CarRacer.Game.Screens
         private static readonly Color GroundLight = new Color(0.3f, 0.32f, 0.24f);
 
         /// <summary>Below the horizon the sky shows where the grass runs out, so it is the grass seen through the haze.</summary>
-        private static readonly Color DistantGround = new Color(0.56f, 0.62f, 0.6f);
+        private static readonly Color DistantGround = new Color(0.4f, 0.47f, 0.38f);
+
+        /// <summary>Above one half a channel scatters more, so this tints the sky a deeper blue than Unity's default grey.</summary>
+        private static readonly Color SkyTint = new Color(0.45f, 0.5f, 0.62f);
 
         private static Material _sky;
 
@@ -85,8 +88,9 @@ namespace CarRacer.Game.Screens
                 _sky.SetFloat("_SunDisk", 1f);
                 _sky.EnableKeyword("_SUNDISK_SIMPLE");
                 _sky.SetFloat("_SunSize", 0.035f);
-                _sky.SetFloat("_AtmosphereThickness", 0.85f);
-                _sky.SetFloat("_Exposure", 1.2f);
+                _sky.SetFloat("_AtmosphereThickness", 1f);
+                _sky.SetFloat("_Exposure", 1.3f);
+                _sky.SetColor("_SkyTint", SkyTint);
                 _sky.SetColor("_GroundColor", DistantGround);
             }
 

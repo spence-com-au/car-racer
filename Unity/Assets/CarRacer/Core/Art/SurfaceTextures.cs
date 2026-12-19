@@ -30,12 +30,11 @@ namespace CarRacer.Core.Art
         private static readonly Vec3 Straw = new Vec3(0.5f, 0.49f, 0.27f);
         private static readonly Vec3 BarrierRed = new Vec3(0.7f, 0.14f, 0.12f);
         private static readonly Vec3 BarrierWhite = new Vec3(0.88f, 0.88f, 0.85f);
-        private static readonly Vec3 Concrete = new Vec3(0.56f, 0.55f, 0.52f);
 
         /// <summary>
         /// A square of asphalt as wide as the road: <c>RoadMeshBuilder</c> maps u across the road and v along it, a
-        /// tile every road width. Fine grain with lighter and darker stones, dustier near the edges where fewer tyres
-        /// run, and a worn white line near each edge.
+        /// tile every road width. Fine grain over broader blotches, dustier near the edges where fewer tyres run, and a
+        /// worn white line near each edge.
         /// </summary>
         public static byte[] Asphalt()
         {
@@ -49,12 +48,7 @@ namespace CarRacer.Core.Art
                     float u = (x + 0.5f) / size;
                     float edge = Math.Min(u, 1f - u);
                     float grain = Hash(x, y, size, size, AsphaltSeed + 1);
-                    float grey = 0.27f + 0.07f * (Fractal(u, v, 8, 8, 4, AsphaltSeed) - 0.5f) + 0.05f * (grain - 0.5f);
-                    if (grain > 0.97f)
-                    {
-                        grey += 0.1f;
-                    }
-
+                    float grey = 0.27f + 0.07f * (Fractal(u, v, 8, 8, 4, AsphaltSeed) - 0.5f) + 0.04f * (grain - 0.5f);
                     grey += 0.04f * (1f - SmoothStep(0.06f, 0.25f, edge));
                     var colour = new Vec3(grey, grey, grey * 1.03f);
                     if (edge >= EdgeLineFrom && edge < EdgeLineTo)
@@ -96,8 +90,8 @@ namespace CarRacer.Core.Art
 
         /// <summary>
         /// Two painted concrete blocks side by side, red then white, for the wall material to repeat along the wall (u);
-        /// v runs from the foot of the wall to its top. Road grime darkens the foot, chips show the concrete through the
-        /// paint, and a dark joint separates the blocks.
+        /// v runs from the foot of the wall to its top. Weathering stains the paint, road grime darkens the foot, and a
+        /// dark joint separates the blocks.
         /// </summary>
         public static byte[] Barrier()
         {
@@ -110,9 +104,8 @@ namespace CarRacer.Core.Art
                 for (int x = 0; x < width; x++)
                 {
                     float u = (x + 0.5f) / width;
-                    bool chipped = Fractal(u, v, 64, 16, 2, BarrierSeed) > 0.8f;
-                    var colour = chipped ? Concrete : u < 0.5f ? BarrierRed : BarrierWhite;
-                    colour *= 0.92f + 0.12f * Hash(x, y, width, height, BarrierSeed + 2);
+                    var colour = u < 0.5f ? BarrierRed : BarrierWhite;
+                    colour *= 0.8f + 0.12f * Fractal(u, v, 16, 4, 3, BarrierSeed) + 0.08f * Hash(x, y, width, height, BarrierSeed + 2);
 
                     float grime = (1f - SmoothStep(0f, 0.35f, v)) * (0.6f + 0.4f * Fractal(u, v, 16, 4, 2, BarrierSeed + 1));
                     colour *= 1f - 0.45f * grime;
