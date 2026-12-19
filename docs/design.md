@@ -302,6 +302,9 @@ rows land on top of each other instead of scrolling.
   | Pickup           | 4         | 1        | 4            |
   | Delivery truck   | 1         | 3        | 5            |
   | Kart             | 2         | 4        | 3            |
+  | Police car       | 4         | 4        | 1            |
+  | Ambulance        | 3         | 1        | 5            |
+  | Fire truck       | 5         | 1        | 3            |
 
 ## 5. Controls
 
@@ -591,16 +594,18 @@ looks like an item box), **Seeker** (hunts the leader) and **Nails** (a dropped 
    - **Settings** gathers sound and music volume, graphics quality, the performance readout, haptics, auto-accelerate,
      tilt steering and steering sensitivity on one page, with an Accessibility page beside it (§5); each choice is
      remembered as soon as it changes. Haptics and auto-accelerate can also be switched while driving.
-3. Garage: car body (12 Kenney models) and colour. Colour clashes are auto-adjusted for the later joiner, and the
+3. Garage: car body (15 Kenney models) and colour. Colour clashes are auto-adjusted for the later joiner, and the
    palette is colour-blind safe.
-   - Built so far: twelve Car Kit bodies (`CarModels.Bodies`: race, race future, sedan sports, hatchback sports, SUV
-     luxury, van, sedan, SUV, taxi, pickup, delivery truck and a kart with its driver), each drawn 2.43 m long so they
-     fill the same physics car, and each with its own handling ratings (§4, car stats); no two bodies share a set. New
-     bodies go on the end of the list so remembered and sent body indices keep their meaning (protocol 23). Bots take
-     every other body, so a full grid of them shows cars from across the garage. The choice (`Garage`, remembered on the
-     phone) goes in the join request; the host keeps the player's colour unless someone has it, when they get the next
-     free colour along (`LobbyRoster`), and the roster tells every phone each player's body. Practice uses the garage
-     car.
+   - Built so far: fifteen Car Kit bodies (`CarModels.Bodies`: race, race future, sedan sports, hatchback sports, SUV
+     luxury, van, sedan, SUV, taxi, pickup, delivery truck, a kart with its driver, a police car, an ambulance and a
+     fire truck), each drawn 2.43 m long so they fill the same physics car, and each with its own handling ratings (§4,
+     car stats); no two bodies share a set. New bodies go on the end of the list so remembered and sent body indices
+     keep their meaning (protocols 23 and 36). The emergency vehicles keep their look in any colour: the fire truck's
+     red bodywork takes the player's colour as other cars' paint does, the ambulance's red cab and stripes do on its
+     white box, and the police car's white panels do under its dark body and light bar. Bots take every other body, so a
+     full grid of them shows cars from across the garage. The choice (`Garage`, remembered on the phone) goes in the
+     join request; the host keeps the player's colour unless someone has it, when they get the next free colour along
+     (`LobbyRoster`), and the roster tells every phone each player's body. Practice uses the garage car.
    - The **Garage** page (from the main menu) shows the car turning on a turntable (`GaragePreview`: its own camera, far
      below the menu, rendering to a texture), arrows to step through the bodies, the body's top speed, steering and
      acceleration as bars (with the number beside each, so they don't rest on colour), and a swatch per colour. Choices

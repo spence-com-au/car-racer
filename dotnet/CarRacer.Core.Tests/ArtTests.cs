@@ -189,6 +189,9 @@ f -4/-4/-1 -3/-3/-1 -2/-2/-1
             Assert.Equal(CarModels.Bodies.Length, CarModels.Bodies.Select(CarModels.DisplayName).Distinct().Count());
             Assert.Contains("SUV", CarModels.Bodies.Select(CarModels.DisplayName));
             Assert.Contains("Kart", CarModels.Bodies.Select(CarModels.DisplayName));
+            Assert.Contains("Police car", CarModels.Bodies.Select(CarModels.DisplayName));
+            Assert.Contains("Ambulance", CarModels.Bodies.Select(CarModels.DisplayName));
+            Assert.Contains("Fire truck", CarModels.Bodies.Select(CarModels.DisplayName));
         }
 
         [Fact]

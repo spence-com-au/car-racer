@@ -99,6 +99,12 @@ namespace CarRacer.Core.Art
 
             // The kart's bodywork is the blue-grey strip below the paint rows; its driver comes with it.
             Body("kart-oopi", 11, 1.43f, new CarStats(topSpeed: 2, steering: 4, acceleration: 3), paintRow: 8, title: "Kart"),
+
+            // The emergency vehicles keep their look in any colour: the police car's white panels are painted, below
+            // the paint rows, under its dark body and light bar; the ambulance's red cab and stripes, on its white box.
+            Body("police", 13, 3.1f, new CarStats(topSpeed: 4, steering: 4, acceleration: 1), paintRow: 8, title: "Police car"),
+            Body("ambulance", 13, 3.25f, new CarStats(topSpeed: 3, steering: 1, acceleration: 5)),
+            Body("firetruck", 13, 3.4f, new CarStats(topSpeed: 5, steering: 1, acceleration: 3), title: "Fire truck"),
         };
 
         /// <summary>A name for the garage, e.g. "Race future".</summary>
