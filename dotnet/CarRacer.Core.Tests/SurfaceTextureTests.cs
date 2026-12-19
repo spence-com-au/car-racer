@@ -14,6 +14,8 @@ namespace CarRacer.Core.Tests
         private const int FloorSize = SurfaceTextures.FloorSize;
         private const int PanelWidth = SurfaceTextures.PanelWidth;
         private const int PanelHeight = SurfaceTextures.PanelHeight;
+        private const int SkidMarkWidth = SurfaceTextures.SkidMarkWidth;
+        private const int SkidMarkHeight = SurfaceTextures.SkidMarkHeight;
 
         private static readonly byte[] Asphalt = SurfaceTextures.Asphalt();
         private static readonly byte[] Grass = SurfaceTextures.Grass();
@@ -23,6 +25,7 @@ namespace CarRacer.Core.Tests
         private static readonly byte[] Dirt = SurfaceTextures.Dirt();
         private static readonly byte[] BowlWall = SurfaceTextures.BowlWall();
         private static readonly byte[] StadiumWall = SurfaceTextures.StadiumWall();
+        private static readonly byte[] SkidMark = SurfaceTextures.SkidMark();
 
         [Fact]
         public void EachTextureIsOpaqueAndTheSizeItSays()
@@ -57,6 +60,7 @@ namespace CarRacer.Core.Tests
             Assert.Equal(Dirt, SurfaceTextures.Dirt());
             Assert.Equal(BowlWall, SurfaceTextures.BowlWall());
             Assert.Equal(StadiumWall, SurfaceTextures.StadiumWall());
+            Assert.Equal(SkidMark, SurfaceTextures.SkidMark());
         }
 
         // The road repeats along its length and the grass and arena floors both ways; a seam would show every few
@@ -157,6 +161,26 @@ namespace CarRacer.Core.Tests
                 Assert.True(scuff < 0.7 * top, $"darkest patch at bumper height {scuff:F2}, top {top:F2}");
                 Assert.True(MeanLuma(panel, PanelWidth, 0, 2, 0, PanelHeight) < 0.7 * top);
             }
+        }
+
+        [Fact]
+        public void TheSkidMarkIsWhiteAndStrongestAlongItsMiddleInStreaks()
+        {
+            Assert.Equal(SkidMarkWidth * SkidMarkHeight * 4, SkidMark.Length);
+            Assert.True(Enumerable.Range(0, SkidMark.Length).Where(i => i % 4 != 3).All(i => SkidMark[i] == 255));
+
+            double Alpha(int x, int y) => SkidMark[(y * SkidMarkWidth + x) * 4 + 3] / 255.0;
+            var columns = Enumerable.Range(0, SkidMarkWidth)
+                .Select(x => Enumerable.Range(0, SkidMarkHeight).Average(y => Alpha(x, y)))
+                .ToArray();
+            double left = columns[0], right = columns[SkidMarkWidth - 1];
+            Assert.True(left < 0.1 && right < 0.1, $"edges {left:F2}, {right:F2}");
+
+            // The tread streaks the mark along its length, so its middle columns differ: grain alone would even out
+            // down each.
+            var middle = columns.Skip(SkidMarkWidth / 4).Take(SkidMarkWidth / 2).ToArray();
+            Assert.InRange(middle.Average(), 0.5, 0.9);
+            Assert.True(middle.Max() - middle.Min() > 0.15, $"middle columns {middle.Min():F2} to {middle.Max():F2}");
         }
 
         /// <summary>

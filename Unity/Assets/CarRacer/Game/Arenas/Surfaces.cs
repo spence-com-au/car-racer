@@ -6,9 +6,9 @@ namespace CarRacer.Game.Arenas
 {
     /// <summary>
     /// The tracks' and arenas' textured surfaces (design doc §13), drawn by <see cref="SurfaceTextures"/>: asphalt, the
-    /// painted barrier walls and grass, and the arenas' clay, concrete and dirt floors and padded walls. Each texture
-    /// is made once, mipmapped and filtered at grazing angles so it stays smooth into the distance, and each material
-    /// scales its texture to the size it should be in metres.
+    /// painted barrier walls, grass, the arenas' clay, concrete and dirt floors and padded walls, and the marks tyres
+    /// leave on them all. Each texture is made once, mipmapped and filtered at grazing angles so it stays smooth into
+    /// the distance, and each material scales its texture to the size it should be in metres.
     /// </summary>
     public static class Surfaces
     {
@@ -21,6 +21,7 @@ namespace CarRacer.Game.Arenas
         private static Material _wall;
         private static Material _bowlWall;
         private static Material _stadiumWall;
+        private static Material _skidMark;
         private static Texture2D _grass;
         private static Texture2D _clay;
         private static Texture2D _concrete;
@@ -88,6 +89,22 @@ namespace CarRacer.Game.Arenas
 
         /// <summary>The Monster Jam stadium's padded wall, a board to each face of a wall segment's cube.</summary>
         public static Material StadiumWall() => Panel(ref _stadiumWall, "Stadium wall", SurfaceTextures.StadiumWall);
+
+        /// <summary>
+        /// The tyre marks, which <c>SkidMarks</c> maps across each strip and every <c>SkidMarks.TextureMetres</c> along
+        /// it, darkening the ground under them.
+        /// </summary>
+        public static Material SkidMark()
+        {
+            if (_skidMark == null)
+            {
+                var texture = SurfaceTextures.SkidMark();
+                var mark = Make("Skid mark", texture, SurfaceTextures.SkidMarkWidth, SurfaceTextures.SkidMarkHeight);
+                _skidMark = SimpleMaterials.Darkening(mark);
+            }
+
+            return _skidMark;
+        }
 
         /// <summary>
         /// Sizes <paramref name="floor"/> for the top of a Unity cylinder <paramref name="diameter"/> metres across.

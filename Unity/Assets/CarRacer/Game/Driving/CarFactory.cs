@@ -47,6 +47,7 @@ namespace CarRacer.Game.Driving
             car.Initialise(visual);
             car.Handle(body ?? CarModels.Race);
             car.Smoke = CarSmoke.Build(root.transform);
+            car.Skids = CarSkids.Build(root.transform, visual, car.Footprint);
             car.WreckedNow += () => GameAudio.PlayAt(Sfx.Explosion, car.transform.position, 0.8f);
             if (haptics)
             {
@@ -73,7 +74,7 @@ namespace CarRacer.Game.Driving
             BuildBody(visual, colour, body);
 
             var car = root.AddComponent<RemoteCar>();
-            car.Initialise(playerId, colour, visual);
+            car.Initialise(playerId, colour, visual, (body ?? CarModels.Race).Footprint);
             CarAudio.ForRemote(car);
             return car;
         }
@@ -104,6 +105,12 @@ namespace CarRacer.Game.Driving
             if (controller != null)
             {
                 controller.Handle(body ?? CarModels.Race);
+            }
+
+            var skids = car.GetComponent<CarSkids>();
+            if (skids != null)
+            {
+                skids.Footprint = (body ?? CarModels.Race).Footprint;
             }
         }
 

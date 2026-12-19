@@ -21,6 +21,12 @@ namespace CarRacer.Game
         /// </summary>
         public const string GlossyShaderName = "Legacy Shaders/Specular";
 
+        /// <summary>
+        /// The tyre marks' shader: it darkens what is already drawn by its vertices' colour, as strongly as their alpha
+        /// and the texture's say, and fades out into the fog. Always included in builds too.
+        /// </summary>
+        public const string DarkeningShaderName = "Legacy Shaders/Particles/Multiply";
+
         private static readonly Dictionary<Color, Material> Cache = new Dictionary<Color, Material>();
         private static readonly Dictionary<string, Material> Templates = new Dictionary<string, Material>();
 
@@ -39,6 +45,13 @@ namespace CarRacer.Game
         /// <summary>A new material showing <paramref name="texture"/> untinted, e.g. a track's asphalt.</summary>
         public static Material Textured(Texture2D texture) =>
             new Material(Template(ShaderName)) { name = texture.name, color = Color.white, mainTexture = texture };
+
+        /// <summary>
+        /// A new material that darkens what is drawn under it by its vertices' colour, as strongly as their alpha and
+        /// <paramref name="texture"/>'s say, e.g. the tyre marks.
+        /// </summary>
+        public static Material Darkening(Texture2D texture) =>
+            new Material(Template(DarkeningShaderName)) { name = texture.name, mainTexture = texture };
 
         /// <summary>
         /// A new material showing <paramref name="texture"/> untinted and glossy where its alpha is high, with a
