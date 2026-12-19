@@ -57,7 +57,8 @@ docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.7    # workflows
 - **Every file under `Unity/Assets` needs a `.meta` file.** Files written outside the editor get one from
   `tools/generate_unity_meta.py` (deterministic GUIDs); CI fails if any are missing.
 - **Unity code can't be compiled outside CI here.** The `Build` workflow compiles it, runs the EditMode/PlayMode tests
-  and builds a development APK on every PR; treat that check as the compile check for `Game`, `Editor` and Unity tests.
+  and builds a development APK on every PR that changes `Unity/`, `server/` or `build.yaml`; treat that check as the
+  compile check for `Game`, `Editor` and Unity tests.
 - **Bump `DiscoveryConstants.ProtocolVersion`** whenever any network message format changes.
 
 ## Builds and devices
