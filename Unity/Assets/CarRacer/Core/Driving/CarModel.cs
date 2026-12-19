@@ -83,8 +83,14 @@ namespace CarRacer.Core.Driving
         /// <summary>How long an item hit spins the car out, during which the driver has no control.</summary>
         public float SpinOutSeconds = 1f;
 
-        /// <summary>How fast a spun-out car turns, in full turns per second.</summary>
-        public float SpinTurnsPerSecond = 1.5f;
+        /// <summary>
+        /// How many full turns a spin-out makes, leaving the car facing the way it was; one that leaves it the wrong way
+        /// round makes half a turn more.
+        /// </summary>
+        public float SpinTurns = 1f;
+
+        /// <summary>The chance that a spin-out leaves the car facing the wrong way round.</summary>
+        public float SpinWrongWayChance = 0.25f;
 
         /// <summary>How quickly a spun-out car's slide dies away (per second, exponential).</summary>
         public float SpinDrag = 1.5f;
@@ -138,6 +144,9 @@ namespace CarRacer.Core.Driving
 
         /// <summary>Seconds left of an item hit's spin-out; 0 when in control.</summary>
         public float SpinSecondsLeft;
+
+        /// <summary>How far the spin-out still has to turn the car (radians, clockwise from above).</summary>
+        public float SpinRadiansLeft;
 
         /// <summary>
         /// How fast bumps are turning the car (rad/s, clockwise from above like <see cref="Heading"/>), on top of
@@ -272,9 +281,12 @@ namespace CarRacer.Core.Driving
 
             if (state.SpinSecondsLeft > 0f)
             {
-                // Spun out: no control, the car turns on the spot of its slide and slows down.
+                // Spun out: no control, the car turns on the spot of its slide and slows down. It turns what is left of
+                // the spin evenly over the time left, so it comes out facing exactly the way the spin-out chose.
+                float spin = state.SpinRadiansLeft * Math.Min(1f, deltaSeconds / state.SpinSecondsLeft);
+                state.SpinRadiansLeft -= spin;
                 state.SpinSecondsLeft = Math.Max(0f, state.SpinSecondsLeft - deltaSeconds);
-                state.Heading = Angles.WrapPositive(state.Heading + tuning.SpinTurnsPerSecond * 2f * MathF.PI * deltaSeconds);
+                state.Heading = Angles.WrapPositive(state.Heading + spin);
                 state.Velocity = velocity * MathF.Exp(-tuning.SpinDrag * deltaSeconds);
                 return state;
             }
@@ -456,6 +468,7 @@ namespace CarRacer.Core.Driving
             state.BoostSecondsLeft = 0f;
             state.BoostSpeed = 0f;
             state.SpinSecondsLeft = 0f;
+            state.SpinRadiansLeft = 0f;
             state.Velocity = Vec3.Zero;
             state.SquashSecondsLeft = tuning.SquashSeconds;
             return state;
@@ -475,13 +488,18 @@ namespace CarRacer.Core.Driving
             return state;
         }
 
-        /// <summary>Spins the car out (an item hit): any drift and boost are lost.</summary>
-        public static CarState SpinOut(CarState state, CarTuning tuning)
+        /// <summary>
+        /// Spins the car out (an item hit): any drift and boost are lost, and it makes <see cref="CarTuning.SpinTurns"/>
+        /// full turns, or half a turn more when <paramref name="wrongWayRound"/>, so it comes out facing back the way it
+        /// came. A hit while already spun out adds its turns to those left and starts the time again.
+        /// </summary>
+        public static CarState SpinOut(CarState state, CarTuning tuning, bool wrongWayRound)
         {
             EndDrift(ref state, tuning, releaseBoost: false);
             state.BoostSecondsLeft = 0f;
             state.BoostSpeed = 0f;
             state.SpinSecondsLeft = Math.Max(state.SpinSecondsLeft, tuning.SpinOutSeconds);
+            state.SpinRadiansLeft += (tuning.SpinTurns + (wrongWayRound ? 0.5f : 0f)) * 2f * MathF.PI;
             return state;
         }
 

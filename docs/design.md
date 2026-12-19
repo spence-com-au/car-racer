@@ -503,8 +503,10 @@ looks like an item box), **Seeker** (hunts the leader) and **Nails** (a dropped 
   first car on it (its dropper too), then is gone. The host tells everyone with `HazardGone`, and slicks that time out
   are removed everywhere without a message. Each relayed `ItemUsed` carries a host-assigned effect id for this. A hit
   reaches its victim as a `HitMessage` naming the item that hit: a raised Shield soaks it up, otherwise the car takes
-  the push plus a small pop and **spins out** for 1 s (no control; it turns 1.5 times a second and its slide dies away;
-  `CarModel.SpinOut`).
+  the push plus a small pop and **spins out** for 1 s (no control; its slide dies away; `CarModel.SpinOut`). The spin
+  makes one full turn and leaves the car facing the way it was, but one time in four (a roll on the phone that owns the
+  car, as for Nails) it makes half a turn more and leaves the car the wrong way round. A hit while spinning adds its
+  turns to those left and starts the 1 s again, so two wrong-way hits in one spin put the car back the right way.
 - **Lightning** strikes every car ahead of its user in the latest standings at once, wherever they are, leaving alone
   any that have finished (or are out of an arena): each gets the pop and the spin-out (a Shield still blocks it). The
   leader's Lightning strikes nobody. Every phone hears it at full volume, as it reaches everyone ahead.
