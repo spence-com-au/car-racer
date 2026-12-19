@@ -4,10 +4,10 @@ using UnityEngine;
 namespace CarRacer.Game
 {
     /// <summary>
-    /// Flat-coloured and textured materials, and collider-free primitive parts for placeholder geometry, drawn with the
-    /// Universal Render Pipeline's shaders. A build keeps only the shaders and shader variants its assets use, and
-    /// these materials are made in code, so <c>RenderPipelineSetup</c> saves a template of each shader's into the
-    /// build's resources (<see cref="NewTemplate"/>).
+    /// Flat-coloured and textured materials, and collider-free primitive parts for placeholder geometry, for the
+    /// Universal Render Pipeline to draw. A build keeps only the shaders and shader variants its assets use, and these
+    /// materials are made in code, so <c>RenderPipelineSetup</c> saves a template of each shader's into the build's
+    /// resources (<see cref="NewTemplate"/>).
     /// </summary>
     public static class SimpleMaterials
     {
@@ -20,8 +20,15 @@ namespace CarRacer.Game
         /// </summary>
         public const string GlossyShaderName = "Universal Render Pipeline/Lit";
 
+        /// <summary>
+        /// The tyre marks' shader: it darkens what is already drawn by its vertices' colour, as strongly as their alpha
+        /// and the texture's say, and fades out into the fog. It is the built-in pipeline's, which URP draws as an
+        /// unlit pass: URP's own particle shader multiplies the same way but needs its blend set up by hand.
+        /// </summary>
+        public const string DarkeningShaderName = "Legacy Shaders/Particles/Multiply";
+
         /// <summary>Every shader these materials use.</summary>
-        public static readonly string[] ShaderNames = { ShaderName, GlossyShaderName };
+        public static readonly string[] ShaderNames = { ShaderName, GlossyShaderName, DarkeningShaderName };
 
         private static readonly Dictionary<Color, Material> Cache = new Dictionary<Color, Material>();
         private static readonly Dictionary<string, Material> Templates = new Dictionary<string, Material>();
@@ -41,6 +48,13 @@ namespace CarRacer.Game
         /// <summary>A new material showing <paramref name="texture"/> untinted, e.g. a track's asphalt.</summary>
         public static Material Textured(Texture2D texture) =>
             new Material(Template(ShaderName)) { name = texture.name, color = Color.white, mainTexture = texture };
+
+        /// <summary>
+        /// A new material that darkens what is drawn under it by its vertices' colour, as strongly as their alpha and
+        /// <paramref name="texture"/>'s say, e.g. the tyre marks.
+        /// </summary>
+        public static Material Darkening(Texture2D texture) =>
+            new Material(Template(DarkeningShaderName)) { name = texture.name, mainTexture = texture };
 
         /// <summary>
         /// A new material showing <paramref name="texture"/> untinted, as smooth as <paramref name="smoothness"/> (0–1)

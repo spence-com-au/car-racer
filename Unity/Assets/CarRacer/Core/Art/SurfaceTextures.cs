@@ -6,8 +6,9 @@ namespace CarRacer.Core.Art
     /// <summary>
     /// The tracks' and arenas' surface textures (design doc §13), drawn in code so no image files ship: asphalt with
     /// white edge lines, grass, the red and white painted blocks of the barrier walls, the arenas' floors and their
-    /// padded walls. Each is RGBA bytes, 4 a pixel with rows from the bottom up as Unity loads them; each is the same
-    /// every time, and each but the wall panels tiles without a seam.
+    /// padded walls, and the marks tyres leave. Each is RGBA bytes, 4 a pixel with rows from the bottom up as Unity
+    /// loads them; each is the same every time, and each tiles without a seam but the wall panels and the skid mark,
+    /// which repeats only along its length.
     /// </summary>
     public static class SurfaceTextures
     {
@@ -18,6 +19,8 @@ namespace CarRacer.Core.Art
         public const int FloorSize = 256;
         public const int PanelWidth = 256;
         public const int PanelHeight = 64;
+        public const int SkidMarkWidth = 32;
+        public const int SkidMarkHeight = 64;
 
         /// <summary>Where each white edge line runs, as a share of the road's width in from that edge.</summary>
         public const float EdgeLineFrom = 0.025f;
@@ -28,6 +31,7 @@ namespace CarRacer.Core.Art
         private const int PaintSeed = 23;
         private const int GrassSeed = 37;
         private const int BarrierSeed = 53;
+        private const int SkidMarkSeed = 67;
         private const int ClaySeed = 71;
         private const int ConcreteSeed = 89;
         private const int DirtSeed = 107;
@@ -196,6 +200,34 @@ namespace CarRacer.Core.Art
 
         /// <summary>The Monster Jam stadium's wall: a blue padded board, laid out as <see cref="BowlWall"/>.</summary>
         public static byte[] StadiumWall() => Panel(PaddingBlue, StadiumWallSeed);
+
+        /// <summary>
+        /// A tyre's mark, for <c>SkidMarks</c> to repeat along each strip (v), across it from edge to edge (u). It is
+        /// white, as the strip's own colour darkens the ground, and its alpha is how strongly: softly at the edges,
+        /// streaked along the strip by the tread and grained by the ground.
+        /// </summary>
+        public static byte[] SkidMark()
+        {
+            const int width = SkidMarkWidth;
+            const int height = SkidMarkHeight;
+            var rgba = new byte[width * height * 4];
+            for (int y = 0; y < height; y++)
+            {
+                float v = (y + 0.5f) / height;
+                for (int x = 0; x < width; x++)
+                {
+                    float u = (x + 0.5f) / width;
+                    float edges = SmoothStep(0f, 0.25f, u) * SmoothStep(0f, 0.25f, 1f - u);
+                    float streaks = 0.55f + 0.45f * Fractal(u, v, 8, 2, 2, SkidMarkSeed);
+                    float grain = 0.8f + 0.2f * Hash(x, y, width, height, SkidMarkSeed + 1);
+                    int i = (y * width + x) * 4;
+                    rgba[i] = rgba[i + 1] = rgba[i + 2] = 255;
+                    rgba[i + 3] = (byte)Math.Round(255f * edges * streaks * grain);
+                }
+            }
+
+            return rgba;
+        }
 
         /// <summary>
         /// A square floor texture <see cref="FloorSize"/> across, each pixel coloured by <paramref name="colour"/>
