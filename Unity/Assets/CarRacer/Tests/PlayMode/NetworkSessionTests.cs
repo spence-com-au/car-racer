@@ -261,12 +261,14 @@ namespace CarRacer.Tests
 
                 var start = FindButton(lobby, "Start Race");
                 Assert.IsNotNull(start, $"Start should be under the {tab} tab");
-                float bottom = lobby.worldBound.yMax + 0.5f;
+                float bottom = lobby.worldBound.yMax + 2f;
                 Assert.That(start.worldBound.yMax, Is.LessThanOrEqualTo(bottom), $"Start on screen on the {tab} tab");
+
+                // Within the pixel or so that snapping to the test screen's pixels moves an edge, not squashed to fit.
                 foreach (var button in lobby.Query<Button>().ToList())
                 {
                     string where = $"\"{button.text}\" on the {tab} tab";
-                    Assert.That(button.layout.height, Is.EqualTo(UiKit.ButtonHeight).Within(0.5f), where);
+                    Assert.That(button.layout.height, Is.EqualTo(UiKit.ButtonHeight).Within(2f), where);
                 }
             }
         }

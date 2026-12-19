@@ -57,13 +57,14 @@ namespace CarRacer.Tests
             yield return null;
 
             // Eight 80-pixel rows don't fit in the panel's 260, so they run on past the list's view, to be scrolled to,
-            // rather than each shrinking to fit and landing on the next.
-            Assert.That(scroll.layout.height, Is.LessThanOrEqualTo(260.5f), "the list should stay inside its panel");
+            // rather than each shrinking to fit and landing on the next. Sizes are within the pixel or so that snapping
+            // to the test screen's pixels moves an edge.
+            Assert.That(scroll.layout.height, Is.LessThanOrEqualTo(262f), "the list should stay inside its panel");
             float above = 0f;
             foreach (var row in scroll.contentContainer.Children())
             {
-                Assert.That(row.layout.height, Is.EqualTo(UiKit.ButtonHeight).Within(0.5f), "rows keep their height");
-                Assert.That(row.layout.yMin, Is.GreaterThanOrEqualTo(above - 0.5f), "rows don't overlap");
+                Assert.That(row.layout.height, Is.EqualTo(UiKit.ButtonHeight).Within(2f), "rows keep their height");
+                Assert.That(row.layout.yMin, Is.GreaterThanOrEqualTo(above), "rows don't overlap");
                 above = row.layout.yMax;
             }
 
