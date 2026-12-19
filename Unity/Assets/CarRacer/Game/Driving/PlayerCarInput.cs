@@ -113,30 +113,10 @@ namespace CarRacer.Game.Driving
             LookingBack = controls.LookBack;
         }
 
-        // TEMPORARY, for PR screenshots only (reverted before review): a fake steering thumb from
-        // CARRACER_FAKE_TOUCH="x0,y0,x1,y1", landing at the first point and then held at the second.
-        private static int _fakeTouchFrames;
-
-        private static void AddFakeTouch(List<TouchPoint> touches)
-        {
-            string spec = System.Environment.GetEnvironmentVariable("CARRACER_FAKE_TOUCH");
-            if (string.IsNullOrEmpty(spec))
-            {
-                return;
-            }
-
-            var v = spec.Split(',');
-            float At(int i) => float.Parse(v[i], System.Globalization.CultureInfo.InvariantCulture);
-            touches.Add(_fakeTouchFrames++ == 0
-                ? new TouchPoint(99, At(0), At(1), TouchStage.Began)
-                : new TouchPoint(99, At(2), At(3), TouchStage.Held));
-        }
-
 #if ENABLE_INPUT_SYSTEM
         private static void ReadTouches(List<TouchPoint> touches)
         {
             touches.Clear();
-            AddFakeTouch(touches);
             var screen = Touchscreen.current;
             if (screen == null)
             {
