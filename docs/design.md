@@ -300,6 +300,9 @@ performance readout.
   | Pickup           | 4         | 1        | 4            |
   | Delivery truck   | 1         | 3        | 5            |
   | Kart             | 2         | 4        | 3            |
+  | Police car       | 4         | 4        | 1            |
+  | Ambulance        | 3         | 1        | 5            |
+  | Fire truck       | 5         | 1        | 3            |
 
 ## 5. Controls
 
@@ -597,12 +600,10 @@ looks like an item box), **Seeker** (hunts the leader) and **Nails** (a dropped 
      car stats); no two bodies share a set. New bodies go on the end of the list so remembered and sent body indices
      keep their meaning (protocols 23 and 36). The emergency vehicles keep their look in any colour: the fire truck's
      red bodywork takes the player's colour as other cars' paint does, the ambulance's red cab and stripes do on its
-     white box, and the police car's white panels do under its dark body and light bar (police car: fast and sharp but
-     slowest off the line; ambulance: quick away but steers worst; fire truck: fastest but steers worst). Bots take
-     every other body, so a full grid of them shows cars from across the garage. The choice (`Garage`, remembered on the
-     phone) goes in the join request; the host keeps the player's colour unless someone has it, when they get the next
-     free colour along (`LobbyRoster`), and the roster tells every phone each player's body. Practice uses the garage
-     car.
+     white box, and the police car's white panels do under its dark body and light bar. Bots take every other body, so a
+     full grid of them shows cars from across the garage. The choice (`Garage`, remembered on the phone) goes in the
+     join request; the host keeps the player's colour unless someone has it, when they get the next free colour along
+     (`LobbyRoster`), and the roster tells every phone each player's body. Practice uses the garage car.
    - The **Garage** page (from the main menu) shows the car turning on a turntable (`GaragePreview`: its own camera, far
      below the menu, rendering to a texture), arrows to step through the bodies, the body's top speed, steering and
      acceleration as bars (with the number beside each, so they don't rest on colour), and a swatch per colour. Choices
