@@ -722,9 +722,11 @@ looks like an item box), **Seeker** (hunts the leader) and **Nails** (a dropped 
   road's edge between the mouths, and there it is held to 12 m/s (43 km/h, shown on the HUD), braking as hard as its
   brakes would if it comes in faster. A damaged car that reaches the box is stopped, its driver losing control until it
   is let go, and the crew mend it over 1 s plus 3 s for a wreck's worth of damage, steadily as they go, with "Pit stop
-  n" counting down on its phone. It isn't stopped again until it has left the lane. Each phone runs its own car's stop
-  and the host its bots', as for every hit (§2). The start line's gate reaches across the lane, so a car in it still
-  laps; scenery and gorillas keep clear of it, and the gantry spans it too. Bots pit as §9 says.
+  n" counting down on its phone. It isn't stopped again until it has left the lane. If the pits close with a car in the
+  lane, or in a mouth past the road's edge (the host turns pit stops off in the lobby), it is put at rest on the road
+  beside it, facing along the lap, so the mouths' walls don't shut it in; it keeps its damage. Each phone runs its own
+  car's stop and the host its bots', as for every hit (§2). The start line's gate reaches across the lane, so a car in
+  it still laps; scenery and gorillas keep clear of it, and the gantry spans it too. Bots pit as §9 says.
 - **Track checks** (`TrackCatalogTests`, `PitLaneTests`): every track keeps its roads 4 m apart (or 6 m above each
   other), has no slope over 20% or bend under an 11 m radius and bots lap it at every difficulty without leaving the
   road. Every pit lane is level, 10 m clear of the rest of the road and out of reach of anyone on the road. Bots at
