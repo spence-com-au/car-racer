@@ -177,6 +177,12 @@ namespace CarRacer.Game.Driving
         public CarInput LastInput { get; private set; }
 
         /// <summary>
+        /// How many pushes from <see cref="AddImpulse"/> the car has taken, wrapping round, counted as each moves it,
+        /// for other phones showing it taking one they gave it (<see cref="Core.Net.CarStateMessage.Pushes"/>).
+        /// </summary>
+        public byte Pushes { get; private set; }
+
+        /// <summary>
         /// The car was pushed by <see cref="AddImpulse"/> (a bump or a hit), by this impulse scaled to a garage car's
         /// weight, so a heavy car is jolted as much less as it is moved less.
         /// </summary>
@@ -431,6 +437,7 @@ namespace CarRacer.Game.Driving
             {
                 _state = CarModel.Shove(_state);
                 _shoved = false;
+                Pushes++;
             }
 
             var before = _state;

@@ -8,9 +8,9 @@ using UnityEngine;
 namespace CarRacer.Game.Net
 {
     /// <summary>
-    /// Another phone's car, shown where it probably is now (design doc §2): positioned each frame
-    /// by <see cref="RemoteCarPredictor"/> from that phone's latest <see cref="CarStateMessage"/>.
-    /// Contact with it is resolved by <c>BumpMonitor</c> against that position, not by PhysX.
+    /// Another phone's car, shown where it probably is now (design doc §2): positioned and turned each frame by
+    /// <see cref="RemoteCarPredictor"/> from that phone's latest <see cref="CarStateMessage"/> and the bumps this phone
+    /// gave it since. Contact with it is resolved by <c>BumpMonitor</c> against that position, not by PhysX.
     /// </summary>
     public sealed class RemoteCar : MonoBehaviour
     {
@@ -18,6 +18,7 @@ namespace CarRacer.Game.Net
 
         private readonly RemoteCarPredictor _predictor = new RemoteCarPredictor();
         private Transform _visual;
+        private float _heading;
         private float _headingDegrees;
         private float _driftYaw;
         private Transform _shieldRing;
@@ -29,11 +30,11 @@ namespace CarRacer.Game.Net
         public Color Colour { get; set; }
         public bool HasState => _predictor.HasState;
 
-        /// <summary>The car's last reported velocity, for bumps.</summary>
+        /// <summary>The car's velocity, as last reported and pushed since, for bumps.</summary>
         public Vector3 Velocity => _predictor.Velocity.ToUnity();
 
-        /// <summary>The car's last reported heading, in radians.</summary>
-        public float HeadingRadians => _predictor.Latest.HeadingRadians;
+        /// <summary>The car's heading as of the last frame, in radians.</summary>
+        public float HeadingRadians => _heading;
 
         /// <param name="footprint">The outline of its body, which places the marks its tyres leave.</param>
         public void Initialise(byte playerId, Color colour, Transform visual, Footprint footprint)
@@ -52,9 +53,20 @@ namespace CarRacer.Game.Net
             bool first = !_predictor.HasState;
             if (_predictor.OnState(state, nowMs, latencyMs) && first)
             {
+                _heading = state.HeadingRadians;
                 _headingDegrees = state.HeadingRadians * Mathf.Rad2Deg;
                 _visual.gameObject.SetActive(true);
             }
+        }
+
+        /// <summary>
+        /// This phone's car bumped this one, or leaned on it after a bump (<paramref name="bump"/> false), sending it
+        /// <paramref name="deltaVelocity"/> faster and turning it <paramref name="spin"/> rad/s faster: shows it so at
+        /// once (<see cref="RemoteCarPredictor.Push"/>).
+        /// </summary>
+        public void Push(Vector3 deltaVelocity, float spin, bool bump, long nowMs)
+        {
+            _predictor.Push(deltaVelocity.ToCore(), spin, bump, nowMs);
         }
 
         public void Tick(long nowMs, float latencyMs, float deltaSeconds)
@@ -65,24 +77,25 @@ namespace CarRacer.Game.Net
             }
 
             transform.position = _predictor.UpdateDisplayPosition(nowMs, latencyMs, deltaSeconds).ToUnity();
+            _heading = _predictor.Heading(nowMs, latencyMs);
 
             var latest = _predictor.Latest;
             float blend = 1f - Mathf.Exp(-HeadingSharpness * deltaSeconds);
-            _headingDegrees = Mathf.LerpAngle(_headingDegrees, latest.HeadingRadians * Mathf.Rad2Deg, blend);
+            _headingDegrees = Mathf.LerpAngle(_headingDegrees, _heading * Mathf.Rad2Deg, blend);
 
             // Drift direction isn't sent; lean the body into the slide by which side the car is sliding towards.
             float targetDrift = 0f;
             bool drifting = (latest.Flags & CarStateFlags.Drifting) != 0;
             if (drifting)
             {
-                var forward = new Vector3(Mathf.Sin(latest.HeadingRadians), 0f, Mathf.Cos(latest.HeadingRadians));
+                var forward = new Vector3(Mathf.Sin(_heading), 0f, Mathf.Cos(_heading));
                 var right = new Vector3(forward.z, 0f, -forward.x);
-                targetDrift = -Mathf.Sign(Vector3.Dot(latest.Velocity.ToUnity(), right)) * CarController.DriftVisualYawDegrees;
+                targetDrift = -Mathf.Sign(Vector3.Dot(Velocity, right)) * CarController.DriftVisualYawDegrees;
             }
 
             ShieldRing.Show(_shieldRing, (latest.Flags & CarStateFlags.Shielded) != 0);
             _smoke.Level = DamageFlags.SmokeLevel(latest.Flags);
-            _skids.Slide = SkidMarks.Slide(latest.HeadingRadians, latest.Velocity, drifting);
+            _skids.Slide = SkidMarks.Slide(_heading, _predictor.Velocity, drifting);
             _driftYaw = Mathf.Lerp(_driftYaw, targetDrift, blend);
             float roll = FlatTyreLook.Roll(CarFlags.FlatSide(latest.Flags));
             _visual.rotation = Quaternion.Euler(0f, _headingDegrees + _driftYaw, roll);

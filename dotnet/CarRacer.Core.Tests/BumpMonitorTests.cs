@@ -33,7 +33,7 @@ namespace CarRacer.Core.Tests
             Step(Vec3.Zero, new Vec3(0f, 0f, 10f), 1000, new OtherCar(2, new Vec3(0f, 0f, 1.8f), Vec3.Zero));
 
             var bump = Assert.Single(_bumps);
-            Assert.Equal(2, bump.OtherPlayerId);
+            Assert.Equal(2, bump.OtherCar.PlayerId);
             Assert.True(bump.Self.Impulse.Z < 0f, "pushed back");
             Assert.True(bump.Self.Impulse.Y > 0f, "with a small pop");
         }
@@ -146,7 +146,7 @@ namespace CarRacer.Core.Tests
             Step(Vec3.Zero, new Vec3(0f, 0f, 10f), 1000,
                 new OtherCar(2, new Vec3(-0.6f, 0f, 1.7f), Vec3.Zero),
                 new OtherCar(3, new Vec3(0.6f, 0f, 1.7f), Vec3.Zero));
-            Assert.Equal(new byte[] { 2, 3 }, _bumps.Select(b => b.OtherPlayerId));
+            Assert.Equal(new byte[] { 2, 3 }, _bumps.Select(b => b.OtherCar.PlayerId));
         }
 
         [Fact]

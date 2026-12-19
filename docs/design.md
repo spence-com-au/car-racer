@@ -60,14 +60,15 @@ Implemented in `Core/Discovery`.
 **Each phone controls its own car, and the host is the referee.**
 
 - **Owner-authoritative cars.** Each phone simulates its own car locally with no input lag, and sends `CarStateMessage`
-  (position, velocity, heading, flags, sequence, timestamp; 44 bytes) at **30 Hz**. Bots are owned and simulated by the
-  host.
+  (position, velocity, heading, flags, sequence, timestamp, how fast a bump is still turning it and how many pushes it
+  has taken; 49 bytes) at **30 Hz**. Bots are owned and simulated by the host.
 - **Host-authoritative race state.** The host decides countdown and start time, checkpoint and lap validation, finish
   order, results, item boxes, item rolls, item hits and championship points.
 - **Remote cars are shown where they are probably *now*.** `RemoteCarPredictor` extrapolates from the last state by
-  velocity × (age + one-way latency), capped at 250 ms, and smooths out corrections over about 80 ms. Errors over 5 m
-  snap. Being close to the truth matters more than smoothness here, because collisions are resolved against this
-  position.
+  velocity × (age + one-way latency), capped at 250 ms, turns it on by the bump still turning it, and smooths out
+  corrections over about 80 ms. Errors over 5 m snap. Being close to the truth matters more than smoothness here,
+  because collisions are resolved against this position, and the bumps and leans this phone gives it show at once
+  (§2.2).
 - **Race start sync:** the host sends `RaceCountdownMessage` with a start time in its own clock; each phone converts it
   using its estimated clock offset, so "GO" lands at the same moment everywhere.
 
@@ -136,9 +137,15 @@ Contact must feel instant and fair for both drivers, even though no single machi
      (`BumpSettings.OverlapCorrection`), across the side they overlap least on, the shortest way out
      (`BumpResolver.Separation`; a squashed car stays put), even if they are closing along another. A step catches a
      fast head-on deep into each other, and they come apart within a few steps instead of staying inside each other.
-   - **A remote car reacts late:** this phone sees another phone's car take its share of a bump only when its next state
-     arrives, so until then this phone's car leans on it as if it hadn't, and two cars on different phones part a little
-     faster than two that one phone simulates.
+   - **A remote car reacts at once:** another phone's car takes its share of a bump or a lean on its own phone, which
+     this phone sees only in its states a latency later. Leaning on where it was until then, this phone's car would part
+     from it faster than from a car it simulates, and shoving it along would hold this car back by more than it pushed
+     the other on: a car one phone shoves along from 8 to 18.8 m/s in 2 s reached only 7.4 m/s with the phones 70 ms
+     apart. So this phone shows the car taking the share it works out for it straight away (`RemoteCarPredictor.Push`).
+     A bump shows until a state shows its phone has pushed the car, which counts its pushes (`CarStateMessage.Pushes`),
+     however late the bump's fallback reaches it; a lean, which isn't counted, until a state sent after it arrives, by
+     the latency estimate; either for at most 250 ms (`PredictionSettings.MaxPushMs`). How its driver has sped the
+     shoving car up since its last state still shows only in its next, so that car reaches 13.4 m/s.
 3. **Fallback:** if A detects contact that B might miss because of timing, A sends `HitMessage` with the push and turn
    for B (the turn since protocol 32); only a car on another phone needs one. B applies it unless it is already in
    contact with A (`HitDeduplicator`), so contacts are neither missed nor doubled. B clamps the push to
@@ -875,7 +882,7 @@ looks like an item box), **Seeker** (hunts the leader) and **Nails** (a dropped 
 - **Low quality keeps half the trees** (`QualitySettingsValues.TreeShare`): every other tree that higher levels place,
   in the same spots. Takes effect the next time a track screen is built.
 - Worst-case benchmark: **Pixel 2 XL hosting 6 cars with items**, plus a 20-minute session for thermal throttling.
-- Network: 30 Hz × 44 bytes × 6 cars is about 7.9 KB/s per phone, before transport overhead.
+- Network: 30 Hz × 49 bytes × 6 cars is about 8.8 KB/s per phone, before transport overhead.
 - **Performance readout** (`PerfStats`, `PerfOverlay`): small text at the top centre of every screen with the frame rate
   and slowest frame over the last 2 s, how many frames missed 30 fps, draw calls, memory in use and this phone's session
   traffic (up and down, per second). On by default in development builds, and switched in Settings ("Perf stats"). Draw

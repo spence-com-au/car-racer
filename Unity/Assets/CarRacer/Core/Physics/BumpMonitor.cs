@@ -57,9 +57,12 @@ namespace CarRacer.Core.Physics
     /// </summary>
     public struct Bump
     {
-        public byte OtherPlayerId;
+        public OtherCar OtherCar;
         public BumpResponse Self;
         public HitMessage Fallback;
+
+        /// <summary>The other car's share, as this phone sees the contact: what its own monitor will give it.</summary>
+        public BumpResponse Other;
 
         /// <summary>How far to move this car out of the other, which it overlaps.</summary>
         public Vec3 Separation;
@@ -168,21 +171,23 @@ namespace CarRacer.Core.Physics
 
                 var bump = new Bump
                 {
-                    OtherPlayerId = otherCar.PlayerId,
+                    OtherCar = otherCar,
                     Self = response,
+                    Other = leaning
+                        ? BumpResolver.Lean(other, self, _settings)
+                        : BumpResolver.Resolve(other, self, _settings),
                     Separation = separation,
                     Leaning = !bumped,
                 };
                 if (bumped)
                 {
-                    var theirs = BumpResolver.Resolve(other, self, _settings);
                     bump.Fallback = new HitMessage
                     {
                         AttackerId = selfId,
                         TargetId = otherCar.PlayerId,
                         SentAtMs = nowMs,
-                        Impulse = theirs.Impulse,
-                        Spin = theirs.Spin,
+                        Impulse = bump.Other.Impulse,
+                        Spin = bump.Other.Spin,
                     };
                 }
 

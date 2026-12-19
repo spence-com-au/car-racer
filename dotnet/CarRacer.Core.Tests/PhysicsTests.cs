@@ -423,9 +423,12 @@ namespace CarRacer.Core.Tests
             var badHeading = State(4, Vec3.Zero, Vec3.Zero);
             badHeading.HeadingRadians = float.NaN;
             Assert.False(predictor.OnState(badHeading, 30, 0f));
+            var badTurn = State(5, Vec3.Zero, Vec3.Zero);
+            badTurn.KnockYawRate = float.PositiveInfinity;
+            Assert.False(predictor.OnState(badTurn, 35, 0f));
 
             // The car still follows the next good state.
-            Assert.True(predictor.OnState(State(5, new Vec3(1f, 0f, 0f), Vec3.Zero), 40, 0f));
+            Assert.True(predictor.OnState(State(6, new Vec3(1f, 0f, 0f), Vec3.Zero), 40, 0f));
             Vec3 shown = predictor.UpdateDisplayPosition(1040, 0f, 1f);
             Assert.True(shown.ApproximatelyEquals(new Vec3(1f, 0f, 0f), 0.01f), $"got {shown}");
         }
@@ -456,6 +459,106 @@ namespace CarRacer.Core.Tests
 
             Vec3 shown = predictor.UpdateDisplayPosition(10, 0f, 0f);
             Assert.True(shown.ApproximatelyEquals(new Vec3(-3e38f, 0f, 0f)), $"got {shown}");
+        }
+
+        [Fact]
+        public void ABumpShowsAtOnceUntilTheCarsPhoneHasPushedIt()
+        {
+            var predictor = new RemoteCarPredictor();
+            predictor.OnState(State(1, Vec3.Zero, Vec3.Zero), 0, 0f);
+
+            // Along the ground: the pop is left to its phone.
+            predictor.Push(new Vec3(5f, 1f, 0f), 0f, bump: true, nowMs: 100);
+            Assert.Equal(new Vec3(5f, 0f, 0f), predictor.Velocity);
+            Assert.True(predictor.PredictRaw(200, 0f).ApproximatelyEquals(new Vec3(0.5f, 0f, 0f)));
+
+            // Its phone sent this before it saw the bump, which is still to come on top of it.
+            Assert.True(predictor.OnState(State(2, new Vec3(0f, 0f, 1f), Vec3.Zero), 200, 0f));
+            Assert.Equal(new Vec3(5f, 0f, 0f), predictor.Velocity);
+            Assert.True(predictor.PredictRaw(200, 0f).ApproximatelyEquals(new Vec3(0.5f, 0f, 1f)));
+
+            // Once its phone has pushed it, its state has the bump in it.
+            var pushed = State(3, new Vec3(0.6f, 0f, 1f), new Vec3(4f, 0f, 0f));
+            pushed.Pushes = 1;
+            Assert.True(predictor.OnState(pushed, 230, 0f));
+            Assert.Equal(new Vec3(4f, 0f, 0f), predictor.Velocity);
+            Assert.True(predictor.PredictRaw(330, 0f).ApproximatelyEquals(new Vec3(1f, 0f, 1f)));
+        }
+
+        [Fact]
+        public void ALeanShowsUntilAStateSentAfterItArrives()
+        {
+            var predictor = new RemoteCarPredictor();
+            predictor.OnState(State(1, Vec3.Zero, Vec3.Zero), 0, 20f);
+            predictor.Push(new Vec3(1f, 0f, 0f), 0f, bump: false, nowMs: 100);
+
+            // Sent 20 ms before it arrived at 110, so before the lean.
+            Assert.True(predictor.OnState(State(2, Vec3.Zero, Vec3.Zero), 110, 20f));
+            Assert.Equal(new Vec3(1f, 0f, 0f), predictor.Velocity);
+
+            // Sent at 110, after it, so it has the lean in it.
+            Assert.True(predictor.OnState(State(3, Vec3.Zero, new Vec3(0.9f, 0f, 0f)), 130, 20f));
+            Assert.Equal(new Vec3(0.9f, 0f, 0f), predictor.Velocity);
+        }
+
+        [Fact]
+        public void APushItsPhoneNeverShowsWearsOffWithoutAJump()
+        {
+            var predictor = new RemoteCarPredictor(new PredictionSettings { MaxPushMs = 250f });
+            predictor.OnState(State(1, Vec3.Zero, Vec3.Zero), 0, 0f);
+            predictor.Push(new Vec3(4f, 0f, 0f), 0f, bump: true, nowMs: 0);
+            Assert.True(predictor.UpdateDisplayPosition(250, 0f, 0f).ApproximatelyEquals(new Vec3(1f, 0f, 0f)));
+
+            Vec3 dropped = predictor.UpdateDisplayPosition(260, 0f, 0f);
+            Assert.Equal(Vec3.Zero, predictor.Velocity);
+            Assert.True(dropped.ApproximatelyEquals(new Vec3(1.04f, 0f, 0f)), $"no jump, got {dropped}");
+
+            Vec3 later = predictor.UpdateDisplayPosition(1260, 0f, 1f);
+            Assert.True(later.ApproximatelyEquals(Vec3.Zero, 0.01f), $"back where its phone has it, got {later}");
+        }
+
+        [Fact]
+        public void ABumpsTurnCarriesOnBetweenStates()
+        {
+            var predictor = new RemoteCarPredictor();
+            var turning = State(1, Vec3.Zero, Vec3.Zero);
+            turning.HeadingRadians = 1f;
+            turning.KnockYawRate = 2f;
+            predictor.OnState(turning, 0, 0f);
+
+            // Dying away as the car's own does (CarTuning.KnockYawDecay, 5/s): (1 - e^(-5t)) / 5 per rad/s.
+            static float Turned(float seconds) => (1f - MathF.Exp(-5f * seconds)) / 5f;
+            Assert.Equal(1f + 2f * Turned(0.1f), predictor.Heading(100, 0f), 4);
+
+            // A bump this phone gives it turns it from then too.
+            predictor.Push(Vec3.Zero, -1f, bump: true, nowMs: 100);
+            Assert.Equal(1f + 2f * Turned(0.2f) - Turned(0.1f), predictor.Heading(200, 0f), 4);
+        }
+
+        [Fact]
+        public void ASquashedCarTakesNoPush()
+        {
+            var predictor = new RemoteCarPredictor();
+            var squashed = State(1, Vec3.Zero, Vec3.Zero);
+            squashed.Flags = CarStateFlags.Squashed;
+            predictor.OnState(squashed, 0, 0f);
+
+            predictor.Push(new Vec3(5f, 0f, 0f), 1f, bump: true, nowMs: 0);
+            Assert.Equal(Vec3.Zero, predictor.Velocity);
+            Assert.Equal(0f, predictor.Heading(100, 0f));
+        }
+
+        [Fact]
+        public void ACarPutSomewhereElseLosesItsPush()
+        {
+            var predictor = new RemoteCarPredictor(new PredictionSettings { SnapDistance = 5f });
+            predictor.OnState(State(1, Vec3.Zero, Vec3.Zero), 0, 0f);
+            predictor.Push(new Vec3(5f, 0f, 0f), 0f, bump: true, nowMs: 0);
+
+            // Respawned, before its phone had seen the bump.
+            Assert.True(predictor.OnState(State(2, new Vec3(50f, 0f, 0f), Vec3.Zero), 33, 0f));
+            Assert.Equal(Vec3.Zero, predictor.Velocity);
+            Assert.True(predictor.UpdateDisplayPosition(133, 0f, 0f).ApproximatelyEquals(new Vec3(50f, 0f, 0f)));
         }
     }
 }

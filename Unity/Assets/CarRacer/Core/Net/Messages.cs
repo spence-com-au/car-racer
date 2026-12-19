@@ -155,6 +155,18 @@ namespace CarRacer.Core.Net
         public float HeadingRadians;
         public CarStateFlags Flags;
 
+        /// <summary>
+        /// How fast a bump is still turning the car (<see cref="Driving.CarState.KnockYawRate"/>), to turn it on
+        /// between states.
+        /// </summary>
+        public float KnockYawRate;
+
+        /// <summary>
+        /// How many pushes the car has taken, wrapping round: a phone showing it taking a push it gave it keeps doing
+        /// so until this goes up (<see cref="Physics.RemoteCarPredictor.Push"/>).
+        /// </summary>
+        public byte Pushes;
+
         public MessageType Type => MessageType.CarState;
 
         public void Write(NetWriter w)
@@ -166,6 +178,8 @@ namespace CarRacer.Core.Net
             w.WriteVec3(Velocity);
             w.WriteFloat(HeadingRadians);
             w.WriteUShort((ushort)Flags);
+            w.WriteFloat(KnockYawRate);
+            w.WriteByte(Pushes);
         }
 
         public static CarStateMessage Read(NetReader r) => new CarStateMessage
@@ -177,6 +191,8 @@ namespace CarRacer.Core.Net
             Velocity = r.ReadVec3(),
             HeadingRadians = r.ReadFloat(),
             Flags = (CarStateFlags)r.ReadUShort(),
+            KnockYawRate = r.ReadFloat(),
+            Pushes = r.ReadByte(),
         };
     }
 
