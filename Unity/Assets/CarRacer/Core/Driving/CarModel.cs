@@ -267,6 +267,9 @@ namespace CarRacer.Core.Driving
             state.Heading = Angles.WrapPositive(state.Heading + state.KnockYawRate * deltaSeconds);
             state.KnockYawRate *= MathF.Exp(-tuning.KnockYawDecay * deltaSeconds);
 
+            // A bump's slide wears off in the air or spun out too, so it can't outlast them and come back after.
+            state.SlideSpeed = Math.Max(0f, state.SlideSpeed - tuning.SlideDeceleration * deltaSeconds);
+
             if (state.SpinSecondsLeft > 0f)
             {
                 // Spun out: no control, the car turns on the spot of its slide and slows down.
@@ -306,7 +309,6 @@ namespace CarRacer.Core.Driving
             float gripped = sideSpeed * MathF.Exp(-grip * deltaSeconds);
 
             // A bump's slide goes on until the tyres catch up with it, however much they could grip.
-            state.SlideSpeed = Math.Max(0f, state.SlideSpeed - tuning.SlideDeceleration * deltaSeconds);
             float sliding = Math.Min(Math.Abs(sideSpeed), state.SlideSpeed);
             sideSpeed = Math.Sign(sideSpeed) * Math.Max(Math.Abs(gripped), sliding);
 

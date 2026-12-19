@@ -221,11 +221,10 @@ namespace CarRacer.Game.Driving
         }
 
         /// <summary>
-        /// Pushes the car (mass × Δv) and turns it <paramref name="spin"/> rad/s faster, clockwise from
-        /// above, e.g. a car-to-car bump. Applied at the start of the next physics step, before the
-        /// handling model. It breaks the tyres loose, so a slide sideways goes on until they catch up
-        /// (<see cref="CarModel.Shove"/>); grip then straightens the car up and its tyres take the turn
-        /// away.
+        /// Pushes the car (mass × Δv) and turns it <paramref name="spin"/> rad/s faster, clockwise from above, e.g. a
+        /// car-to-car bump. Applied at the start of the next physics step, before the handling model. It breaks the
+        /// tyres loose, so a slide sideways goes on until they catch up (<see cref="CarModel.Shove"/>); grip then
+        /// straightens the car up and its tyres take the turn away.
         /// </summary>
         public void AddImpulse(Vector3 impulse, float spin = 0f)
         {

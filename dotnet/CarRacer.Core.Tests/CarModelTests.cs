@@ -120,6 +120,17 @@ namespace CarRacer.Core.Tests
         }
 
         [Fact]
+        public void ASlideWearsOffWhileTheCarSpinsOut()
+        {
+            // An item hit pushes the car, then spins it out for longer than its slide lasts.
+            var s = CarModel.Shove(new CarState { Velocity = new Vec3(10f, 0f, 10f) });
+            s = CarModel.SpinOut(s, Tuning);
+            s = Run(s, default, Tuning.SpinOutSeconds + 0.1f);
+            Assert.False(s.SpunOut);
+            Assert.Equal(0f, s.SlideSpeed);
+        }
+
+        [Fact]
         public void ASlideStoppedShortStaysStopped()
         {
             // Shoved into a wall, which takes the slide away.
