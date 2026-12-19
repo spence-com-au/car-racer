@@ -125,7 +125,8 @@ jobs:
           fi
           sha=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${COMMIT:-${GITHUB_SHA}}" --jq .sha)
           if gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${TAG}" > /dev/null 2>&1; then
-            if [ -n "${COMMIT}" ] && [ "$(gh api "repos/${GITHUB_REPOSITORY}/commits/${TAG}" --jq .sha)" != "${sha}" ]; then
+            tagged=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${TAG}" --jq .sha)
+            if [ -n "${COMMIT}" ] && [ "${tagged}" != "${sha}" ]; then
               echo "::error::Tag ${TAG} already exists on another commit than ${COMMIT}."
               exit 1
             fi
