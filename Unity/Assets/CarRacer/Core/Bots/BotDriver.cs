@@ -144,7 +144,7 @@ namespace CarRacer.Core.Bots
             var target = ahead.Position + ahead.Right * wander;
             if (Pitting)
             {
-                target = PitLine(ahead);
+                target = _pits.Line(ahead, EdgeMargin);
             }
             else if (TryFindRamTarget(state, position, rivals, out var rival))
             {
@@ -174,16 +174,6 @@ namespace CarRacer.Core.Bots
             float along = _pits.Along(_trackDistance);
             float turnIn = Pitting ? PitLane.MouthLength : PitLane.MouthLength / 2f;
             return along <= turnIn || along >= _spline.Length - PitApproach;
-        }
-
-        /// <summary>
-        /// Where a pitting bot heads, beside <paramref name="road"/>: the lane's middle where it is open, and
-        /// <see cref="EdgeMargin"/> inside the road's edge where it isn't, easing between the two over the mouths.
-        /// </summary>
-        private Vec3 PitLine(TrackSample road)
-        {
-            float open = _pits.Open(road.Distance);
-            return _pits.Edge(road) + _pits.Across(road) * (open * PitLane.Width / 2f - (1f - open) * EdgeMargin);
         }
 
         /// <summary>The track's curvature over the distance the bot needs to brake in, in radians per metre.</summary>

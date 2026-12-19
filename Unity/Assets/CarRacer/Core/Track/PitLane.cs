@@ -140,6 +140,16 @@ namespace CarRacer.Core.Track
         public Vec3 Across(TrackSample road) => road.Right.Flattened.Normalized;
 
         /// <summary>
+        /// The line through the lane beside <paramref name="road"/>: the lane's middle where it is open, and
+        /// <paramref name="margin"/> inside the road's edge where it isn't, easing between the two over the mouths.
+        /// </summary>
+        public Vec3 Line(TrackSample road, float margin)
+        {
+            float open = Open(road.Distance);
+            return Edge(road) + Across(road) * (open * Width / 2f - (1f - open) * margin);
+        }
+
+        /// <summary>
         /// Whether a car whose sphere is centred at <paramref name="position"/> is in the lane or its box.
         /// </summary>
         public PitSpot Locate(Vec3 position)

@@ -106,6 +106,17 @@ namespace CarRacer.Core.Tests
             Assert.False(lane.Locate(Raised(lane.Edge(after) + lane.Across(after) * 3f)).InLane, "past the exit");
         }
 
+        [Fact]
+        public void TheLineThroughTheLaneRunsDownItsMiddleAndAMarginInsideTheRoadsEdgeBeyondIt()
+        {
+            var lane = Oval.PitLane;
+            var box = lane.Road(lane.BoxStart);
+            Assert.Equal(0f, Vec3.Distance(lane.CentreAt(box.Distance), lane.Line(box, 2f)), 3);
+
+            var before = Oval.Spline.SampleAtDistance(lane.Entry - 10f);
+            Assert.Equal(-2f, Vec3.Dot(lane.Line(before, 2f) - lane.Edge(before), lane.Across(before)), 3);
+        }
+
         [Theory]
         [MemberData(nameof(Tracks))]
         public void NowhereOnTheRoadIsInTheLane(int track)
@@ -496,11 +507,7 @@ namespace CarRacer.Core.Tests
                 _distance = _spline.FindNearestDistance(position, _distance);
                 float speed = Vec3.Dot(state.Velocity, state.Forward);
                 var ahead = _spline.SampleAtDistance(_distance.Value + Math.Max(4f, speed * LookSeconds));
-
-                // The lane's middle where it is open, easing to a bot's margin inside the road's edge where it isn't.
-                float open = _lane.Open(ahead.Distance);
-                float across = open * PitLane.Width / 2f - (1f - open) * BotDriver.EdgeMargin;
-                var aim = _lane.Edge(ahead) + _lane.Across(ahead) * across;
+                var aim = _lane.Line(ahead, BotDriver.EdgeMargin);
                 float turn = Angles.WrapSigned(Angles.Heading(aim - position) - state.Heading);
                 _steering.Enqueue(Math.Clamp(turn / BotDriver.FullLockAngle, -SteerLimit, SteerLimit));
                 float steer = _steering.Count > ReactSteps ? _steering.Dequeue() : 0f;
