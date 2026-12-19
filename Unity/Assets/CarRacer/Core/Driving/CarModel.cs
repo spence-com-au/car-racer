@@ -110,6 +110,12 @@ namespace CarRacer.Core.Driving
 
         /// <summary>A bump turning the car this fast (rad/s) breaks its tyres loose to drift grip; a gentler one loosens them in proportion.</summary>
         public float KnockLooseYawRate = 3f;
+
+        /// <summary>
+        /// How hard the tyres slow a car a bump sent sliding sideways (m/s², design doc §2.2): about three-quarters as
+        /// hard as its brakes stop it, as a tyre skidding sideways grips less than a rolling one.
+        /// </summary>
+        public float SlideDeceleration = 24f;
     }
 
     /// <summary>The handling state that persists between steps (and is sent over the network as flags).</summary>
@@ -138,6 +144,12 @@ namespace CarRacer.Core.Driving
         /// its steering; <see cref="CarTuning.KnockYawDecay"/> takes it away.
         /// </summary>
         public float KnockYawRate;
+
+        /// <summary>
+        /// How fast the car may still be sliding sideways from a bump (m/s, <see cref="CarModel.Shove"/>), falling at
+        /// <see cref="CarTuning.SlideDeceleration"/> to 0: its tyres take away no more of its slide than this leaves.
+        /// </summary>
+        public float SlideSpeed;
 
         public bool SpunOut => SpinSecondsLeft > 0f;
 
@@ -194,12 +206,12 @@ namespace CarRacer.Core.Driving
     }
 
     /// <summary>
-    /// Arcade handling for the sphere-based car (design doc §4). Each fixed physics step the Unity
-    /// layer feeds in the rigidbody's current horizontal velocity, applies the returned velocity
-    /// and heading, and leaves vertical motion to gravity. Velocity is read back every step, so
-    /// bumps and collisions change it naturally and grip then pulls the car straight again. A bump
-    /// off the car's middle also turns it (<see cref="CarState.KnockYawRate"/>), loosening its grip
-    /// while it swings, so it veers off its line unless the driver steers against it. A flat tyre
+    /// Arcade handling for the sphere-based car (design doc §4). Each fixed physics step the Unity layer feeds in the
+    /// rigidbody's current horizontal velocity, applies the returned velocity and heading, and leaves vertical motion
+    /// to gravity. Velocity is read back every step, so bumps and collisions change it naturally and grip then pulls
+    /// the car straight again. A bump breaks the tyres loose (<see cref="Shove"/>), so a car it sends sideways slides
+    /// on until they catch up. A bump off the car's middle also turns it (<see cref="CarState.KnockYawRate"/>),
+    /// loosening its grip while it swings, so it veers off its line unless the driver steers against it. A flat tyre
     /// (<see cref="PopTyre"/>) slows it further and pulls it towards the flat's side until it is good again.
     /// </summary>
     public static class CarModel
@@ -247,6 +259,7 @@ namespace CarRacer.Core.Driving
                 state.SquashSecondsLeft = Math.Max(0f, state.SquashSecondsLeft - deltaSeconds);
                 state.Velocity = Vec3.Zero;
                 state.KnockYawRate = 0f;
+                state.SlideSpeed = 0f;
                 return state;
             }
 
@@ -290,7 +303,12 @@ namespace CarRacer.Core.Driving
             float grip = state.Drifting ? tuning.DriftGrip : tuning.Grip;
             float loose = Math.Min(1f, Math.Abs(state.KnockYawRate) / tuning.KnockLooseYawRate);
             grip = Interpolation.Lerp(grip, Math.Min(grip, tuning.DriftGrip), loose);
-            sideSpeed *= MathF.Exp(-grip * deltaSeconds);
+            float gripped = sideSpeed * MathF.Exp(-grip * deltaSeconds);
+
+            // A bump's slide goes on until the tyres catch up with it, however much they could grip.
+            state.SlideSpeed = Math.Max(0f, state.SlideSpeed - tuning.SlideDeceleration * deltaSeconds);
+            float sliding = Math.Min(Math.Abs(sideSpeed), state.SlideSpeed);
+            sideSpeed = Math.Sign(sideSpeed) * Math.Max(Math.Abs(gripped), sliding);
 
             // Re-express the kept momentum along the new heading so the car carves rather than skids.
             Vec3 newForward = state.Forward;
@@ -397,6 +415,20 @@ namespace CarRacer.Core.Driving
             bool boosting = state.BoostSecondsLeft > 0f;
             state.BoostSpeed = boosting ? Math.Max(state.BoostSpeed, speed) : speed;
             state.BoostSecondsLeft = Math.Max(state.BoostSecondsLeft, seconds);
+            return state;
+        }
+
+        /// <summary>
+        /// A bump just changed the car's <see cref="CarState.Velocity"/> (design doc §2.2): its tyres break loose, so
+        /// it slides on sideways at the speed the bump left it, slowing at <see cref="CarTuning.SlideDeceleration"/>
+        /// until they grip again, rather than having the slide snatched away in a fraction of a second. A shove too
+        /// gentle to outrun the grip is gripped as before.
+        /// </summary>
+        public static CarState Shove(CarState state)
+        {
+            Vec3 forward = state.Forward;
+            float sideSpeed = Vec3.Dot(state.Velocity.Flattened, new Vec3(forward.Z, 0f, -forward.X));
+            state.SlideSpeed = Math.Max(state.SlideSpeed, Math.Abs(sideSpeed));
             return state;
         }
 

@@ -151,6 +151,7 @@ namespace CarRacer.Game.Driving
         private Transform _visual;
         private Vector3 _pendingImpulse;
         private float _pendingSpin;
+        private bool _shoved;
         private Vector3 _pendingShift;
         private CarState _state;
         private Vector3 _spawnPosition;
@@ -222,17 +223,20 @@ namespace CarRacer.Game.Driving
         /// <summary>
         /// Pushes the car (mass × Δv) and turns it <paramref name="spin"/> rad/s faster, clockwise from
         /// above, e.g. a car-to-car bump. Applied at the start of the next physics step, before the
-        /// handling model, so grip then straightens the car up and its tyres take the turn away.
+        /// handling model. It breaks the tyres loose, so a slide sideways goes on until they catch up
+        /// (<see cref="CarModel.Shove"/>); grip then straightens the car up and its tyres take the turn
+        /// away.
         /// </summary>
         public void AddImpulse(Vector3 impulse, float spin = 0f)
         {
             Lean(impulse, spin);
+            _shoved = true;
             Pushed?.Invoke(impulse / _body.mass);
         }
 
         /// <summary>
         /// Pushes and turns the car like <see cref="AddImpulse"/>, but as it leans on a car it is still touching after
-        /// a bump rather than bumps it: no <see cref="Pushed"/>, so no crunch or buzz.
+        /// a bump rather than bumps it: no <see cref="Pushed"/>, so no crunch or buzz, and its tyres keep their grip.
         /// </summary>
         public void Lean(Vector3 impulse, float spin)
         {
@@ -371,6 +375,7 @@ namespace CarRacer.Game.Driving
             _pendingImpulse = Vector3.zero;
             _pendingSpin = 0f;
             _pendingShift = Vector3.zero;
+            _shoved = false;
             _airSeconds = 0f;
             _body.position = _spawnPosition;
             transform.position = _spawnPosition;
@@ -418,6 +423,12 @@ namespace CarRacer.Game.Driving
             _state.Velocity = velocity.ToCore();
             _state.KnockYawRate += _pendingSpin;
             _pendingSpin = 0f;
+            if (_shoved)
+            {
+                _state = CarModel.Shove(_state);
+                _shoved = false;
+            }
+
             var before = _state;
             _state = CarModel.Step(
                 _state, LastInput, Grounded, Time.fixedDeltaTime, Tuning, Damage.PerformanceFactor, PitStop.SpeedLimit);

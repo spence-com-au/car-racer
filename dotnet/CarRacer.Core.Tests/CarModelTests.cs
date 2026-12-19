@@ -88,11 +88,45 @@ namespace CarRacer.Core.Tests
         [Fact]
         public void GripRemovesSidewaysSlide()
         {
-            // A sideways shove, e.g. from a bump, decays instead of persisting.
+            // A sideways slide, e.g. off a wall, decays instead of persisting.
             var s = new CarState { Velocity = new Vec3(8f, 0f, 10f) };
             s = Run(s, new CarInput(0f, 0f), 0.5f);
             Assert.InRange(s.Velocity.X, 0f, 0.1f);
             Assert.True(s.Velocity.Z > 5f, "forward momentum mostly kept");
+        }
+
+        [Fact]
+        public void ABumpsShoveSlidesOnUntilTheTyresCatchUp()
+        {
+            var sideways = new CarState { Velocity = new Vec3(15f, 0f, 10f) };
+            var gripped = Run(sideways, default, 0.2f);
+            var shoved = Run(CarModel.Shove(sideways), default, 0.2f);
+
+            Assert.True(gripped.Velocity.X < 2.5f, $"grip alone takes it down to {gripped.Velocity.X} m/s");
+            Assert.Equal(15f - Tuning.SlideDeceleration * 0.2f, shoved.Velocity.X, 2);
+
+            shoved = Run(shoved, default, 1f);
+            Assert.InRange(shoved.Velocity.X, 0f, 0.1f);
+            Assert.Equal(0f, shoved.SlideSpeed);
+        }
+
+        [Fact]
+        public void AGentleShoveIsGrippedAsBefore()
+        {
+            var sideways = new CarState { Velocity = new Vec3(2f, 0f, 10f) };
+            var gripped = Run(sideways, default, 0.5f);
+            var shoved = Run(CarModel.Shove(sideways), default, 0.5f);
+            Assert.Equal(gripped.Velocity.X, shoved.Velocity.X, 5);
+        }
+
+        [Fact]
+        public void ASlideStoppedShortStaysStopped()
+        {
+            // Shoved into a wall, which takes the slide away.
+            var s = CarModel.Shove(new CarState { Velocity = new Vec3(15f, 0f, 10f) });
+            s.Velocity = new Vec3(0f, 0f, 10f);
+            s = Run(s, default, 0.1f);
+            Assert.Equal(0f, s.Velocity.X);
         }
 
         [Fact]
