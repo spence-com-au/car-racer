@@ -95,9 +95,9 @@ Contact must feel instant and fair for both drivers, even though no single machi
 1. Cars never meet in the physics engine. Remote cars are shown at their predicted positions **with no PhysX collider**,
    so they never act as immovable walls, and the cars a phone simulates (the host's own and its bots) are on a layer
    that doesn't collide with itself (`CarController.Layer`). Each physics step, a `BumpMonitor` per simulated car checks
-   it against every other car, each a **2.6 × 1.4 m rectangle** on the ground plane turned to its heading
-   (`BumpResolver.HalfLength` and `HalfWidth`, a little larger than the drawn bodies). Cars step after the monitors, so
-   both cars of a pair one phone simulates are judged on the velocities they met at.
+   it against every other car, each a rectangle on the ground plane turned to its heading and a little larger than its
+   drawn body (`CarModel.Footprint`): **2.6 × 1.4 m** for every garage car, and a silly vehicle's own size (§11). Cars
+   step after the monitors, so both cars of a pair one phone simulates are judged on the velocities they met at.
 2. When a monitor detects contact between **its car** and another, it calls `BumpResolver.Resolve(self, other)` and
    applies the result **only to its car**. The formula is antisymmetric on the ground plane, so the other car's monitor,
    on its own phone or the same one, computes the equal and opposite push for that car from its own view. In the common
@@ -106,13 +106,16 @@ Contact must feel instant and fair for both drivers, even though no single machi
      most recently), and the contact point is halfway into the overlap of the two cars' edges there.
    - **Push:** a rigid-body impulse at that point: (1 + restitution) × the cars' centres' approach speed along the face
      × exaggeration (arcade), divided by the sum of each car's 1/m and how hard it is to turn about that point, then
-     clamped between a minimum and a maximum × reduced mass, plus a small equal upward "pop".
-   - **Turn:** the push also turns each car by arm × push ÷ (mass × `BumpSettings.YawInertia`), at most
-     `BumpSettings.MaxSpin` (5 rad/s), so the two turns keep angular momentum. Running into one corner of a car's tail
-     slews it away from that side, shoving its tail sideways swings its nose toward the shove, and a square hit turns
-     neither car. The turn goes into `CarState.KnockYawRate`, which turns the car's heading but not its momentum, so it
-     slides off its line; it dies away (`CarTuning.KnockYawDecay`) and loosens the tyres toward drift grip while it
-     lasts (`CarTuning.KnockLooseYawRate`), so the driver can catch it with the steering.
+     clamped between a minimum and a maximum × reduced mass, plus a small equal upward "pop". m is each car's weight
+     (§11), which every phone knows, with each car's footprint, from the roster and the event's rules, so both size the
+     bump alike.
+   - **Turn:** the push also turns each car by arm × push ÷ (mass × `BumpSettings.YawInertia` ×
+     `Footprint.TurnResistance`, which is 1 for a garage car and grows with the square of a bigger footprint's size), at
+     most `BumpSettings.MaxSpin` (5 rad/s), so the two turns keep angular momentum. Running into one corner of a car's
+     tail slews it away from that side, shoving its tail sideways swings its nose toward the shove, and a square hit
+     turns neither car. The turn goes into `CarState.KnockYawRate`, which turns the car's heading but not its momentum,
+     so it slides off its line; it dies away (`CarTuning.KnockYawDecay`) and loosens the tyres toward drift grip while
+     it lasts (`CarTuning.KnockLooseYawRate`), so the driver can catch it with the steering.
 3. **Fallback:** if A detects contact that B might miss because of timing, A sends `HitMessage` with the push and turn
    for B (the turn since protocol 32); only a car on another phone needs one. B applies it unless it already handled
    contact with A in the last **100 ms** (`HitDeduplicator`), so contacts are neither missed nor doubled. B clamps the
@@ -260,7 +263,8 @@ performance readout.
 - **Car stats** (`CarStats`): each garage body has a 1–5 rating for top speed, steering and acceleration, and every
   body's three add up to 9, so each trades one strength for another and none is better overall. A 3 is the base tuning;
   each step either side changes top speed by 4%, turn rate by 7% and acceleration by 10%, so the extremes are about ±8%
-  top speed, ±14% turn rate and ±20% acceleration. Mass, grip, drifting and boosts are the same for every car. The
+  top speed, ±14% turn rate and ±20% acceleration. Mass, grip, drifting and boosts are the same for every garage body;
+  only the silly vehicles (§11) weigh more or less, and with car stats off they weigh the same as everyone too. The
   ratings are applied where the car is simulated (its owner's phone, or the host for a bot), including when a car
   changes body in the lobby, and shown as bars in the garage and the lobby's car picker.
 
@@ -598,14 +602,32 @@ looks like an item box), **Seeker** (hunts the leader) and **Nails** (a dropped 
    claims; with car stats off every car drives like the balanced 3/3/3 and goes back to its body's ratings in the lobby.
    Battle always has items, so its Items button reads "Items: always". Under them, on a row of their own, are the
    **silly** rules, each off until the host turns it on: **Ramps** puts jumps and boost pads on the tracks (§13; races
-   only, protocol 30), and **Gorillas** puts gorillas beside them that smash hammers down on the road (§13; races only,
-   protocol 31). While the next event has a silly rule on, the lobby has it out too, so everyone can try it before the
+   only, protocol 30), **Gorillas** puts gorillas beside them that smash hammers down on the road (§13; races only,
+   protocol 31) and **Vehicles** swaps every car for a silly vehicle (every mode but Monster Jam, whose cars are trucks;
+   protocol 33). While the next event has a silly rule on, the lobby has it out too, so everyone can try it before the
    countdown. During a race the corner shows what's off and what's silly ("Rules: no damage, equal cars. Silly: ramps,
    gorillas"). **The host decides**, but guests can vote for the track: a "Vote for a track" button steps through the
    tracks and back to no vote (`VoteTrackMessage`), every lobby shows the count ("Votes: Canyon 2 · Oval 1",
    `TrackVotes`), and the host gets a "Go with it" button when the most-voted track isn't their pick. A tie never
    overrides the host's pick. Votes go in the roster (protocol 17) and are cleared when the lobby reopens after an
    event.
+   - **Silly vehicles** (`SillyVehicles`): a golf buggy, an army tank, a semi trailer, a toilet and a bus, each painted
+     in its player's colour. Which one a car gets is dealt from its player id and garage body (`SillyVehicles.For`), so
+     every phone draws the same with nothing more on the wire, players on the same body get different vehicles (bar a
+     sixth, who matches the first, as there are five), and changing car in the lobby changes vehicle; the "Your car"
+     panel names the vehicle. Each has handling ratings adding up to 9 like a garage body's (buggy: slow, sharp
+     steering; tank: quick off the line; semi: fastest, steers worst; toilet: turns well but slow off the line; bus:
+     fast but steers heavily) and a weight, the mass of its physics sphere: the buggy 0.6, the toilet 1.2, the semi 2,
+     the bus 2.5, the tank 3. Weight divides every push a car takes, from a bump or a blast, and the damage, crunch and
+     buzz a bump gives, so the tank shoves the buggy aside and barely notices. Each phone applies the weight of the cars
+     it simulates (its own, and the host its bots') and sizes every bump by both cars' weights (§2.2), so two tanks
+     bounce apart as hard as two garage cars. They are built in code from boxes and cylinders (`CarModel.Build`), each
+     face one flat cell of the cars' palette, at their own sizes rather than the garage's common length: the semi is
+     over 5 m long, but none is taller than 1.7 m, so the chase camera sees the road over it. The tank, semi and bus
+     bump with footprints their own size (§2.2), the tank's round its hull but not its thin gun barrel, and a bigger
+     footprint is harder to turn as well as a heavier one. The buggy and the toilet are near enough a garage car's size
+     to share its footprint. Walls still meet every car's same 0.6 m physics sphere, so a long vehicle's nose or tail
+     can reach into a wall on a tight bend: accepted, as it only looks wrong for a moment.
 5. Guests tap **Ready**; the host taps **Start** to begin a synced countdown.
 6. After an event: results, then **back to the same lobby** for a one-tap rematch.
 
@@ -777,7 +799,7 @@ looks like an item box), **Seeker** (hunts the leader) and **Nails** (a dropped 
 | **M17: More tracks and cars**                 | Six more Car Kit bodies (sedan, SUV, taxi, pickup, delivery truck and a kart), each with its own handling (protocol 23); three more tracks, Dune Jumps, Carousel Ring and Ridge Run, each with its own tune and in both cups (protocol 24).                                                                           |
 | **M18: Monster Jam**                          | A fourth event type: monster trucks in a stunt stadium with ramps, scoring air time and crushes. Rules, scoring, messages (protocol 25), the truck model and bots; the stadium, truck handling and looks, stunt reporting, HUD and lobby.                                                                             |
 | **M19: TV viewer**                            | Cast the room to a Chromecast from a Linux server: a 2D broadcast view drawn on the server and streamed with ffmpeg to the Default Media Receiver, a Cast to TV button for the room leader, and optional TV music.                                                                                                    |
-| **M20: Silly settings**                       | Ramps and boost pads on the tracks (protocol 30) and gorillas that smash hammers down on the road (protocol 31), each silly setting a toggle of its own in the host's rules.                                                                                                                                          |
+| **M20: Silly settings**                       | Ramps and boost pads on the tracks (protocol 30), gorillas that smash hammers down on the road (protocol 31) and silly vehicles for cars (protocol 33), each silly setting a toggle of its own in the host's rules.                                                                                                   |
 | Later                                         | A custom Cast receiver drawing the viewer on the TV.                                                                                                                                                                                                                                                                  |
 
 Not planned: internet play, accounts, analytics, host migration, publishing to Google Play (releases go to GitHub

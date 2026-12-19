@@ -36,7 +36,8 @@ namespace CarRacer.Game.Net
         private readonly Dictionary<byte, RemoteCar> _remotes = new Dictionary<byte, RemoteCar>();
 
         /// <summary>The body and colour each car was last built with, and whether as a truck, to notice a change of car or of event.</summary>
-        private readonly Dictionary<byte, (byte Body, byte Colour, bool Truck)> _looks = new Dictionary<byte, (byte, byte, bool)>();
+        private readonly Dictionary<byte, (CarModel Body, byte Colour, bool Truck)> _looks =
+            new Dictionary<byte, (CarModel, byte, bool)>();
         private readonly HashSet<byte> _inRoster = new HashSet<byte>();
         private readonly List<byte> _gone = new List<byte>();
         private readonly BumpSettings _bumpSettings = new BumpSettings();
@@ -371,20 +372,20 @@ namespace CarRacer.Game.Net
             {
                 if (pair.Value.HasState)
                 {
-                    _others.Add(new OtherCar(pair.Key, pair.Value.transform.position.ToCore(), pair.Value.Velocity.ToCore(), pair.Value.HeadingRadians));
+                    _others.Add(Seen(pair.Key, pair.Value));
                 }
             }
 
             var own = _screen.Car;
             if (own != null && own != car)
             {
-                _others.Add(new OtherCar(_me, own.BodyPosition.ToCore(), own.BodyVelocity.ToCore(), own.State.Heading));
+                _others.Add(new OtherCar(_me, own.BumpBody));
             }
 
             _botCars?.AddCarsBesides(car, _others);
             _bumps.Clear();
             _bumped.Clear();
-            monitor.Step(playerId, car.BodyPosition.ToCore(), car.BodyVelocity.ToCore(), car.State.Heading, _others, NetworkSession.NowMs, _bumps);
+            monitor.Step(playerId, car.BumpBody, _others, NetworkSession.NowMs, _bumps);
             foreach (var bump in _bumps)
             {
                 car.AddImpulse(bump.Self.Impulse.ToUnity(), bump.Self.Spin);
@@ -404,6 +405,21 @@ namespace CarRacer.Game.Net
             }
 
             return _bumped;
+        }
+
+        /// <summary>
+        /// Another phone's car where this phone predicts it, as its own phone simulates it: with the footprint of the
+        /// body the roster gives it, and its weight, or a garage car's with car stats off for the event (design doc
+        /// §11).
+        /// </summary>
+        private OtherCar Seen(byte playerId, RemoteCar remote)
+        {
+            var body = _looks.TryGetValue(playerId, out var look) ? look.Body : CarModels.Race;
+            var race = _session.Race;
+            bool carStats = race == null || race.Rules.CarStatsIn(race.Phase);
+            return new OtherCar(
+                playerId, remote.transform.position.ToCore(), remote.Velocity.ToCore(), remote.HeadingRadians,
+                carStats ? body.Weight : BumpMonitor.CarMass, body.Footprint);
         }
 
         private bool ScoringStunts => _session.Race != null && _session.Race.Mode == GameMode.Monster && _session.Race.Phase == RacePhase.Racing;
@@ -562,11 +578,13 @@ namespace CarRacer.Game.Net
         {
             var race = _session.Race;
             bool truck = race != null && EventCars.AreTrucks(race.Mode, race.Phase);
+            bool silly = race != null
+                && EventCars.SillyVehiclesOut(race.Mode, race.Phase, race.Rules, _session.Settings.Rules);
             foreach (var player in _session.Players)
             {
-                var look = (player.BodyIndex, player.ColourIndex, truck);
+                var body = SillyVehicles.BodyFor(player.PlayerId, player.BodyIndex, silly);
+                var look = (body, player.ColourIndex, truck);
                 var colour = CarColours.ForIndex(player.ColourIndex);
-                var body = CarModels.ForIndex(player.BodyIndex);
                 bool restyled = _looks.TryGetValue(player.PlayerId, out var had) && had != look;
                 if (player.PlayerId == _me)
                 {

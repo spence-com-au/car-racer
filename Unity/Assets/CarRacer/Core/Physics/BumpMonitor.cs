@@ -13,13 +13,42 @@ namespace CarRacer.Core.Physics
         public Vec3 Velocity;
         public float Heading;
 
-        public OtherCar(byte playerId, Vec3 position, Vec3 velocity, float heading = 0f)
+        /// <summary>
+        /// What it weighs where it is simulated (<see cref="Art.CarModel.Weight"/>, or
+        /// <see cref="BumpMonitor.CarMass"/> with car stats off), which every phone knows from the roster and the
+        /// event's rules.
+        /// </summary>
+        public float Mass;
+
+        /// <summary>
+        /// Its body's outline for bumps (<see cref="Art.CarModel.Footprint"/>), also known from the roster.
+        /// </summary>
+        public Footprint Footprint;
+
+        public OtherCar(
+            byte playerId,
+            Vec3 position,
+            Vec3 velocity,
+            float heading = 0f,
+            float mass = BumpMonitor.CarMass,
+            Footprint? footprint = null)
         {
             PlayerId = playerId;
             Position = position;
             Velocity = velocity;
             Heading = heading;
+            Mass = mass;
+            Footprint = footprint ?? Footprint.Car;
         }
+
+        /// <summary><paramref name="playerId"/>'s car as <paramref name="body"/> has it.</summary>
+        public OtherCar(byte playerId, CarBody body)
+            : this(playerId, body.Position, body.Velocity, body.Heading, body.Mass, body.Footprint)
+        {
+        }
+
+        /// <summary>The car as <see cref="BumpResolver"/> takes it.</summary>
+        public CarBody Body => new CarBody(Position, Velocity, Mass, Heading, Footprint);
     }
 
     /// <summary>A bump this phone's car takes: push and turn itself by <see cref="Self"/>, and tell the other phone with <see cref="Fallback"/>.</summary>
@@ -41,12 +70,13 @@ namespace CarRacer.Core.Physics
     /// </summary>
     public sealed class BumpMonitor
     {
-        /// <summary>All cars have the same mass: car stats change handling, not mass (design doc §4).</summary>
+        /// <summary>A garage car's mass: only the silly vehicles weigh more or less (design doc §11).</summary>
         public const float CarMass = 1f;
 
         /// <summary>
-        /// Reduced mass of two cars in a bump, which <see cref="BumpResolver"/> clamps per unit of: half a car's, since
-        /// all weigh the same.
+        /// Reduced mass of two garage cars in a bump: half a car's. A car measures how hard a bump was, for its damage,
+        /// crunch and haptic pulse, per unit of this, after scaling the push to its own mass, so a heavy car is jolted
+        /// as much less as it is moved less.
         /// </summary>
         public const float ReducedMass = CarMass / 2f;
 
@@ -69,8 +99,11 @@ namespace CarRacer.Core.Physics
         private readonly BumpSettings _settings;
         private readonly HitDeduplicator _dedupe = new HitDeduplicator();
 
-        /// <summary>The other cars within <see cref="FallbackReach"/> at the last <see cref="Step"/>.</summary>
-        private readonly HashSet<byte> _withinReach = new HashSet<byte>();
+        /// <summary>
+        /// The other cars within <see cref="FallbackReach"/> at the last <see cref="Step"/>, each with the reduced mass
+        /// of it and this car, which a bump between them is clamped per unit of.
+        /// </summary>
+        private readonly Dictionary<byte, float> _withinReach = new Dictionary<byte, float>();
 
         /// <summary>When this car last took a fallback bump from each other car.</summary>
         private readonly Dictionary<byte, long> _lastFallbackMs = new Dictionary<byte, long>();
@@ -81,21 +114,20 @@ namespace CarRacer.Core.Physics
         }
 
         /// <summary>
-        /// Checks this car against the others, noting which are near enough for <see cref="OnHit"/> to take their
-        /// fallback bumps; appends a <see cref="Bump"/> for each new contact.
+        /// Checks this car, <paramref name="self"/>, against the others, noting which are near enough for
+        /// <see cref="OnHit"/> to take their fallback bumps; appends a <see cref="Bump"/> for each new contact.
         /// </summary>
-        public void Step(byte selfId, Vec3 selfPosition, Vec3 selfVelocity, float selfHeading, IReadOnlyList<OtherCar> others, long nowMs, List<Bump> bumps)
+        public void Step(byte selfId, CarBody self, IReadOnlyList<OtherCar> others, long nowMs, List<Bump> bumps)
         {
-            var self = new CarBody(selfPosition, selfVelocity, CarMass, selfHeading);
             _withinReach.Clear();
             foreach (var otherCar in others)
             {
-                if (Vec3.WithinFlat(otherCar.Position, selfPosition, FallbackReach))
+                var other = otherCar.Body;
+                if (Vec3.WithinFlat(otherCar.Position, self.Position, FallbackReach))
                 {
-                    _withinReach.Add(otherCar.PlayerId);
+                    _withinReach[otherCar.PlayerId] = BumpResolver.ReducedMass(self, other);
                 }
 
-                var other = new CarBody(otherCar.Position, otherCar.Velocity, CarMass, otherCar.Heading);
                 var response = BumpResolver.Resolve(self, other, _settings);
                 if (response.Impulse == Vec3.Zero || !_dedupe.TryApplyLocalContact(otherCar.PlayerId, nowMs))
                 {
@@ -145,19 +177,22 @@ namespace CarRacer.Core.Physics
             // contact from applying it.
             bool tooSoon = _lastFallbackMs.TryGetValue(hit.AttackerId, out long last)
                 && nowMs - last < FallbackCooldownMs;
-            if (tooSoon || !_withinReach.Contains(hit.AttackerId) || !_dedupe.TryApplyRemoteHit(hit.AttackerId, nowMs))
+            if (tooSoon
+                || !_withinReach.TryGetValue(hit.AttackerId, out float reducedMass)
+                || !_dedupe.TryApplyRemoteHit(hit.AttackerId, nowMs))
             {
                 return false;
             }
 
             _lastFallbackMs[hit.AttackerId] = nowMs;
-            response = new BumpResponse(LimitBump(hit.Impulse), Math.Clamp(hit.Spin, -_settings.MaxSpin, _settings.MaxSpin));
+            float spin = Math.Clamp(hit.Spin, -_settings.MaxSpin, _settings.MaxSpin);
+            response = new BumpResponse(LimitBump(hit.Impulse, reducedMass), spin);
             return true;
         }
 
-        private Vec3 LimitBump(Vec3 impulse)
+        private Vec3 LimitBump(Vec3 impulse, float reducedMass)
         {
-            float maxHorizontal = _settings.MaxImpulsePerMass * ReducedMass;
+            float maxHorizontal = _settings.MaxImpulsePerMass * reducedMass;
             Vec3 horizontal = impulse.Flattened;
             if (horizontal.Length > maxHorizontal)
             {

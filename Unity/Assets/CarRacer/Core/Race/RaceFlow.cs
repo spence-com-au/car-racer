@@ -701,6 +701,14 @@ namespace CarRacer.Core.Race
         public static bool GorillasOut(GameMode mode, RacePhase phase, EventRules rules, EventRules next) =>
             TrackExtraOut(mode, phase, rules.Gorillas, next.Gorillas);
 
+        /// <summary>
+        /// Whether the cars are silly vehicles (design doc §11) in <paramref name="phase"/> of a
+        /// <paramref name="mode"/> event, as <see cref="RampsAndBoostsOut"/> for ramps, but in any event but Monster
+        /// Jam, whose cars are trucks.
+        /// </summary>
+        public static bool SillyVehiclesOut(GameMode mode, RacePhase phase, EventRules rules, EventRules next) =>
+            phase == RacePhase.Lobby ? next.SillyVehicles : mode != GameMode.Monster && rules.SillyVehicles;
+
         private static bool TrackExtraOut(GameMode mode, RacePhase phase, bool now, bool next) =>
             phase == RacePhase.Lobby ? next : mode == GameMode.Race && now;
 

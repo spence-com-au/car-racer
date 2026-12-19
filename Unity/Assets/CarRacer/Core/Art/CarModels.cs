@@ -1,24 +1,54 @@
+using System;
 using CarRacer.Core.Driving;
+using CarRacer.Core.Physics;
 
 namespace CarRacer.Core.Art
 {
     /// <summary>
-    /// A Kenney Car Kit body (design doc §13): its file, the strip of the shared palette its paint
-    /// uses, and how it handles (design doc §4).
+    /// A car body (design doc §13): a Kenney Car Kit file or a model built in code, the strip of the shared palette its
+    /// paint uses, and how it handles (design doc §4).
     /// </summary>
     public sealed class CarModel
     {
-        public CarModel(string name, UvRect paint, float scale, CarStats stats, string displayName = null)
+        public CarModel(
+            string name,
+            UvRect paint,
+            float scale,
+            CarStats stats,
+            string displayName = null,
+            Func<ObjModel> build = null,
+            float weight = 1f,
+            Footprint? footprint = null)
         {
             Name = name;
             Paint = paint;
             Scale = scale;
             Stats = stats;
             Title = displayName;
+            Build = build;
+            Weight = weight;
+            Footprint = footprint ?? Footprint.Car;
         }
 
-        /// <summary>The model's file in <c>Resources/Models</c>, without <c>.obj.bytes</c>.</summary>
+        /// <summary>
+        /// The model's file in <c>Resources/Models</c>, without <c>.obj.bytes</c>; or, for one built in code, its name.
+        /// </summary>
         public string Name { get; }
+
+        /// <summary>Makes the model in code, palette UVs and all, rather than from a file; null for a file's.</summary>
+        public Func<ObjModel> Build { get; }
+
+        /// <summary>
+        /// The car's mass, in garage cars: a heavier one is pushed and damaged less by the same bump or blast. Every
+        /// garage body weighs 1; only the silly vehicles differ (design doc §11).
+        /// </summary>
+        public float Weight { get; }
+
+        /// <summary>
+        /// Its outline for bumps, a little larger than the drawn body: every garage body's is the same, as they are
+        /// drawn the same length; a silly vehicle's fits its own size (design doc §11).
+        /// </summary>
+        public Footprint Footprint { get; }
 
         /// <summary>What the garage calls it, when that isn't just its file name spaced out.</summary>
         public string Title { get; }
