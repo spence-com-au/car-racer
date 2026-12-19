@@ -41,9 +41,11 @@ namespace CarRacer.Game.Bots
             public ArenaBotDriver ArenaDriver;
             public MonsterBotDriver MonsterDriver;
 
-            /// <summary>Whether the car is drawn as a monster truck now.</summary>
+            /// <summary>
+            /// The body the car is drawn with now (its garage body or a silly vehicle), and whether as a monster truck.
+            /// </summary>
+            public Core.Art.CarModel Body;
             public bool Truck;
-            public bool WasSpunOut;
             public BotSkill Skill;
             public CheckpointDetector Detector;
 
@@ -128,7 +130,7 @@ namespace CarRacer.Game.Bots
             {
                 if (bot.Car != car)
                 {
-                    others.Add(new OtherCar(bot.PlayerId, bot.Car.BodyPosition.ToCore(), bot.Car.BodyVelocity.ToCore(), bot.Car.State.Heading));
+                    others.Add(new OtherCar(bot.PlayerId, bot.Car.BumpBody));
                 }
             }
         }
@@ -202,14 +204,9 @@ namespace CarRacer.Game.Bots
             }
         }
 
-        /// <summary>Reports a bot's spin-outs (they cost a Battle life) and takes its controls away once it is out of an arena event.</summary>
+        /// <summary>Takes a bot's controls away once it is out of an arena event.</summary>
         private static void FollowArenaState(Bot bot, HostRace race)
         {
-            if (EventCars.SpinOutStarted(bot.Car.State.SpunOut, ref bot.WasSpunOut))
-            {
-                race.ReportSpinOut(bot.PlayerId);
-            }
-
             bot.Car.InputLocked = ArenaStandings.IsOut(race, bot.PlayerId);
         }
 
@@ -310,9 +307,16 @@ namespace CarRacer.Game.Bots
 
         private void OnBotHit(HitMessage hit)
         {
-            if (_bots.TryGetValue(hit.TargetId, out var bot))
+            if (!_bots.TryGetValue(hit.TargetId, out var bot))
             {
-                NetworkedCars.TakeHit(bot.Car, bot.Shield, bot.Bumps, bot.PlayerId, hit);
+                return;
+            }
+
+            // An item hit that lands costs a Battle life.
+            bool landed = NetworkedCars.TakeHit(bot.Car, bot.Shield, bot.Bumps, bot.PlayerId, hit);
+            if (landed && _session.Race is HostRace race)
+            {
+                race.ReportItemHit(bot.PlayerId);
             }
         }
 
@@ -398,60 +402,57 @@ namespace CarRacer.Game.Bots
         {
             var race = _session.Race;
 
-            // Monster Jam's trucks for the event, back to cars for the lobby (this resets the handling, so it comes first).
-            DressAsTruck(bot, EventCars.AreTrucks(race.Mode, race.Phase));
+            // Monster Jam's trucks or the silly vehicles for the event (this resets the handling, so it comes first).
+            Dress(bot);
             bot.Car.InputLocked = race.Phase != RacePhase.Racing;
             bot.Car.DamageEnabled = race.Rules.DamageIn(race.Mode, race.Phase);
             bot.Car.UseBodyStats(race.Rules.CarStatsIn(race.Phase));
         }
 
-        /// <summary>Draws the bot's car as a monster truck (or back as a car) and gives it the truck's handling.</summary>
-        private void DressAsTruck(Bot bot, bool truck)
+        /// <summary>
+        /// Draws the bot's car as the event has it: its garage body, or the silly vehicle dealt it, and as a monster
+        /// truck through Monster Jam, with the handling that goes with it. True if that changed the car.
+        /// </summary>
+        private bool Dress(Bot bot)
         {
+            var race = _session.Race;
+            bool truck = EventCars.AreTrucks(race.Mode, race.Phase);
+            bool silly = EventCars.SillyVehiclesOut(race.Mode, race.Phase, race.Rules, _session.Settings.Rules);
+            var body = SillyVehicles.BodyFor(bot.PlayerId, bot.BodyIndex, silly);
             bot.Car.MonsterTruck = truck;
-            if (bot.Truck == truck)
+            if (body == bot.Body && truck == bot.Truck)
             {
-                return;
+                return false;
             }
 
-            var player = FindPlayer(bot.PlayerId);
-            CarFactory.ReplaceBody(bot.Car.gameObject, bot.Colour, CarModels.ForIndex(player.BodyIndex), truck);
+            CarFactory.ReplaceBody(bot.Car.gameObject, bot.Colour, body, truck);
+            bot.Body = body;
             bot.Truck = truck;
+            return true;
         }
 
         /// <summary>
-        /// Repaints a bot's car if its roster entry has another body or colour. A cup moves on to its
-        /// next event within one frame, removing its bots and adding new ones, and
-        /// <c>LobbyRoster.AddBot</c> takes the lowest free id, so a new bot can arrive under the id of a
+        /// Redraws a bot's car if its roster entry has another body or colour, or the host turned the silly vehicles on
+        /// or off in the lobby. A cup moves on to its next event within one frame, removing its bots and adding new
+        /// ones, and <c>LobbyRoster.AddBot</c> takes the lowest free id, so a new bot can arrive under the id of a
         /// guest who left mid-event and whose car a bot was driving.
         /// </summary>
         private void Restyle(Bot bot, RosterEntry player)
         {
-            if (player.BodyIndex == bot.BodyIndex && player.ColourIndex == bot.ColourIndex)
+            if (player.ColourIndex != bot.ColourIndex)
             {
-                return;
+                bot.ColourIndex = player.ColourIndex;
+                bot.Colour = CarColours.ForIndex(player.ColourIndex);
+                bot.Body = null;
             }
 
             bot.BodyIndex = player.BodyIndex;
-            bot.ColourIndex = player.ColourIndex;
-            bot.Colour = CarColours.ForIndex(player.ColourIndex);
-            CarFactory.ReplaceBody(bot.Car.gameObject, bot.Colour, CarModels.ForIndex(player.BodyIndex), bot.Truck);
 
             // Replacing the body resets the handling to the body's own, so the event's rules go back on after it.
-            FollowEvent(bot);
-        }
-
-        private RosterEntry FindPlayer(byte playerId)
-        {
-            foreach (var player in _session.Players)
+            if (Dress(bot))
             {
-                if (player.PlayerId == playerId)
-                {
-                    return player;
-                }
+                FollowEvent(bot);
             }
-
-            return default;
         }
 
         private void LineUp(Bot bot, GameMode mode)
@@ -464,7 +465,6 @@ namespace CarRacer.Game.Bots
             }
 
             _screen.PlaceAtStart(bot.Car, _session.Race.GridSlotOf(bot.PlayerId), mode);
-            bot.WasSpunOut = false;
             bot.Detector.Reset();
             bot.Driver.Reset();
             bot.Shield.Clear();
@@ -499,6 +499,7 @@ namespace CarRacer.Game.Bots
                         BodyIndex = player.BodyIndex,
                         ColourIndex = player.ColourIndex,
                         Colour = colour,
+                        Body = CarModels.ForIndex(player.BodyIndex),
                         Car = car,
                         Skill = skill,
                         Driver = new BotDriver(_screen.Track.Spline, skill, car.Tuning, player.PlayerId),

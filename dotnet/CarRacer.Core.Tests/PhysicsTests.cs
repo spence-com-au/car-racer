@@ -166,6 +166,39 @@ namespace CarRacer.Core.Tests
         }
 
         [Fact]
+        public void ALongVehicleIsTouchedAsFarOutAsItsFootprint()
+        {
+            var bus = new CarBody(Vec3.Zero, Vec3.Zero, footprint: new Footprint(2.65f, 0.9f));
+            var car = new CarBody(Vec3.Zero, Vec3.Zero);
+
+            // 3.9 m behind and 2.1 m beside: clear of a car, but touching the bus's tail and its side.
+            var behind = new CarBody(new Vec3(0f, 0f, -3.9f), new Vec3(0f, 0f, 5f));
+            var beside = new CarBody(new Vec3(2.1f, 0f, 1f), new Vec3(-5f, 0f, 0f), heading: MathF.PI / 2f);
+            Assert.False(BumpResolver.AreTouching(car, behind));
+            Assert.False(BumpResolver.AreTouching(car, beside));
+            Assert.True(BumpResolver.Resolve(bus, behind, Settings).Impulse.Z > 0f);
+            Assert.True(BumpResolver.Resolve(bus, beside, Settings).Impulse.X < 0f);
+        }
+
+        [Fact]
+        public void ALongerVehicleTurnsLessFromTheSameHitOnOneCornerOfItsTail()
+        {
+            float SpinOf(Footprint footprint)
+            {
+                var target = new CarBody(Vec3.Zero, Vec3.Zero, footprint: footprint);
+                float touching = footprint.HalfLength + Footprint.Car.HalfLength - 0.1f;
+                var hitter = new CarBody(new Vec3(0.6f, 0f, -touching), new Vec3(0f, 0f, 5f));
+                return BumpResolver.Resolve(target, hitter, Settings).Spin;
+            }
+
+            // As long as a bus but no wider, so the hit lands as far from its middle line.
+            float car = SpinOf(Footprint.Car);
+            float bus = SpinOf(new Footprint(2.65f, Footprint.Car.HalfWidth));
+            Assert.True(car < 0f, $"the car turned left, by {-car} rad/s");
+            Assert.InRange(bus, car / 2f, 0f);
+        }
+
+        [Fact]
         public void RunningIntoOneCornerOfACarsTailTurnsItAwayFromThatSide()
         {
             // The car behind is half a car to the right: its nose catches the right of the tail ahead.

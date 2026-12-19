@@ -78,7 +78,8 @@ namespace CarRacer.Game.Net
             ShieldRing.Show(_shieldRing, (latest.Flags & CarStateFlags.Shielded) != 0);
             _smoke.Level = DamageFlags.SmokeLevel(latest.Flags);
             _driftYaw = Mathf.Lerp(_driftYaw, targetDrift, blend);
-            _visual.rotation = Quaternion.Euler(0f, _headingDegrees + _driftYaw, 0f);
+            float roll = FlatTyreLook.Roll(CarFlags.FlatSide(latest.Flags));
+            _visual.rotation = Quaternion.Euler(0f, _headingDegrees + _driftYaw, roll);
             bool squashed = (latest.Flags & CarStateFlags.Squashed) != 0;
             _visual.localScale = SquashLook.Scale(squashed, ref _flatness, deltaSeconds);
         }

@@ -8,11 +8,11 @@ using UnityEngine;
 namespace CarRacer.Game.Items
 {
     /// <summary>
-    /// Shows what items leave on the track (design doc §8): a dark disc for each oil slick and a
-    /// spinning box for each Fake box, kept in step with the session's hazards; Missiles, Seekers and
-    /// Bombs in flight, eased towards the positions the host sends; a quickly expanding ring where a
-    /// Shockwave or a Bomb goes off; and each item's sound where it is used (Lightning's everywhere
-    /// at once), plus a bang where a Missile or Seeker ends or a Bomb goes off.
+    /// Shows what items leave on the track (design doc §8): a dark disc for each oil slick, a spinning box for each
+    /// Fake box and a scatter of steel spikes for each Nails, kept in step with the session's hazards; Missiles,
+    /// Seekers and Bombs in flight, eased towards the positions the host sends; a quickly expanding ring where a
+    /// Shockwave or a Bomb goes off; and each item's sound where it is used (Lightning's everywhere at once), plus a
+    /// bang where a Missile or Seeker ends or a Bomb goes off.
     /// </summary>
     public sealed class ItemEffectViews : MonoBehaviour
     {
@@ -27,6 +27,11 @@ namespace CarRacer.Game.Items
         private static readonly Color MissileColour = new Color(0.9f, 0.15f, 0.12f);
         private static readonly Color BombColour = new Color(0.12f, 0.12f, 0.14f);
         private static readonly Color SeekerColour = new Color(0.25f, 0.45f, 1f);
+        private static readonly Vector3 NailSize = new Vector3(0.08f, 0.08f, 0.5f);
+        private const int NailCount = 24;
+
+        /// <summary>Bright steel, so the spikes glint against the dark road.</summary>
+        private static readonly Color NailColour = new Color(0.82f, 0.84f, 0.88f);
 
         /// <summary>A Fake box is a shade more orange than a real one (<see cref="ItemBoxes"/>): easy to miss at speed, fair once you know.</summary>
         private static readonly Color FakeBoxColour = new Color(0.98f, 0.62f, 0.15f);
@@ -90,6 +95,7 @@ namespace CarRacer.Game.Items
                     return Sfx.Missile;
                 case ItemKind.OilSlick:
                 case ItemKind.FakeBox:
+                case ItemKind.Nails:
                     return Sfx.Oil;
                 case ItemKind.Bomb:
                     return Sfx.BombThrow;
@@ -188,7 +194,9 @@ namespace CarRacer.Game.Items
                 _seen.Add(hazard.EffectId);
                 if (!_hazards.TryGetValue(hazard.EffectId, out var view))
                 {
-                    view = hazard.Item == ItemKind.FakeBox ? FakeBox(hazard) : OilDisc(hazard);
+                    view = hazard.Item == ItemKind.FakeBox ? FakeBox(hazard)
+                        : hazard.Item == ItemKind.Nails ? Nails(hazard)
+                        : OilDisc(hazard);
                     _hazards[hazard.EffectId] = view;
                 }
 
@@ -208,6 +216,30 @@ namespace CarRacer.Game.Items
             var disc = SimpleMaterials.Part(PrimitiveType.Cylinder, transform, Vector3.zero, new Vector3(diameter, 0.02f, diameter), SimpleMaterials.Get(OilColour));
             disc.position = hazard.Position.ToUnity() + Vector3.down * 0.55f;
             return disc;
+        }
+
+        /// <summary>
+        /// Nails: spikes strewn over the patch that catches a car, each lying at its own angle and tipped up a little
+        /// so it catches the light. The scatter comes from the effect id, so every phone draws the same one.
+        /// </summary>
+        private Transform Nails(Hazard hazard)
+        {
+            var patch = new GameObject($"Nails {hazard.EffectId}").transform;
+            patch.SetParent(transform, false);
+            patch.position = hazard.Position.ToUnity() + Vector3.down * 0.5f;
+            var material = SimpleMaterials.Get(NailColour);
+            var scatter = new System.Random(hazard.EffectId);
+            for (int i = 0; i < NailCount; i++)
+            {
+                float angle = (float)scatter.NextDouble() * 2f * Mathf.PI;
+                float distance = ItemEffects.OilRadius * Mathf.Sqrt((float)scatter.NextDouble());
+                var where = new Vector3(Mathf.Sin(angle) * distance, 0f, Mathf.Cos(angle) * distance);
+                var nail = SimpleMaterials.Part(PrimitiveType.Cube, patch, where, NailSize, material);
+                float tip = 20f + 30f * (float)scatter.NextDouble();
+                nail.localRotation = Quaternion.Euler(-tip, 360f * (float)scatter.NextDouble(), 0f);
+            }
+
+            return patch;
         }
 
         /// <summary>A Fake box, drawn like the real ones (<see cref="ItemBoxes.Box"/>) but for its colour.</summary>

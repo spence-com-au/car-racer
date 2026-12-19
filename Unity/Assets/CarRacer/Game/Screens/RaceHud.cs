@@ -216,17 +216,23 @@ namespace CarRacer.Game.Screens
 
         private static void Hide(VisualElement element) => element.style.display = DisplayStyle.None;
 
-        /// <summary>"Wrecked!" with the seconds until the car is mended (design doc §4).</summary>
+        /// <summary>
+        /// "Wrecked!" with the seconds until the car is mended (design doc §4), or else "Flat tyre!" with the seconds
+        /// until a tyre Nails popped is good again (design doc §8).
+        /// </summary>
         private void UpdateWrecked(CarController car)
         {
-            if (!car.Damage.Wrecked)
+            string text = car.Damage.Wrecked ? $"Wrecked! {Mathf.CeilToInt(car.Damage.WreckSecondsLeft)}"
+                : car.State.FlatTyre ? $"Flat tyre! {Mathf.CeilToInt(car.State.FlatSecondsLeft)}"
+                : null;
+            if (text == null)
             {
                 Hide(_wrecked);
                 return;
             }
 
             _wrecked.style.display = DisplayStyle.Flex;
-            Set(_wrecked, $"Wrecked! {Mathf.CeilToInt(car.Damage.WreckSecondsLeft)}");
+            Set(_wrecked, text);
         }
 
         private static void Set(Label label, string text)

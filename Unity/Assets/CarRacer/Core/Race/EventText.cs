@@ -172,6 +172,11 @@ namespace CarRacer.Core.Race
                 silly.Add("gorillas");
             }
 
+            if (rules.SillyVehicles)
+            {
+                silly.Add("vehicles");
+            }
+
             var notes = new List<string>();
             if (off.Count > 0)
             {

@@ -19,7 +19,7 @@ namespace CarRacer.Core.Items
         /// <summary>The item this phone's player holds.</summary>
         ItemKind Held { get; }
 
-        /// <summary>Oil slicks and Fake boxes on the track, in this phone's clock.</summary>
+        /// <summary>Oil slicks, Fake boxes and Nails on the track, in this phone's clock.</summary>
         HazardField Hazards { get; }
 
         /// <summary>Missiles, Seekers and Bombs in flight, where this phone last knew them to be.</summary>
@@ -52,8 +52,8 @@ namespace CarRacer.Core.Items
     /// The host's item referee (design doc §8): grants box claims first come first served, rolls
     /// each item with catch-up odds from the latest standings, keeps every player's slot, relays
     /// item uses to everyone once it has checked the player held that item, and decides every item
-    /// hit: a Shockwave's or Lightning's victims at once, an oil slick's or Fake box's when a car
-    /// drives onto it, a projectile's when it reaches a car.
+    /// hit: a Shockwave's or Lightning's victims at once, an oil slick's, Fake box's or Nails' when a
+    /// car drives onto it, a projectile's when it reaches a car.
     /// </summary>
     public sealed class HostItems : IItemView
     {
@@ -206,6 +206,7 @@ namespace CarRacer.Core.Items
                     break;
                 case ItemKind.OilSlick:
                 case ItemKind.FakeBox:
+                case ItemKind.Nails:
                     Hazards.AddDropped(used, used.UsedAtHostMs);
                     break;
                 case ItemKind.Lightning:
@@ -282,7 +283,7 @@ namespace CarRacer.Core.Items
 
             foreach (byte target in standings.RacingAhead(playerId))
             {
-                Hit(playerId, target, ItemEffects.LightningImpulse);
+                Hit(playerId, target, ItemKind.Lightning, ItemEffects.LightningImpulse);
             }
         }
 
@@ -342,7 +343,7 @@ namespace CarRacer.Core.Items
                 if (player.PlayerId != missile.OwnerId && _carPositions(player.PlayerId, out var position)
                     && Vec3.WithinFlat(position, missile.Position, ProjectileRules.HitRadius))
                 {
-                    Hit(missile.OwnerId, player.PlayerId, ProjectileRules.MissileImpulse(missile));
+                    Hit(missile.OwnerId, player.PlayerId, missile.Kind, ProjectileRules.MissileImpulse(missile));
                     return true;
                 }
             }
@@ -366,7 +367,8 @@ namespace CarRacer.Core.Items
                     if (player.PlayerId != seeker.OwnerId && _carPositions(player.PlayerId, out var position)
                         && Vec3.WithinFlat(position, target, ProjectileRules.SeekerBlastRadius))
                     {
-                        Hit(seeker.OwnerId, player.PlayerId, ProjectileRules.SeekerImpulse(seeker.Position, position));
+                        var impulse = ProjectileRules.SeekerImpulse(seeker.Position, position);
+                        Hit(seeker.OwnerId, player.PlayerId, seeker.Kind, impulse);
                     }
                 }
 
@@ -391,7 +393,8 @@ namespace CarRacer.Core.Items
                 if (_carPositions(player.PlayerId, out var position)
                     && Vec3.WithinFlat(position, bomb.Position, ProjectileRules.BombBlastRadius))
                 {
-                    Hit(bomb.OwnerId, player.PlayerId, ProjectileRules.BlastImpulse(bomb.Position, position));
+                    var impulse = ProjectileRules.BlastImpulse(bomb.Position, position);
+                    Hit(bomb.OwnerId, player.PlayerId, bomb.Kind, impulse);
                 }
             }
 
@@ -425,12 +428,16 @@ namespace CarRacer.Core.Items
                 if (player.PlayerId != used.PlayerId && _carPositions(player.PlayerId, out var position)
                     && Vec3.WithinFlat(position, used.Position, ItemEffects.ShockwaveRadius))
                 {
-                    Hit(used.PlayerId, player.PlayerId, ItemEffects.ShockwaveImpulse(used.Position, position));
+                    var impulse = ItemEffects.ShockwaveImpulse(used.Position, position);
+                    Hit(used.PlayerId, player.PlayerId, used.Item, impulse);
                 }
             }
         }
 
-        /// <summary>Each armed oil slick or Fake box catches the first car on it (its dropper included, once armed) and is used up.</summary>
+        /// <summary>
+        /// Each armed oil slick, Fake box or Nails catches the first car on it (its dropper included, once armed) and
+        /// is used up.
+        /// </summary>
         private void CatchCarsOnHazards(long now)
         {
             if (Hazards.Active.Count == 0)
@@ -446,14 +453,22 @@ namespace CarRacer.Core.Items
                 {
                     Hazards.Remove(hazard.EffectId);
                     _session.Broadcast(new HazardGoneMessage { EffectId = hazard.EffectId, Item = hazard.Item, Position = hazard.Position }, reliable: true);
-                    Hit(hazard.OwnerId, player.PlayerId, hazard.Item == ItemKind.FakeBox ? ItemEffects.FakeBoxImpulse : ItemEffects.OilImpulse);
+                    var impulse = hazard.Item == ItemKind.FakeBox ? ItemEffects.FakeBoxImpulse : ItemEffects.OilImpulse;
+                    Hit(hazard.OwnerId, player.PlayerId, hazard.Item, impulse);
                 }
             }
         }
 
-        private void Hit(byte attackerId, byte targetId, Vec3 impulse)
+        private void Hit(byte attackerId, byte targetId, ItemKind item, Vec3 impulse)
         {
-            _session.SendHit(new HitMessage { AttackerId = attackerId, TargetId = targetId, SentAtMs = _clockMs(), Impulse = impulse, IsItemHit = true });
+            _session.SendHit(new HitMessage
+            {
+                AttackerId = attackerId,
+                TargetId = targetId,
+                SentAtMs = _clockMs(),
+                Impulse = impulse,
+                Item = item,
+            });
         }
 
         /// <summary>The player's place in the latest standings; mid-pack before the first standings of a race.</summary>

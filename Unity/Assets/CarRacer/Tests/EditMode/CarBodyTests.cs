@@ -85,6 +85,32 @@ namespace CarRacer.Tests
         }
 
         [Test]
+        public void EverySillyVehicleBuildsInCodeAtItsOwnSizeInThePlayersPaint()
+        {
+            foreach (var model in SillyVehicles.All)
+            {
+                var visual = new GameObject(model.Name).transform;
+                try
+                {
+                    Assert.IsTrue(CarBodies.TryBuild(visual, Color.magenta, model), model.Name);
+                    var body = visual.GetChild(0);
+                    var mesh = body.GetComponent<MeshFilter>().sharedMesh;
+                    Assert.AreEqual(model.Name, mesh.name);
+                    Assert.AreEqual(0f, mesh.bounds.min.y, 0.01f, model.Name);
+                    Assert.AreEqual(Vector3.one, body.localScale, model.Name);
+                    Assert.Greater(mesh.bounds.size.z, 2f, model.Name);
+
+                    // The race car's paint strip, so its material in a colour is the race car's.
+                    Assert.AreEqual(CarModels.Race.Paint, model.Paint, model.Name);
+                }
+                finally
+                {
+                    Object.DestroyImmediate(visual.gameObject);
+                }
+            }
+        }
+
+        [Test]
         public void EachColourGetsItsOwnPaintAndSharesTheMesh()
         {
             var a = new GameObject("A").transform;

@@ -24,15 +24,31 @@ namespace CarRacer.Core.Tests
             public Vec3 Position;
             public CarState State;
             public CarInput Input;
+            public float Mass;
+            public Footprint Footprint;
             public int Bumps;
 
-            public Car(byte id, Vec3 position, float speed, CarInput input = default, float heading = 0f)
+            /// <summary>Where the car was when it first bumped another, if it has.</summary>
+            public Vec3? FirstBumpedAt;
+
+            public Car(
+                byte id,
+                Vec3 position,
+                float speed,
+                CarInput input = default,
+                float heading = 0f,
+                float mass = BumpMonitor.CarMass,
+                Footprint? footprint = null)
             {
                 Id = id;
                 Position = position;
                 State = new CarState { Heading = heading, Velocity = Angles.Forward(heading) * speed };
                 Input = input;
+                Mass = mass;
+                Footprint = footprint ?? Footprint.Car;
             }
+
+            public CarBody Body => new CarBody(Position, State.Velocity, Mass, State.Heading, Footprint);
 
             /// <summary>Which way the car points, from straight up the road (+Z), in radians: negative to the left.</summary>
             public float Heading => Angles.WrapSigned(State.Heading);
@@ -60,20 +76,20 @@ namespace CarRacer.Core.Tests
         private static BumpResponse Look(Car self, Car other, long now, List<Bump> bumps)
         {
             bumps.Clear();
-            var seen = new[] { new OtherCar(other.Id, other.Position, other.State.Velocity, other.State.Heading) };
-            self.Monitor.Step(self.Id, self.Position, self.State.Velocity, self.State.Heading, seen, now, bumps);
+            self.Monitor.Step(self.Id, self.Body, new[] { new OtherCar(other.Id, other.Body) }, now, bumps);
             if (bumps.Count == 0)
             {
                 return default;
             }
 
             self.Bumps++;
+            self.FirstBumpedAt ??= self.Position;
             return bumps[0].Self;
         }
 
         private static void Move(Car car, BumpResponse bump)
         {
-            car.State.Velocity += bump.Impulse.Flattened / BumpMonitor.CarMass;
+            car.State.Velocity += bump.Impulse.Flattened / car.Mass;
             car.State.KnockYawRate += bump.Spin;
             car.State = CarModel.Step(car.State, car.Input, grounded: true, Dt, Tuning);
             car.Position += car.State.Velocity * Dt;
@@ -133,6 +149,52 @@ namespace CarRacer.Core.Tests
             Assert.True(one.State.Velocity.Z < 0f, "bounced back");
             Assert.Equal(0f, one.Heading, 4);
             Assert.Equal(MathF.PI, Math.Abs(other.Heading), 4);
+        }
+
+        [Fact]
+        public void ACarRunningUpTheBackOfABusBumpsItWhereTheyLookToTouch()
+        {
+            var vehicle = Art.SillyVehicles.Bus;
+            var bus = new Car(1, Vec3.Zero, 0f, mass: vehicle.Weight, footprint: vehicle.Footprint);
+            var car = new Car(2, new Vec3(0f, 0f, -6f), 10f);
+
+            Drive(bus, car, 0.5f);
+
+            // The bus's drawn tail is 2.58 m behind its middle and a garage car's drawn nose 1.21 m ahead of its.
+            Assert.True(bus.State.Velocity.Z > 0f, "the bus was shoved on");
+            float apart = -car.FirstBumpedAt.Value.Z;
+            Assert.InRange(apart, 2.58f + 1.21f - 0.05f, vehicle.Footprint.HalfLength + Footprint.Car.HalfLength);
+        }
+
+        [Fact]
+        public void TwoHeavyCarsBounceApartAsHardAsTwoGarageCars()
+        {
+            float BounceOf(float mass)
+            {
+                var one = new Car(1, Vec3.Zero, 10f, mass: mass);
+                var other = new Car(2, new Vec3(0f, 0f, 5f), 10f, heading: MathF.PI, mass: mass);
+                Drive(one, other, 0.5f);
+                Assert.True(one.Bumps > 0, "they met");
+                return one.State.Velocity.Z;
+            }
+
+            float garage = BounceOf(BumpMonitor.CarMass);
+            Assert.True(garage < 0f, "bounced back");
+            Assert.Equal(garage, BounceOf(3f), 3);
+        }
+
+        [Fact]
+        public void AHeavyCarHeadOnIntoALightOneDrivesOnAndThrowsItBack()
+        {
+            var tank = new Car(1, Vec3.Zero, 10f, mass: 3f);
+            var buggy = new Car(2, new Vec3(0f, 0f, 5f), 10f, heading: MathF.PI, mass: 0.6f);
+
+            Drive(tank, buggy, 0.5f);
+
+            Assert.True(tank.Bumps > 0, "they met");
+            Assert.True(tank.State.Velocity.Z > 0f, $"the tank drove on at {tank.State.Velocity.Z} m/s");
+            float buggyBack = buggy.State.Velocity.Z;
+            Assert.True(buggyBack > tank.State.Velocity.Z, $"the buggy went back at {buggyBack} m/s");
         }
     }
 }

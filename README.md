@@ -18,7 +18,7 @@ multiplayer for 2–6 phones, with bots filling empty slots:
   Everyone drives around the lobby, picks a car and votes for the track.
 - **Events:** races on 8 tracks, Sumo and Battle arenas, Monster Jam, and Grand Prix and Mixed cups with points,
   standings and resume.
-- Arcade drift-and-boost handling, car-to-car bumping, nine items, damage, and twelve Kenney Car Kit bodies with their
+- Arcade drift-and-boost handling, car-to-car bumping, ten items, damage, and twelve Kenney Car Kit bodies with their
   own handling. The host turns damage, items and car stats on or off.
 - A dedicated host on a Linux server (Docker or a tarball) can cast the race to a Chromecast.
 - The engine-independent core (protocol, rules, physics, tracks, bots, scoring) is unit tested with `dotnet test`.

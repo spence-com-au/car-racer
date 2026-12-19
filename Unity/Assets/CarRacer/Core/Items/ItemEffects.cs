@@ -19,10 +19,12 @@ namespace CarRacer.Core.Items
         /// <summary>An Oil slick lands this far behind the car that dropped it.</summary>
         public const float OilDropBehind = 3f;
 
-        /// <summary>A car whose centre comes this close to an oil slick's centre slides on it.</summary>
+        /// <summary>A car whose centre comes this close to an oil slick's or Nails' centre runs onto it.</summary>
         public const float OilRadius = 2f;
 
-        /// <summary>An oil slick is harmless for this long after landing, so the dropper is clear of it.</summary>
+        /// <summary>
+        /// An oil slick, Fake box or Nails is harmless for this long after landing, so the dropper is clear of it.
+        /// </summary>
         public const long OilArmMs = 500;
 
         public const long OilLifetimeMs = 20000;
@@ -33,13 +35,17 @@ namespace CarRacer.Core.Items
         /// </summary>
         public const float FakeBoxRadius = ItemBoxField.PickupRadius;
 
-        /// <summary>The items that leave a hazard on the track: an Oil slick or a Fake box.</summary>
-        public static bool IsDropped(ItemKind item) => item == ItemKind.OilSlick || item == ItemKind.FakeBox;
+        /// <summary>The items that leave a hazard on the track: an Oil slick, a Fake box or Nails.</summary>
+        public static bool IsDropped(ItemKind item) =>
+            item == ItemKind.OilSlick || item == ItemKind.FakeBox || item == ItemKind.Nails;
 
         /// <summary>How close a car must come to a dropped hazard to be caught by it.</summary>
         public static float HazardRadius(ItemKind item) => item == ItemKind.FakeBox ? FakeBoxRadius : OilRadius;
 
-        /// <summary>Where an oil slick or Fake box dropped by a car at <paramref name="carPosition"/> facing <paramref name="headingRadians"/> lands.</summary>
+        /// <summary>
+        /// Where an oil slick, Fake box or Nails dropped by a car at <paramref name="carPosition"/> facing
+        /// <paramref name="headingRadians"/> lands.
+        /// </summary>
         public static Vec3 OilPosition(Vec3 carPosition, float headingRadians)
         {
             var forward = Angles.Forward(headingRadians);
@@ -54,7 +60,9 @@ namespace CarRacer.Core.Items
             return direction * ShockwavePush + Vec3.Up * HitPop;
         }
 
-        /// <summary>The push an oil slick gives: just the pop; the spin-out does the rest.</summary>
+        /// <summary>
+        /// The push an oil slick or Nails give: just the pop; the spin-out or the flat tyre does the rest.
+        /// </summary>
         public static Vec3 OilImpulse => Vec3.Up * HitPop;
 
         /// <summary>A Fake box goes off under the car: a bigger pop than oil, and the spin-out.</summary>
@@ -64,7 +72,9 @@ namespace CarRacer.Core.Items
         public static Vec3 LightningImpulse => Vec3.Up * HitPop;
     }
 
-    /// <summary>A hazard left on the track by an item (an oil slick or a Fake box), in this phone's clock.</summary>
+    /// <summary>
+    /// A hazard left on the track by an item (an oil slick, a Fake box or Nails), in this phone's clock.
+    /// </summary>
     public struct Hazard
     {
         public ushort EffectId;
@@ -83,18 +93,17 @@ namespace CarRacer.Core.Items
         public IReadOnlyList<Hazard> Active => _hazards;
 
         /// <summary>
-        /// Adds the hazard item use <paramref name="used"/> drops (an oil slick or a Fake box), which
-        /// happened at <paramref name="usedAtMs"/> in this phone's clock. Both arm and expire alike.
+        /// Adds the hazard item use <paramref name="used"/> drops (an oil slick, a Fake box or Nails), which
+        /// happened at <paramref name="usedAtMs"/> in this phone's clock. They all arm and expire alike.
         /// </summary>
         public void AddDropped(ItemUsedMessage used, long usedAtMs)
         {
             Remove(used.EffectId);
-            bool fake = used.Item == ItemKind.FakeBox;
             _hazards.Add(new Hazard
             {
                 EffectId = used.EffectId,
                 OwnerId = used.PlayerId,
-                Item = fake ? ItemKind.FakeBox : ItemKind.OilSlick,
+                Item = used.Item,
                 Position = ItemEffects.OilPosition(used.Position, used.HeadingRadians),
                 ArmedAtMs = usedAtMs + ItemEffects.OilArmMs,
                 ExpiresAtMs = usedAtMs + ItemEffects.OilLifetimeMs,
@@ -148,6 +157,9 @@ namespace CarRacer.Core.Items
 
         /// <summary>The car takes the push and spins out.</summary>
         SpinOut,
+
+        /// <summary>The car takes the push and a tyre pops (Nails).</summary>
+        FlatTyre,
     }
 
     /// <summary>What an item hit from the host does to this phone's car (design doc §8).</summary>
@@ -160,7 +172,12 @@ namespace CarRacer.Core.Items
                 return ItemHitOutcome.NotAnItemHit;
             }
 
-            return shield.Absorb() ? ItemHitOutcome.Blocked : ItemHitOutcome.SpinOut;
+            if (shield.Absorb())
+            {
+                return ItemHitOutcome.Blocked;
+            }
+
+            return hit.Item == ItemKind.Nails ? ItemHitOutcome.FlatTyre : ItemHitOutcome.SpinOut;
         }
     }
 

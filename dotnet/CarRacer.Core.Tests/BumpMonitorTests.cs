@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using CarRacer.Core.Driving;
+using CarRacer.Core.Items;
 using CarRacer.Core.Net;
 using CarRacer.Core.Numerics;
 using CarRacer.Core.Physics;
@@ -16,7 +17,7 @@ namespace CarRacer.Core.Tests
         private readonly List<Bump> _bumps = new List<Bump>();
 
         private void Step(Vec3 selfPos, Vec3 selfVel, long now, params OtherCar[] others) =>
-            _monitor.Step(1, selfPos, selfVel, 0f, others, now, _bumps);
+            _monitor.Step(1, new CarBody(selfPos, selfVel, BumpMonitor.CarMass), others, now, _bumps);
 
         /// <summary>A physics step that sees car 2 close by but not touching (cars are 2.6 m long), so it misses the contact.</summary>
         private void StepJustMissing(long now) =>
@@ -50,9 +51,7 @@ namespace CarRacer.Core.Tests
             Assert.Equal(bump.Self.Impulse.Y, hit.Impulse.Y, 4);
 
             var theirs = BumpResolver.Resolve(
-                new CarBody(other.Position, other.Velocity, BumpMonitor.CarMass, other.Heading),
-                new CarBody(Vec3.Zero, new Vec3(0f, 0f, 10f), BumpMonitor.CarMass),
-                new BumpSettings());
+                other.Body, new CarBody(Vec3.Zero, new Vec3(0f, 0f, 10f), BumpMonitor.CarMass), new BumpSettings());
             Assert.NotEqual(0f, hit.Spin);
             Assert.Equal(theirs.Spin, hit.Spin, 5);
         }
@@ -66,6 +65,28 @@ namespace CarRacer.Core.Tests
 
             Step(Vec3.Zero, new Vec3(3f, 0f, 0f), 1000, new OtherCar(2, new Vec3(1.9f, 0f, 0f), Vec3.Zero, heading: MathF.PI / 2f));
             Assert.True(Assert.Single(_bumps).Self.Impulse.X < 0f);
+        }
+
+        [Theory]
+        [InlineData(1f, 1f)]
+        [InlineData(3f, 3f)]
+        [InlineData(3f, 0.6f)]
+        [InlineData(0.6f, 2.5f)]
+        public void CarsPartAsFastWhateverTheyWeighAndTheLighterIsMovedMore(float selfMass, float otherMass)
+        {
+            // Head on through both middles, so the push turns neither car and all of it parts them.
+            const float closing = 5f;
+            var other = new OtherCar(2, new Vec3(0f, 0f, 1.8f), Vec3.Zero, mass: otherMass);
+            var self = new CarBody(Vec3.Zero, new Vec3(0f, 0f, closing), selfMass);
+            _monitor.Step(1, self, new[] { other }, 1000, _bumps);
+
+            var bump = Assert.Single(_bumps);
+            Assert.Equal(0f, bump.Self.Spin);
+            float selfChange = bump.Self.Impulse.Flattened.Length / selfMass;
+            float otherChange = bump.Fallback.Impulse.Flattened.Length / otherMass;
+            var settings = new BumpSettings();
+            Assert.Equal((1f + settings.Restitution) * closing * settings.Exaggeration, selfChange + otherChange, 3);
+            Assert.Equal(otherMass / selfMass, selfChange / otherChange, 3);
         }
 
         [Fact]
@@ -119,14 +140,18 @@ namespace CarRacer.Core.Tests
             Assert.Empty(_bumps);
         }
 
-        [Fact]
-        public void AFallbackHitIsClampedToWhatABumpCouldProduce()
+        [Theory]
+        [InlineData(1f, 1f)]
+        [InlineData(3f, 3f)]
+        [InlineData(0.6f, 3f)]
+        public void AFallbackHitIsClampedToWhatABumpBetweenTheTwoCarsCouldProduce(float selfMass, float otherMass)
         {
             var settings = new BumpSettings();
-            float maxHorizontal = settings.MaxImpulsePerMass * BumpMonitor.ReducedMass;
+            float maxHorizontal = settings.MaxImpulsePerMass / (1f / selfMass + 1f / otherMass);
             var forged = new HitMessage { AttackerId = 2, TargetId = 1, Impulse = new Vec3(3e4f, 1e4f, -4e4f), Spin = -900f };
 
-            StepJustMissing(1020);
+            var near = new OtherCar(2, new Vec3(0f, 0f, 2.8f), Vec3.Zero, mass: otherMass);
+            _monitor.Step(1, new CarBody(Vec3.Zero, Vec3.Zero, selfMass), new[] { near }, 1020, _bumps);
             Assert.True(_monitor.OnHit(forged, 1, 1040, out var response));
             Vec3 impulse = response.Impulse;
             Assert.Equal(maxHorizontal, impulse.Flattened.Length, 3);
@@ -248,7 +273,7 @@ namespace CarRacer.Core.Tests
         public void ItemHitsAlwaysApplyAndHitsForOthersNever()
         {
             Step(Vec3.Zero, new Vec3(0f, 0f, 10f), 1000, new OtherCar(0, new Vec3(0f, 0f, 1.8f), Vec3.Zero));
-            Assert.True(_monitor.OnHit(new HitMessage { AttackerId = 0, TargetId = 1, IsItemHit = true }, 1, 1010, out _));
+            Assert.True(_monitor.OnHit(new HitMessage { AttackerId = 0, TargetId = 1, Item = ItemKind.Missile }, 1, 1010, out _));
             Assert.False(_monitor.OnHit(new HitMessage { AttackerId = 0, TargetId = 3 }, 1, 5000, out _));
         }
     }
@@ -298,7 +323,7 @@ namespace CarRacer.Core.Tests
         public void GuestsCannotForgeHits()
         {
             _host.OnMessage(7, new HitMessage { AttackerId = 2, TargetId = 0 }); // pretending to be player 2
-            _host.OnMessage(7, new HitMessage { AttackerId = 1, TargetId = 2, IsItemHit = true }); // items come from the host
+            _host.OnMessage(7, new HitMessage { AttackerId = 1, TargetId = 2, Item = ItemKind.Missile }); // items come from the host
             _host.OnMessage(42, new HitMessage { AttackerId = 1, TargetId = 2 }); // not joined
             Assert.Empty(_transport.Sent);
         }
