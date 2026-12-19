@@ -763,10 +763,9 @@ looks like an item box), **Seeker** (hunts the leader) and **Nails** (a dropped 
   - **The ground** (`TrackCatalog.WorldGround`, `GroundMeshBuilder`): one grass grid under the whole scene, reaching as
     far past every track's ground and every arena's as the cameras see (600 m), so wherever the camera is the grass runs
     into the haze rather than ending where a track's or arena's own ground does. Each track's own patch is only a
-    collider now, at the grass's height, and arenas draw their own floors on top. Phones work the haze out at each
-    vertex, so the grid's cells are at most 30 m across: across a bigger triangle the grass by the camera would take on
-    the haze of its far corners. It is 82 by 87 cells, under 15,000 triangles. The Sumo catch floor still floats 10 m
-    above it.
+    collider, at the grass's height, and arenas draw their own floors on top. Phones work the haze out at each vertex,
+    so the grid's cells are at most 30 m across: across a bigger triangle the grass by the camera would take on the haze
+    of its far corners. It is 82 by 87 cells, under 15,000 triangles. The Sumo catch floor still floats 10 m above it.
   - **Cars** are Kenney's race car (`CarModels`), read from its OBJ in `Resources/Models` by the game itself
     (`ObjModel`, mirroring x for Unity) rather than a model importer, so nothing depends on import settings or the
     pipeline's default shader. The kit's cars share one palette texture; each player's copy has the bodywork's strip of

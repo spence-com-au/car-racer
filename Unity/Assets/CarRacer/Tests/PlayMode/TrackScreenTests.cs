@@ -482,8 +482,8 @@ namespace CarRacer.Tests
 
         /// <summary>
         /// Asserts that only track <paramref name="drawn"/> has its road, walls and scenery drawn, that every
-        /// track's road, walls and ground still collide, and that the grass under them all is drawn in place of each
-        /// track's ground.
+        /// track's road, walls and ground still collide, that each track's own ground only collides, and that the
+        /// grass under them all is drawn.
         /// </summary>
         private void AssertOnlyTrackDrawn(int drawn)
         {

@@ -6,8 +6,8 @@ namespace CarRacer.Core.Track
     /// <summary>
     /// A flat grid of ground facing up, for the grass under the whole scene (design doc §13). Its u and v are metres
     /// along X and Z, so a material's tiling sets how big its texture is and every cell's texture meets its
-    /// neighbours'. Its cells are small because phones work the haze out at each vertex and blend it across a
-    /// triangle: across a big one, the grass near the camera would take on the haze of its far corners.
+    /// neighbours'. Its cells are small because phones work the haze out at each vertex and blend it across a triangle:
+    /// across a big one, the grass near the camera would take on the haze of its far corners.
     /// </summary>
     public static class GroundMeshBuilder
     {
