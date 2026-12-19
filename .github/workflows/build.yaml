@@ -22,7 +22,8 @@ concurrency:
 
 jobs:
   # Whether a pull request changes what the Unity jobs build or run. One that doesn't skips them, and GitHub counts a
-  # skipped job as a passed check. Pushes to `master` and runs by hand always build.
+  # skipped job as a passed check. Pushes to `master` and runs by hand always build, and so does a run where this job
+  # fails: the Unity jobs run unless it says `false`, since a failed job's dependants would otherwise skip and pass.
   changes:
     name: 'Changes'
     runs-on: 'ubuntu-latest'
@@ -46,7 +47,7 @@ jobs:
   android:
     name: 'Android Development APK'
     needs: 'changes'
-    if: "needs.changes.outputs.unity == 'true'"
+    if: "!cancelled() && needs.changes.outputs.unity != 'false'"
     runs-on: 'ubuntu-latest'
 
     # A healthy build takes 15-20 minutes; a hung Unity editor would otherwise sit for 6 hours.
@@ -116,7 +117,7 @@ jobs:
   server:
     name: 'Server Build'
     needs: 'changes'
-    if: "needs.changes.outputs.unity == 'true'"
+    if: "!cancelled() && needs.changes.outputs.unity != 'false'"
     runs-on: 'ubuntu-latest'
 
     # A healthy build takes 15-20 minutes; a hung Unity editor would otherwise sit for 6 hours.
@@ -205,7 +206,7 @@ jobs:
   test:
     name: 'Unity Tests'
     needs: 'changes'
-    if: "needs.changes.outputs.unity == 'true'"
+    if: "!cancelled() && needs.changes.outputs.unity != 'false'"
     runs-on: 'ubuntu-latest'
 
     # A healthy build takes 15-20 minutes; a hung Unity editor would otherwise sit for 6 hours.
