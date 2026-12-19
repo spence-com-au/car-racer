@@ -3,7 +3,8 @@ name: 'Release'
 
 # Pushing a tag like `v0.1.0` builds a release-signed APK and the Linux server (a tarball and a Docker image on GHCR,
 # `docs/server.md`) and publishes them to GitHub Releases. Releases are immutable, so the assets go up to a draft that
-# is published last. Running the workflow by hand on `master` with a version does the same, tagging `master` first.
+# is published last. Running the workflow by hand on `master` with a version does the same, first tagging the tip of
+# `master` or an earlier commit on it.
 # Needs the Unity licence secrets and the Android keystore secrets (see `docs/ci-setup.md`).
 on:
   push:
@@ -11,8 +12,12 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Version to release, like v0.13.0 (tags master)'
+        description: 'Version to release, like v0.13.0'
         required: true
+        type: 'string'
+      commit:
+        description: 'Commit on master to release, if not its tip'
+        required: false
         type: 'string'
 
 permissions:
@@ -105,21 +110,33 @@ jobs:
             exit 1
           fi
 
-      # A manual run tags the commit it ran on. Pushes made with the workflow's token start no workflows, so this run
-      # does the release itself. An existing tag (a re-run) is kept.
+      # A manual run tags `commit`, or else the commit it ran on, checking `master` has it first so a mistyped commit
+      # leaves no tag behind. Pushes made with the workflow's token start no workflows, so this run does the release
+      # itself. An existing tag (a re-run) is kept, unless it is on another commit than the `commit` asked for.
       - name: 'Tag master'
         if: "github.event_name == 'workflow_dispatch'"
         env:
+          COMMIT: '${{ inputs.commit }}'
           GH_TOKEN: '${{ github.token }}'
         run: |
           if [ "${GITHUB_REF}" != refs/heads/master ]; then
             echo "::error::Run the release on master, not ${GITHUB_REF}."
             exit 1
           fi
-          if gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/$TAG" > /dev/null 2>&1; then
+          sha=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${COMMIT:-${GITHUB_SHA}}" --jq .sha)
+          if gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${TAG}" > /dev/null 2>&1; then
+            if [ -n "${COMMIT}" ] && [ "$(gh api "repos/${GITHUB_REPOSITORY}/commits/${TAG}" --jq .sha)" != "${sha}" ]; then
+              echo "::error::Tag ${TAG} already exists on another commit than ${COMMIT}."
+              exit 1
+            fi
             echo "Tag ${TAG} already exists; releasing it."
           else
-            gh api "repos/${GITHUB_REPOSITORY}/git/refs" -f "ref=refs/tags/${TAG}" -f "sha=${GITHUB_SHA}"
+            status=$(gh api "repos/${GITHUB_REPOSITORY}/compare/master...${sha}" --jq .status)
+            if [ "${status}" != identical ] && [ "${status}" != behind ]; then
+              echo "::error::Commit ${COMMIT} isn't on master."
+              exit 1
+            fi
+            gh api "repos/${GITHUB_REPOSITORY}/git/refs" -f "ref=refs/tags/${TAG}" -f "sha=${sha}"
           fi
 
       # Only reviewed code ships. A pushed tag, or an existing one a manual run keeps, can be on any commit, so `master`
