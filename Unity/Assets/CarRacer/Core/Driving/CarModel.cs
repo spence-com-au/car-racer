@@ -183,7 +183,7 @@ namespace CarRacer.Core.Driving
     public static class CarModel
     {
         /// <param name="performance">
-        /// The share of top speed and acceleration the car has left: 1 when undamaged, less as
+        /// The share of top speed, acceleration and turn rate the car has left: 1 when undamaged, less as
         /// damage builds (<see cref="CarDamage.PerformanceFactor"/>). Boosts still add their full speed.
         /// </param>
         public static CarState Step(CarState state, CarInput input, bool grounded, float deltaSeconds, CarTuning tuning, float performance = 1f)
@@ -240,7 +240,8 @@ namespace CarRacer.Core.Driving
             float turn = state.Drifting
                 ? state.DriftDirection * Interpolation.Lerp(tuning.DriftMinTurn, tuning.DriftMaxTurn, (steer * state.DriftDirection + 1f) / 2f)
                 : steer;
-            float yawRate = turn * tuning.SteerDegreesPerSecond * (MathF.PI / 180f) * SteerFactor(forwardSpeed, tuning);
+            float yawRate = turn * tuning.SteerDegreesPerSecond * (MathF.PI / 180f) * SteerFactor(forwardSpeed, tuning)
+                * performance;
             state.Heading = Angles.WrapPositive(state.Heading + yawRate * Math.Sign(forwardSpeed) * deltaSeconds);
 
             float grip = state.Drifting ? tuning.DriftGrip : tuning.Grip;

@@ -270,10 +270,11 @@ performance readout.
   - **What damages a car:** a bump with another car does 2–12% by how hard it was (the same range `BumpSettings` uses),
     as `BumpMonitor` resolved it; a wall hit does 3–20% by the speed straight into the wall, from 6 m/s up to 26 m/s, so
     scraping along a wall is free; an item hit that lands does 25% (a Shield's soak costs nothing).
-  - **What damage does:** it takes away up to 15% of top speed and acceleration (`CarModel.Step`'s performance factor;
-    boosts still add their full speed). At 100% the car is **wrecked**: it gets no input and slides to a stop, with
-    "Wrecked! n" on its phone, a bang, and heavy smoke, then after 2 s it is mended where it stands, so a wreck costs
-    time, not position. Nothing more lands on a wreck, and a wreck can't use its item (it keeps it for later).
+  - **What damage does:** it takes away up to 30% of top speed, acceleration and turn rate (`CarModel.Step`'s
+    performance factor; boosts still add their full speed). At 100% the car is **wrecked**: it gets no input and slides
+    to a stop, with "Wrecked! n" on its phone, a bang, and heavy smoke, then after 2 s it is mended where it stands, so
+    a wreck costs time, not position. Nothing more lands on a wreck, and a wreck can't use its item (it keeps it for
+    later).
   - **Mending:** after 3 s without a hit, damage mends at 5% a second. A race start or a respawn mends it.
   - **Showing it:** the top bar shows "Damage n%". Every phone sees smoke from damaged cars (light from 33%, heavy from
     67% or while wrecked), carried in the car state's spare flag bits (`DamageFlags`: `Wrecked`, `SmokeLight`,

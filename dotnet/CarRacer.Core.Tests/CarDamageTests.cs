@@ -140,9 +140,14 @@ namespace CarRacer.Core.Tests
         }
 
         [Fact]
-        public void ADamagedCarIsSlowerAndPullsAwayMoreSlowly()
+        public void ADamagedCarIsSlowerPullsAwayMoreSlowlyAndTurnsLess()
         {
             var tuning = new CarTuning();
+            var wreck = new CarDamage();
+            wreck.Add(0.99f);
+            float worst = wreck.PerformanceFactor;
+            Assert.Equal(1f - CarDamage.MaxSlowdown * 0.99f, worst, 4);
+
             float SpeedAfter(float seconds, float performance)
             {
                 var state = new CarState();
@@ -154,9 +159,23 @@ namespace CarRacer.Core.Tests
                 return state.Velocity.Length;
             }
 
-            Assert.Equal(tuning.MaxSpeed * 0.85f, SpeedAfter(10f, 0.85f), 2);
-            Assert.True(SpeedAfter(0.5f, 0.85f) < SpeedAfter(0.5f, 1f));
+            float TurnedAfter(float seconds, float performance)
+            {
+                var state = new CarState { Velocity = new Vec3(0f, 0f, 15f) };
+                for (float t = 0f; t < seconds; t += 0.02f)
+                {
+                    state = CarModel.Step(state, new CarInput(1f, 0.3f), true, 0.02f, tuning, performance);
+                }
+
+                return state.Heading;
+            }
+
+            Assert.Equal(tuning.MaxSpeed * worst, SpeedAfter(10f, worst), 2);
+            Assert.True(SpeedAfter(0.5f, worst) < SpeedAfter(0.5f, 1f));
             Assert.Equal(tuning.MaxSpeed, SpeedAfter(10f, 1f), 2);
+
+            // A wreck-in-waiting has lost nearly a third of its turn rate, so it carves a wider line at the same speed.
+            Assert.Equal(worst, TurnedAfter(0.2f, worst) / TurnedAfter(0.2f, 1f), 1);
         }
     }
 }
