@@ -81,17 +81,36 @@ namespace CarRacer.Core.Physics
     [Serializable]
     public sealed class BumpSettings
     {
-        /// <summary>Bounciness of car-to-car contact (0 = dead stop, 1 = perfectly elastic).</summary>
-        public float Restitution = 0.8f;
+        /// <summary>
+        /// Bounciness of car-to-car contact (0 = dead stop, 1 = perfectly elastic): two garage cars part at this share
+        /// of the speed they met at.
+        /// </summary>
+        public float Restitution = 0.5f;
 
         /// <summary>Multiplier on the physical impulse; above 1 makes bumps more dramatic (arcade feel).</summary>
-        public float Exaggeration = 1.4f;
+        public float Exaggeration = 1f;
 
-        /// <summary>Smallest horizontal impulse per unit of reduced mass for any approaching contact, so gentle touches still nudge.</summary>
-        public float MinImpulsePerMass = 1.5f;
+        /// <summary>
+        /// Smallest bounce per unit of reduced mass for any approaching contact, so gentle touches still nudge: two
+        /// cars that barely touched part at this speed (m/s).
+        /// </summary>
+        public float MinImpulsePerMass = 0.9f;
 
-        /// <summary>Largest horizontal impulse per unit of reduced mass; stops head-on boosts launching cars off the map.</summary>
-        public float MaxImpulsePerMass = 25f;
+        /// <summary>
+        /// Largest bounce per unit of reduced mass, so a boosted head-on doesn't launch cars off the map: no two cars
+        /// part faster than this (m/s), however hard they met. A bump always stops them closing, though.
+        /// </summary>
+        public float MaxImpulsePerMass = 15f;
+
+        /// <summary>
+        /// Most two cars still touching after a bump push on each other each physics step, per unit of reduced mass:
+        /// more than an engine or a boost can push with, but nothing like a bump, so a car that leans on another
+        /// shoves it along, and one whose phone makes up its state can't throw it.
+        /// </summary>
+        public float MaxLeanPerMass = 2f;
+
+        /// <summary>The share of how far two cars overlap that they are moved apart each physics step.</summary>
+        public float OverlapCorrection = 0.5f;
 
         /// <summary>Upward "pop" as a fraction of the horizontal impulse. Applied equally to both cars.</summary>
         public float LiftFraction = 0.15f;
@@ -130,17 +149,45 @@ namespace CarRacer.Core.Physics
     ///
     /// Each phone detects contact between its own car and a (predicted) remote car and calls <see cref="Resolve"/>
     /// for its own car only. The push is antisymmetric in the horizontal plane: when both phones see the same contact,
-    /// each applies an equal and opposite push, with no network message needed.
+    /// each applies an equal and opposite push, with no network message needed. While the two stay in touch after
+    /// that, <see cref="Lean"/> keeps them from closing and <see cref="Separation"/> moves them out of each other, the
+    /// same way.
     /// </summary>
     public static class BumpResolver
     {
         /// <summary>
-        /// What touching <paramref name="other"/> does to <paramref name="self"/>, or nothing if the cars aren't
-        /// touching or aren't approaching.
+        /// What running into <paramref name="other"/> does to <paramref name="self"/>, or nothing if the cars aren't
+        /// touching or aren't approaching: enough push to stop them closing, and a bounce.
         /// </summary>
-        public static BumpResponse Resolve(CarBody self, CarBody other, BumpSettings settings)
+        public static BumpResponse Resolve(CarBody self, CarBody other, BumpSettings settings) =>
+            Push(self, other, settings, impact: true);
+
+        /// <summary>
+        /// What leaning on <paramref name="other"/>, still touching it after a bump, does to <paramref name="self"/>:
+        /// only enough push to stop them closing, up to <see cref="BumpSettings.MaxLeanPerMass"/>, so a car driving
+        /// into another shoves it along rather than bouncing off it again and again.
+        /// </summary>
+        public static BumpResponse Lean(CarBody self, CarBody other, BumpSettings settings) =>
+            Push(self, other, settings, impact: false);
+
+        /// <summary>
+        /// How far to move <paramref name="self"/> this physics step, out of <paramref name="other"/>: its share, by
+        /// weight, of <see cref="BumpSettings.OverlapCorrection"/> of the way. The other car's monitor moves it the
+        /// rest, so cars a hard hit drove into each other come apart within a few steps.
+        /// </summary>
+        public static Vec3 Separation(CarBody self, CarBody other, BumpSettings settings)
         {
-            if (!TryFindContact(self, other, out Vec3 normal, out Vec3 point))
+            if (!TryFindContact(self, other, swept: false, out Vec3 normal, out _, out float depth))
+            {
+                return Vec3.Zero;
+            }
+
+            return normal * (depth * settings.OverlapCorrection * ReducedMass(self, other) / self.Mass);
+        }
+
+        private static BumpResponse Push(CarBody self, CarBody other, BumpSettings settings, bool impact)
+        {
+            if (!TryFindContact(self, other, impact, out Vec3 normal, out Vec3 point, out _))
             {
                 return default;
             }
@@ -149,7 +196,7 @@ namespace CarRacer.Core.Physics
             float approachSpeed = -Vec3.Dot(relativeVelocity, normal);
 
             // Two finite but huge velocities can overflow to infinity when subtracted, and infinity times a zero
-            // component of the normal is a NaN speed, which would pass through the clamp below as a NaN impulse.
+            // component of the normal is a NaN speed, which would pass through the clamps below as a NaN impulse.
             if (approachSpeed <= 0f || float.IsNaN(approachSpeed))
             {
                 return default;
@@ -164,12 +211,20 @@ namespace CarRacer.Core.Physics
             float resistance = 1f / reducedMass
                 + selfTurn * selfTurn / selfInertia
                 + otherTurn * otherTurn / otherInertia;
-            float physical = (1f + settings.Restitution) * approachSpeed / resistance * settings.Exaggeration;
+            float stop = approachSpeed / resistance;
+            if (!impact)
+            {
+                float lean = Math.Min(stop, settings.MaxLeanPerMass * reducedMass);
+                return new BumpResponse(normal * lean, selfTurn * lean / selfInertia);
+            }
 
-            // Clamp using the reduced mass so the clamped value is the same from both sides.
-            float impulse = Math.Clamp(physical, settings.MinImpulsePerMass * reducedMass, settings.MaxImpulsePerMass * reducedMass);
+            // The bounce is clamped per unit of the reduced mass, so the clamped value is the same from both sides.
+            float physical = (1f + settings.Restitution) * stop * settings.Exaggeration;
+            float rebound = Math.Clamp(
+                physical - stop, settings.MinImpulsePerMass * reducedMass, settings.MaxImpulsePerMass * reducedMass);
+            float impulse = stop + rebound;
 
-            // The least push is only there to part two cars that barely touched, so it turns neither of them.
+            // The least bounce is only there to part two cars that barely touched, so it turns neither of them.
             float spin = selfTurn * Math.Min(physical, impulse) / selfInertia;
             return new BumpResponse(
                 normal * impulse + Vec3.Up * (impulse * settings.LiftFraction),
@@ -187,22 +242,24 @@ namespace CarRacer.Core.Physics
             car.Mass * settings.YawInertia * car.Footprint.TurnResistance;
 
         /// <summary>True if two cars' footprints overlap on the ground plane.</summary>
-        public static bool AreTouching(CarBody a, CarBody b) => TryFindAxis(a, b, out _, out _);
+        public static bool AreTouching(CarBody a, CarBody b) => TryFindAxis(a, b, swept: false, out _, out _, out _);
 
         /// <summary>How much a push along <paramref name="direction"/>, <paramref name="arm"/> from a car's centre, turns it clockwise from above.</summary>
         private static float Turn(Vec3 arm, Vec3 direction) => arm.Z * direction.X - arm.X * direction.Z;
 
         /// <summary>
         /// Where two overlapping cars touch: <paramref name="normal"/> is the flat unit direction that pushes
-        /// <paramref name="self"/> away from <paramref name="other"/>, and <paramref name="point"/> is in the middle of
-        /// where they overlap, the same from either car. False if they don't overlap, or have no side both would agree
-        /// to part across.
+        /// <paramref name="self"/> away from <paramref name="other"/>, <paramref name="point"/> is in the middle of
+        /// where they overlap, the same from either car, and <paramref name="depth"/> is how far they overlap along
+        /// <paramref name="normal"/>, across the side they met on if <paramref name="swept"/> (see
+        /// <see cref="TryFindAxis"/>). False if they don't overlap, or have no side both would agree to part across.
         /// </summary>
-        private static bool TryFindContact(CarBody self, CarBody other, out Vec3 normal, out Vec3 point)
+        private static bool TryFindContact(
+            CarBody self, CarBody other, bool swept, out Vec3 normal, out Vec3 point, out float depth)
         {
             normal = default;
             point = default;
-            if (!TryFindAxis(self, other, out Vec3 axis, out bool selfOwnsAxis))
+            if (!TryFindAxis(self, other, swept, out Vec3 axis, out bool selfOwnsAxis, out depth))
             {
                 return false;
             }
@@ -231,16 +288,19 @@ namespace CarRacer.Core.Physics
 
         /// <summary>
         /// Separating axis test: false if the footprints don't overlap along some car's length or width, or else the
-        /// unit axis they met across, and whether it is one of <paramref name="a"/>'s. That is the last axis they
-        /// began to overlap along, judged by how fast they are closing along each, rather than the one they overlap
-        /// least along: a car that runs into the back of another half a car to the side can be in deeper along the
-        /// road than across it by the time a step catches it, yet it hit the tail, not the side. With the cars
+        /// unit axis they met across, whether it is one of <paramref name="a"/>'s, and how far they overlap along it.
+        /// That is the axis they overlap least along, the shortest way out, unless <paramref name="swept"/>: then it is
+        /// the last axis they began to overlap along, judged by how fast they are closing along each, which tells the
+        /// side a car ran into. A car that runs into the back of another half a car to the side can be in deeper along
+        /// the road than across it by the time a step catches it, yet it hit the tail, not the side. With the cars
         /// closing along none, it is the axis they overlap least along.
         /// </summary>
-        private static bool TryFindAxis(CarBody a, CarBody b, out Vec3 axis, out bool ownedByA)
+        private static bool TryFindAxis(
+            CarBody a, CarBody b, bool swept, out Vec3 axis, out bool ownedByA, out float depth)
         {
             axis = default;
             ownedByA = false;
+            depth = 0f;
             Vec3 apart = (a.Position - b.Position).Flattened;
             Vec3 closing = (b.Velocity - a.Velocity).Flattened;
             Vec3 aForward = a.Forward;
@@ -273,7 +333,9 @@ namespace CarRacer.Core.Physics
                 }
 
                 // Seconds since they began to overlap along this axis, if they are closing along it.
-                float closingSpeed = MathF.Abs(side) < 1e-6f ? 0f : MathF.Sign(side) * Vec3.Dot(closing, candidate);
+                float closingSpeed = swept && MathF.Abs(side) >= 1e-6f
+                    ? MathF.Sign(side) * Vec3.Dot(closing, candidate)
+                    : 0f;
                 float since = closingSpeed > 0f ? overlap / closingSpeed : float.MaxValue;
                 if (since < latest || (since == latest && overlap < least))
                 {
@@ -284,6 +346,7 @@ namespace CarRacer.Core.Physics
                 }
             }
 
+            depth = least;
             return true;
         }
 

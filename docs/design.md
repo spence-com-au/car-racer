@@ -102,13 +102,16 @@ Contact must feel instant and fair for both drivers, even though no single machi
    applies the result **only to its car**. The formula is antisymmetric on the ground plane, so the other car's monitor,
    on its own phone or the same one, computes the equal and opposite push for that car from its own view. In the common
    case no message is needed.
-   - **Where they touch:** a swept separating-axis test picks the face they met on (the axis they began overlapping on
-     most recently), and the contact point is halfway into the overlap of the two cars' edges there.
-   - **Push:** a rigid-body impulse at that point: (1 + restitution) × the cars' centres' approach speed along the face
-     × exaggeration (arcade), divided by the sum of each car's 1/m and how hard it is to turn about that point, then
-     clamped between a minimum and a maximum × reduced mass, plus a small equal upward "pop". m is each car's weight
-     (§11), which every phone knows, with each car's footprint, from the roster and the event's rules, so both size the
-     bump alike.
+   - **Where they touch:** for a bump, a swept separating-axis test picks the face they met on (the axis they began
+     overlapping on most recently); while they stay in touch, it is the side they overlap least on. The contact point is
+     halfway into the overlap of the two cars' edges there.
+   - **Push:** a rigid-body impulse at that point. Its first part just stops the cars' centres closing along the face:
+     their approach speed, divided by the sum of each car's 1/m and how hard it is to turn about that point. The rest,
+     the bounce, makes the whole (1 + restitution) × exaggeration times that, with restitution 0.5 and exaggeration 1
+     for cars, so two garage cars part at half the speed they met at; it is kept between a minimum and a maximum ×
+     reduced mass, so they part at 0.9 to 15 m/s (`BumpSettings`). However hard they meet, a bump stops them closing;
+     only the bounce is limited. A small equal upward "pop" goes with it. m is each car's weight (§11), which every
+     phone knows, with each car's footprint, from the roster and the event's rules, so both size the bump alike.
    - **Turn:** the push also turns each car by arm × push ÷ (mass × `BumpSettings.YawInertia` ×
      `Footprint.TurnResistance`, which is 1 for a garage car and grows with the square of a bigger footprint's size), at
      most `BumpSettings.MaxSpin` (5 rad/s), so the two turns keep angular momentum. Running into one corner of a car's
@@ -116,14 +119,29 @@ Contact must feel instant and fair for both drivers, even though no single machi
      turns neither car. The turn goes into `CarState.KnockYawRate`, which turns the car's heading but not its momentum,
      so it slides off its line; it dies away (`CarTuning.KnockYawDecay`) and loosens the tyres toward drift grip while
      it lasts (`CarTuning.KnockLooseYawRate`), so the driver can catch it with the steering.
+   - **Staying in touch:** a contact lasts while the cars keep touching, and until they have been apart for **250 ms**
+     (`HitDeduplicator`), so a scrape or a shove that has them parting and meeting again is still one contact. Only its
+     first touch is a bump, with its crunch, buzz, damage and fallback. After that they **lean** on each other
+     (`BumpResolver.Lean`): each step, just enough push to stop them closing, with its turn but no bounce or pop, and at
+     most `BumpSettings.MaxLeanPerMass` × reduced mass, more than an engine or a boost pushes with. So a car that keeps
+     its foot down shoves the other along, and two scraping alongside each other rub instead of rattling off each other.
+     Touching without closing starts no contact, so the bump comes when they do close.
+   - **Separation:** every step two cars overlap, each is moved its share by weight of half the overlap
+     (`BumpSettings.OverlapCorrection`), across the side they overlap least on, the shortest way out
+     (`BumpResolver.Separation`; a squashed car stays put), even if they are closing along another. A step catches a
+     fast head-on deep into each other, and they come apart within a few steps instead of staying inside each other.
+   - **A remote car reacts late:** this phone sees another phone's car take its share of a bump only when its next state
+     arrives, so until then this phone's car leans on it as if it hadn't, and two cars on different phones part a little
+     faster than two that one phone simulates.
 3. **Fallback:** if A detects contact that B might miss because of timing, A sends `HitMessage` with the push and turn
-   for B (the turn since protocol 32); only a car on another phone needs one. B applies it unless it already handled
-   contact with A in the last **100 ms** (`HitDeduplicator`), so contacts are neither missed nor doubled. B clamps the
-   push to the same max × reduced mass (and matching pop) and the turn to the same `MaxSpin`, drops a non-finite one,
-   ignores one from a car it last saw more than **8 m** away (`BumpMonitor.FallbackReach`), and takes at most one from
-   the same car every **1.5 s** (`BumpMonitor.FallbackCooldownMs`), by when the hardest bump has worn off. So a modified
-   phone can't fling other cars off the map or spin them round and round, from afar or by bumping over and over. The
-   cost is a second contact with the same car within 1.5 s that B also missed, which only A's car then feels.
+   for B (the turn since protocol 32); only a car on another phone needs one. B applies it unless it is already in
+   contact with A (`HitDeduplicator`), so contacts are neither missed nor doubled. B clamps the push to
+   `BumpMonitor.MaxFallbackPerMass` (25) × reduced mass, what two garage cars meeting head on at about 17 m/s give each
+   other (and a matching pop), and the turn to the same `MaxSpin`, drops a non-finite one, ignores one from a car it
+   last saw more than **8 m** away (`BumpMonitor.FallbackReach`), and takes at most one from the same car every **1.5
+   s** (`BumpMonitor.FallbackCooldownMs`), by when the hardest bump has worn off. So a modified phone can't fling other
+   cars off the map or spin them round and round, from afar or by bumping over and over. The cost is a second contact
+   with the same car within 1.5 s that B also missed, which only A's car then feels.
 4. Feel helpers that hide small disagreements: slightly larger contact footprints than the drawn cars, a short wobble or
    spin-out, crunch sound scaled by impact, screen shake, and haptics.
 
