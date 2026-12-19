@@ -753,13 +753,14 @@ looks like an item box), **Seeker** (hunts the leader) and **Nails** (a dropped 
   to everyone else (`CarStateFlags.Squashed`; the flags grew to 16 bits for it, protocol 31). The gorillas are drawn
   from primitives (`GorillasView`) and collide with nothing.
 - **Pit lane** (`PitLane`, `PitStop`, the Pit stops rule in §11): every track has one, 6 m wide, on the right of the
-  start straight, from 10–24 m before the line to 20–44 m after it (`TrackDefinition.PitEntry` and `PitExit`; at least
-  34 m long). It leaves the road through a 12 m mouth in the road's wall, opening out on a smooth curve, runs behind the
-  wall (here the pit wall) past a 10 m yellow service box halfway along and comes back through another mouth. Its floor
-  is level across, from the road's edge out, and never below the grass; it is built with the road, with its own outer
-  wall and the back of the pit wall. While the pits are closed, and on every track but the current one, the mouths are
-  walled off by the stretches of the road's wall they leave out. A car is in the lane once its middle is 0.6 m past the
-  road's edge between the mouths, and there it is held to 12 m/s (43 km/h, shown on the HUD), braking as hard as its
+  start straight, from 26–30 m before the line to 40–44 m after it (`TrackDefinition.PitEntry` and `PitExit`; at least
+  70 m long). It leaves the road through a 30 m mouth in the road's wall, opening out on a smooth curve whose wall is
+  never more than about 17° off the road's line, so a player can turn in and out without steering hard; it runs behind
+  the wall (here the pit wall) past a 10 m yellow service box halfway along and comes back through another mouth. Its
+  floor is level across, from the road's edge out, and never below the grass; it is built with the road, with its own
+  outer wall and the back of the pit wall. While the pits are closed, and on every track but the current one, the mouths
+  are walled off by the stretches of the road's wall they leave out. A car is in the lane once its middle is 0.6 m past
+  the road's edge between the mouths, and there it is held to 12 m/s (43 km/h, shown on the HUD), braking as hard as its
   brakes would if it comes in faster. A damaged car that reaches the box is stopped, its driver losing control until it
   is let go, and the crew mend it over 1 s plus 3 s for a wreck's worth of damage, steadily as they go, with "Pit stop
   n" counting down on its phone. It isn't stopped again until it has left the lane. If the pits close with a car in the
@@ -770,7 +771,8 @@ looks like an item box), **Seeker** (hunts the leader) and **Nails** (a dropped 
 - **Track checks** (`TrackCatalogTests`, `PitLaneTests`): every track keeps its roads 4 m apart (or 6 m above each
   other), has no slope over 20% or bend under an 11 m radius and bots lap it at every difficulty without leaving the
   road. Every pit lane is level, 10 m clear of the rest of the road and out of reach of anyone on the road. Bots at
-  every difficulty pit in it, are mended and rejoin without leaving it or crossing the pit wall.
+  every difficulty pit in it, are mended and rejoin without touching a wall, and so does a player coming in flat out who
+  steers a fifth of a second late and never past half lock; bots that don't want to pit drive past it.
 - **Crossovers:** `FindNearestDistance` measures in 3D, so a car under the bridge matches its own road, and checkpoint
   gates only reach 2 m below and 5 m above the road, so a car on the bridge doesn't cross the gate below it.
 - **Art:** CC0 low-poly packs (Kenney Car Kit, Racing Kit) out in the open on a clear afternoon: a real sky and sun,
