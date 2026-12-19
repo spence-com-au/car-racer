@@ -141,7 +141,7 @@ namespace CarRacer.Core.Art
             return rgba;
         }
 
-        /// <summary>The Sumo ring's packed clay: darker and lighter patches, paler swept sand and a fine grain.</summary>
+        /// <summary>The Sumo ring's packed clay: darker and lighter patches, paler swept sand, a fine grain.</summary>
         public static byte[] Clay()
         {
             return Floor(ClaySeed, (u, v, grain) =>
@@ -193,7 +193,7 @@ namespace CarRacer.Core.Art
         /// </summary>
         public static byte[] BowlWall() => Panel(PaddingOrange, BowlWallSeed);
 
-        /// <summary>One blue padded board of the Monster Jam stadium's wall, laid out as <see cref="BowlWall"/>.</summary>
+        /// <summary>The Monster Jam stadium's wall: a blue padded board, laid out as <see cref="BowlWall"/>.</summary>
         public static byte[] StadiumWall() => Panel(PaddingBlue, StadiumWallSeed);
 
         /// <summary>

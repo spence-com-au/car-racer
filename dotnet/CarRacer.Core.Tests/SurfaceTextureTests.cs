@@ -140,8 +140,8 @@ namespace CarRacer.Core.Tests
             foreach (var panel in new[] { BowlWall, StadiumWall })
             {
                 // Scuffs are streaks a few pixels tall, so look for the darkest 8 by 4 patch at bumper height (from
-                // three sixteenths of the way up to seven) rather than the band's mean, which the panel's shading darkens
-                // anyway.
+                // three sixteenths of the way up to seven) rather than the band's mean, which the panel's shading
+                // darkens anyway.
                 double top = MeanLuma(panel, PanelWidth, 2, PanelWidth - 2, PanelHeight * 6 / 10, PanelHeight * 9 / 10);
                 int bumper = PanelHeight * 3 / 16;
                 double scuff = Enumerable.Range(0, (PanelWidth - 4) / 8 * 4)

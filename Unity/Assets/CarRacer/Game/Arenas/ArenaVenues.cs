@@ -19,7 +19,7 @@ namespace CarRacer.Game.Arenas
         private const float CatchFloorDepth = 30f;
         private const int BowlWallSegments = 40;
 
-        /// <summary>How much wider each wall segment is than its share of the circumference, so neighbours leave no gaps.</summary>
+        /// <summary>How much wider a wall segment is than its share of the ring, so it leaves no gaps.</summary>
         private const float WallOverlap = 1.08f;
 
         private const float BowlWallHeight = 1.6f;

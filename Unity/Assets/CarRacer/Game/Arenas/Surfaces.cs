@@ -6,8 +6,8 @@ namespace CarRacer.Game.Arenas
 {
     /// <summary>
     /// The tracks' and arenas' textured surfaces (design doc §13), drawn by <see cref="SurfaceTextures"/>: asphalt, the
-    /// painted barrier walls and grass, and the arenas' clay, concrete and dirt floors and padded walls. Each texture is
-    /// made once, mipmapped and filtered at grazing angles so it stays smooth into the distance, and each material
+    /// painted barrier walls and grass, and the arenas' clay, concrete and dirt floors and padded walls. Each texture
+    /// is made once, mipmapped and filtered at grazing angles so it stays smooth into the distance, and each material
     /// scales its texture to the size it should be in metres.
     /// </summary>
     public static class Surfaces
@@ -70,13 +70,13 @@ namespace CarRacer.Game.Arenas
             return grass;
         }
 
-        /// <summary>A new material of the Sumo ring's clay, for the caller to size with <see cref="FitDisc"/> and destroy.</summary>
+        /// <summary>A new material of the Sumo ring's clay, to size with <see cref="FitDisc"/> and destroy.</summary>
         public static Material Clay() => SimpleMaterials.Textured(Floor(ref _clay, "Clay", SurfaceTextures.Clay));
 
-        /// <summary>A new material of the Battle bowl's concrete, for the caller to size with <see cref="FitDisc"/> and destroy.</summary>
+        /// <summary>A new material of the bowl's concrete, to size with <see cref="FitDisc"/> and destroy.</summary>
         public static Material Concrete() => SimpleMaterials.Textured(Floor(ref _concrete, "Concrete", SurfaceTextures.Concrete));
 
-        /// <summary>A new material of the Monster Jam stadium's dirt, for the caller to size with <see cref="FitDisc"/> and destroy.</summary>
+        /// <summary>A new material of the stadium's dirt, to size with <see cref="FitDisc"/> and destroy.</summary>
         public static Material Dirt() => SimpleMaterials.Textured(Floor(ref _dirt, "Dirt", SurfaceTextures.Dirt));
 
         /// <summary>The Battle bowl's padded wall, a panel to each face of a wall segment's cube.</summary>
@@ -87,8 +87,9 @@ namespace CarRacer.Game.Arenas
 
         /// <summary>
         /// Sizes <paramref name="floor"/> for the top of a Unity cylinder <paramref name="diameter"/> metres across.
-        /// The cylinder spreads its texture once across its top, so this repeats it every few metres instead, centred so
-        /// the middle of the top shows the same spot whatever the diameter and a shrinking floor's texture stays put.
+        /// The cylinder spreads its texture once across its top, so this repeats it every few metres instead, centred
+        /// so the middle of the top shows the same spot whatever the diameter and a shrinking floor's texture stays
+        /// put.
         /// </summary>
         public static void FitDisc(Material floor, float diameter)
         {
