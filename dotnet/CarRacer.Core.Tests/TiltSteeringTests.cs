@@ -49,6 +49,21 @@ namespace CarRacer.Core.Tests
             Assert.Equal(-1f, TiltSteering.Steer(Turned(-80f)));
         }
 
+        [Theory]
+        [InlineData(0, 40f)]
+        [InlineData(1, 30f)]
+        [InlineData(2, 22.5f)]
+        public void HigherSensitivityNeedsLessTurnForFullLock(int step, float degrees)
+        {
+            float scale = SteeringSensitivity.FullLockScale(step);
+            Assert.Equal(1f, TiltSteering.Steer(Turned(degrees), scale), 4);
+            Assert.True(TiltSteering.Steer(Turned(degrees - 1f), scale) < 0.99f);
+
+            // The dead zone doesn't change.
+            Assert.Equal(0f, TiltSteering.Steer(Turned(TiltSteering.DeadZoneDegrees - 0.5f), scale));
+            Assert.True(TiltSteering.Steer(Turned(TiltSteering.DeadZoneDegrees + 0.5f), scale) > 0f);
+        }
+
         [Fact]
         public void LyingFlatSteersStraight()
         {

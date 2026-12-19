@@ -11,7 +11,8 @@ namespace CarRacer.Game.Driving
 {
     /// <summary>
     /// The local player's controls (design doc §5): on-screen touch controls, keyboard, gamepad and
-    /// (if turned on) tilt, all usable at once. Reads devices every frame; the car samples <see cref="Read"/> each physics step.
+    /// (if turned on) tilt, all usable at once, with the touch drag and tilt scaled by the steering
+    /// sensitivity. Reads devices every frame; the car samples <see cref="Read"/> each physics step.
     /// Uses the Input System when it is the active input handler, otherwise the legacy Input Manager.
     /// </summary>
     public sealed class PlayerCarInput : MonoBehaviour, ICarInputSource
@@ -19,6 +20,7 @@ namespace CarRacer.Game.Driving
         private const string AutoAccelerateKey = "autoAccelerate";
 
         private static bool? _autoAccelerateEnabled;
+        private static int? _steeringSensitivity;
         private readonly TouchControls _touchControls = new TouchControls();
         private readonly List<TouchPoint> _touches = new List<TouchPoint>();
         private CarInput _current;
@@ -47,6 +49,21 @@ namespace CarRacer.Game.Driving
 
         public static string AutoAccelerateLabel => AutoAccelerateEnabled ? "Auto-accelerate: on" : "Auto-accelerate: off";
 
+        /// <summary>
+        /// Steering sensitivity (design doc §5), a <see cref="SteeringSensitivity"/> step: Normal by default; the
+        /// choice is remembered.
+        /// </summary>
+        public static int SteeringSensitivityStep
+        {
+            get => SteeringSensitivity.Clamp(Accessibility.Get(ref _steeringSensitivity, SteeringSensitivity.PreferenceKey, SteeringSensitivity.DefaultStep));
+            private set => Accessibility.Set(ref _steeringSensitivity, SteeringSensitivity.PreferenceKey, value);
+        }
+
+        /// <summary>For the Settings button, e.g. "Steering sensitivity: Normal".</summary>
+        public static string SteeringSensitivityLabel => $"Steering sensitivity: {SteeringSensitivity.Name(SteeringSensitivityStep)}";
+
+        public static void CycleSteeringSensitivity() => SteeringSensitivityStep = SteeringSensitivity.Next(SteeringSensitivityStep);
+
         /// <summary>Tilt steering (design doc §5): off by default; the choice is remembered.</summary>
         public static bool TiltEnabled
         {
@@ -73,11 +90,12 @@ namespace CarRacer.Game.Driving
         {
             var safe = Screen.safeArea;
             float buttonScale = Accessibility.LargeControls ? TouchControlLayout.LargeButtonScale : 1f;
+            float steerScale = SteeringSensitivity.FullLockScale(SteeringSensitivityStep);
             if (Layout == null || Layout.ScreenWidth != Screen.width || Layout.ScreenHeight != Screen.height || safe != _safeArea
-                || Layout.LeftHanded != Accessibility.LeftHanded || Layout.ButtonScale != buttonScale)
+                || Layout.LeftHanded != Accessibility.LeftHanded || Layout.ButtonScale != buttonScale || Layout.SteerScale != steerScale)
             {
                 _safeArea = safe;
-                Layout = new TouchControlLayout(Screen.width, Screen.height, safe.xMin, safe.yMin, safe.xMax, safe.yMax, Screen.dpi, Accessibility.LeftHanded, buttonScale);
+                Layout = new TouchControlLayout(Screen.width, Screen.height, safe.xMin, safe.yMin, safe.xMax, safe.yMax, Screen.dpi, Accessibility.LeftHanded, buttonScale, steerScale);
             }
 
             ReadTouches(_touches);
@@ -86,7 +104,7 @@ namespace CarRacer.Game.Driving
             if (_useTilt)
             {
                 // Tilt is one more device: the strongest steer wins, so a thumb can still correct it.
-                devices = DriverInput.Merge(devices, new DriverControls { Steer = ReadTilt() });
+                devices = DriverInput.Merge(devices, new DriverControls { Steer = ReadTilt(steerScale) });
             }
 
             var controls = DriverInput.Merge(touch, devices);
@@ -121,7 +139,7 @@ namespace CarRacer.Game.Driving
             }
         }
 
-        private static float ReadTilt()
+        private static float ReadTilt(float fullLockScale)
         {
             var accelerometer = Accelerometer.current;
             if (accelerometer == null)
@@ -139,7 +157,7 @@ namespace CarRacer.Game.Driving
             var screen = InputSystem.settings.compensateForScreenOrientation
                 ? new Vec2(a.x, a.y)
                 : TiltSteering.ToScreen(a.x, a.y, Screen.orientation == ScreenOrientation.LandscapeLeft);
-            return TiltSteering.Steer(screen);
+            return TiltSteering.Steer(screen, fullLockScale);
         }
 
         private static DriverControls ReadDevices()
@@ -190,11 +208,11 @@ namespace CarRacer.Game.Driving
             }
         }
 
-        private static float ReadTilt()
+        private static float ReadTilt(float fullLockScale)
         {
             // The Input Manager reports in the device's own axes, whatever way round the screen is.
             var a = Input.acceleration;
-            return TiltSteering.Steer(TiltSteering.ToScreen(a.x, a.y, Screen.orientation == ScreenOrientation.LandscapeLeft));
+            return TiltSteering.Steer(TiltSteering.ToScreen(a.x, a.y, Screen.orientation == ScreenOrientation.LandscapeLeft), fullLockScale);
         }
 
         private static DriverControls ReadDevices()
