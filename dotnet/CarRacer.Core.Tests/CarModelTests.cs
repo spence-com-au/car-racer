@@ -155,6 +155,35 @@ namespace CarRacer.Core.Tests
         }
 
         [Fact]
+        public void ASpeedLimitBrakesTheCarDownAndCapsABoost()
+        {
+            const float limit = 12f;
+            var s = Moving(Tuning.MaxSpeed);
+            s = CarModel.Step(s, new CarInput(0f, 1f), true, Dt, Tuning, speedLimit: limit);
+            Assert.Equal(Tuning.MaxSpeed - Tuning.Braking * Dt, ForwardSpeed(s), 3);
+
+            for (int i = 0; i < 200; i++)
+            {
+                s = CarModel.Step(s, new CarInput(0f, 1f), true, Dt, Tuning, speedLimit: limit);
+            }
+
+            Assert.Equal(limit, ForwardSpeed(s), 3);
+
+            s.BoostSpeed = 8f;
+            s.BoostSecondsLeft = 1f;
+            s = CarModel.Step(s, new CarInput(0f, 1f), true, Dt, Tuning, speedLimit: limit);
+            Assert.Equal(limit, ForwardSpeed(s), 3);
+
+            var held = Moving(5f);
+            for (int i = 0; i < 100; i++)
+            {
+                held = CarModel.Step(held, new CarInput(0f, 1f), true, Dt, Tuning, speedLimit: 0f);
+            }
+
+            Assert.Equal(0f, ForwardSpeed(held), 3);
+        }
+
+        [Fact]
         public void AnItemBoostStartsAtOnceAndAWeakerBoostNeverCutsItShort()
         {
             var s = CarModel.Boost(new CarState(), Tuning.ItemBoostSpeed, Tuning.ItemBoostDuration);

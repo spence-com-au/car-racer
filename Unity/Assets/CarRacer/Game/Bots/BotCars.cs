@@ -172,10 +172,12 @@ namespace CarRacer.Game.Bots
                 return;
             }
 
-            // In every phase, as the cars they meet bump off them, so a push is never one-sided.
+            // In every phase: bumps, as the cars they meet bump off them, so a push is never one-sided, and the pit
+            // lane, so a bot left in it isn't held to its limit once it closes.
             foreach (var bot in _bots.Values)
             {
                 ResolveBumps(bot);
+                bot.Car.PitLane = _screen.PitLane;
             }
 
             if (_phase != RacePhase.Racing)
@@ -188,6 +190,9 @@ namespace CarRacer.Game.Bots
             foreach (var bot in _bots.Values)
             {
                 FollowArenaState(bot, race);
+                float damage = bot.Car.Damage.Value;
+                bot.Driver.WantsPit = _screen.PitLane != null
+                    && PitStop.BotWants(damage, bot.Detector.LapsCompleted, race.LapCount);
                 bot.Car.RideBoostPads(_screen.RampsAndBoosts);
                 bot.Car.FaceGorillas(_screen.Gorillas, _screen.ClockMs);
 
@@ -406,6 +411,7 @@ namespace CarRacer.Game.Bots
             Dress(bot);
             bot.Car.InputLocked = race.Phase != RacePhase.Racing;
             bot.Car.DamageEnabled = race.Rules.DamageIn(race.Mode, race.Phase);
+            bot.Car.Damage.MendsItself = !race.Rules.Pits;
             bot.Car.UseBodyStats(race.Rules.CarStatsIn(race.Phase));
         }
 
@@ -459,7 +465,8 @@ namespace CarRacer.Game.Bots
         {
             if (bot.TrackIndex != _screen.TrackIndex)
             {
-                bot.Driver = new BotDriver(_screen.Track.Spline, bot.Skill, bot.Car.Tuning, bot.PlayerId);
+                var track = _screen.Track;
+                bot.Driver = new BotDriver(track.Spline, bot.Skill, bot.Car.Tuning, bot.PlayerId, track.PitLane);
                 bot.Detector = new CheckpointDetector(_screen.Track.CheckpointGates());
                 bot.TrackIndex = _screen.TrackIndex;
             }
@@ -502,7 +509,8 @@ namespace CarRacer.Game.Bots
                         Body = CarModels.ForIndex(player.BodyIndex),
                         Car = car,
                         Skill = skill,
-                        Driver = new BotDriver(_screen.Track.Spline, skill, car.Tuning, player.PlayerId),
+                        Driver = new BotDriver(
+                            _screen.Track.Spline, skill, car.Tuning, player.PlayerId, _screen.Track.PitLane),
                         Detector = new CheckpointDetector(_screen.Track.CheckpointGates()),
                         TrackIndex = _screen.TrackIndex,
                         Owner = this,
