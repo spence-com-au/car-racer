@@ -33,7 +33,8 @@ namespace CarRacer.Core.Driving
     /// Sizes are in physical inches so they suit any screen density. The left-handed layout is the
     /// whole mirror image: buttons on the left, the right half steers, and Look back in the top-right
     /// corner (the HUD moves its mini-map, position and lap to the left to match). Large controls
-    /// make every button bigger (accessibility, design doc §5).
+    /// make every button bigger (accessibility, design doc §5), and the steering sensitivity scales
+    /// how far the thumb drags for full lock.
     /// </summary>
     public sealed class TouchControlLayout
     {
@@ -55,14 +56,16 @@ namespace CarRacer.Core.Driving
 
         /// <param name="leftHanded">Mirror the layout: buttons on the left, the right half steers.</param>
         /// <param name="buttonScale">Button size relative to the standard (see <see cref="LargeButtonScale"/>).</param>
-        public TouchControlLayout(float screenWidth, float screenHeight, float safeLeft, float safeBottom, float safeRight, float safeTop, float dpi, bool leftHanded = false, float buttonScale = 1f)
+        /// <param name="steerScale">The drag for full lock relative to <see cref="SteerRangeInches"/> (see <see cref="SteeringSensitivity"/>).</param>
+        public TouchControlLayout(float screenWidth, float screenHeight, float safeLeft, float safeBottom, float safeRight, float safeTop, float dpi, bool leftHanded = false, float buttonScale = 1f, float steerScale = 1f)
         {
             ScreenWidth = screenWidth;
             ScreenHeight = screenHeight;
             LeftHanded = leftHanded;
             ButtonScale = buttonScale;
+            SteerScale = steerScale;
             float pixelsPerInch = dpi > 0f ? dpi : screenHeight / FallbackScreenHeightInches;
-            SteerRange = SteerRangeInches * pixelsPerInch;
+            SteerRange = SteerRangeInches * steerScale * pixelsPerInch;
             float margin = MarginInches * pixelsPerInch;
 
             // Bigger buttons only grow as far as Brake and Item still fit one above the other
@@ -92,6 +95,7 @@ namespace CarRacer.Core.Driving
         public float ScreenWidth { get; }
         public bool LeftHanded { get; }
         public float ButtonScale { get; }
+        public float SteerScale { get; }
         public float ScreenHeight { get; }
         public float ButtonRadius { get; }
 
@@ -130,10 +134,12 @@ namespace CarRacer.Core.Driving
         /// <summary>Fraction of full lock ignored around the centre so a resting thumb drives straight.</summary>
         public const float DeadZone = 0.06f;
 
-        private float _origin;
         private float _offset;
 
         public bool Active { get; private set; }
+
+        /// <summary>Straight ahead: the x the thumb landed at, dragged along once the thumb goes past full lock.</summary>
+        public float Origin { get; private set; }
 
         public float Steer
         {
@@ -151,22 +157,22 @@ namespace CarRacer.Core.Driving
 
         public void Begin(float x)
         {
-            _origin = x;
+            Origin = x;
             _offset = 0f;
             Active = true;
         }
 
         public void Move(float x, float range)
         {
-            float offset = x - _origin;
+            float offset = x - Origin;
             if (offset > range)
             {
-                _origin = x - range;
+                Origin = x - range;
                 offset = range;
             }
             else if (offset < -range)
             {
-                _origin = x + range;
+                Origin = x + range;
                 offset = -range;
             }
 
@@ -249,6 +255,7 @@ namespace CarRacer.Core.Driving
                 if (role == Role.Steer)
                 {
                     _steering.Move(touch.Position.X, layout.SteerRange);
+                    SteeringThumb = touch.Position;
                 }
             }
 
@@ -289,6 +296,15 @@ namespace CarRacer.Core.Driving
         }
 
         public bool Steering => _steering.Active;
+
+        /// <summary>The steering thumb's steer, after the dead zone: -1 (full left) to 1 (full right).</summary>
+        public float Steer => _steering.Steer;
+
+        /// <summary>Straight ahead for the steering thumb, as an x in pixels (see <see cref="TouchSteering.Origin"/>).</summary>
+        public float SteeringCentre => _steering.Origin;
+
+        /// <summary>Where the steering thumb is now, while <see cref="Steering"/>: the HUD draws its gauge there (design doc §5).</summary>
+        public Vec2 SteeringThumb { get; private set; }
 
         private Role Assign(TouchPoint touch, TouchControlLayout layout, bool showGas, bool showItem, bool showLookBack)
         {
