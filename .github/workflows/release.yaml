@@ -50,6 +50,13 @@ jobs:
           key: "Library-android-${{ hashFiles('Unity/Assets/**', 'Unity/Packages/**', 'Unity/ProjectSettings/**') }}"
           restore-keys: 'Library-android-'
 
+      # Gradle's cache (`build.yaml`), likewise restored but not saved.
+      - uses: 'actions/cache/restore@v4.3.0'
+        with:
+          path: '${{ runner.temp }}/_github_home/.gradle/caches'
+          key: "Gradle-${{ hashFiles('Unity/Packages/**', 'Unity/ProjectSettings/**') }}"
+          restore-keys: 'Gradle-'
+
       # The tag without its `v`. GameCI's `Tag` versioning reads every tag on the commit, so a second tag (one left by a
       # release published by hand) would make an unparseable version and an APK with version code 1.
       - name: 'Version'

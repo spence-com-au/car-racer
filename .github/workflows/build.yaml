@@ -65,6 +65,16 @@ jobs:
           key: "Library-android-${{ hashFiles('Unity/Assets/**', 'Unity/Packages/**', 'Unity/ProjectSettings/**') }}"
           restore-keys: 'Library-android-'
 
+      # Gradle's downloaded dependencies and the transforms it makes of them, which it otherwise redoes on every build.
+      # GameCI mounts `_github_home` as the container's home folder. The Unity version picks the Gradle and Android
+      # plugin versions, and packages can add Android libraries, so the key follows both.
+      - uses: 'actions/cache/restore@v4.3.0'
+        id: 'gradle'
+        with:
+          path: '${{ runner.temp }}/_github_home/.gradle/caches'
+          key: "Gradle-${{ hashFiles('Unity/Packages/**', 'Unity/ProjectSettings/**') }}"
+          restore-keys: 'Gradle-'
+
       - uses: 'game-ci/unity-builder@v4.8.2'
         env:
           UNITY_EMAIL: '${{ secrets.UNITY_EMAIL }}'
@@ -92,6 +102,12 @@ jobs:
         with:
           path: 'Unity/Library'
           key: '${{ steps.library.outputs.cache-primary-key }}'
+
+      - uses: 'actions/cache/save@v4.3.0'
+        if: "github.ref == 'refs/heads/master' && steps.gradle.outputs.cache-hit != 'true'"
+        with:
+          path: '${{ runner.temp }}/_github_home/.gradle/caches'
+          key: '${{ steps.gradle.outputs.cache-primary-key }}'
 
   server:
     name: 'Server Build'
