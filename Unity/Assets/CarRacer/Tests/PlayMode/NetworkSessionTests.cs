@@ -224,53 +224,34 @@ namespace CarRacer.Tests
             Assert.AreEqual(1, _screen.TrackIndex, "the screen moves to the event's track");
         }
 
-        /// <summary>
-        /// The host's lobby (design doc §11) shows one tab of settings at a time, with Start under each, and every
-        /// button at its full height rather than squashed to fit the panel.
-        /// </summary>
+        /// <summary>The host's lobby (design doc §11) shows one tab of settings at a time, with Start under each.</summary>
         [UnityTest]
         public IEnumerator TheHostsLobbyShowsOneTabAtATimeWithStartUnderEach()
         {
             _screen = TrackScreen.Create(new NoInput(), () => NetworkSession.StartHosting("Host", TestPort + 20));
-            VisualElement lobby = null;
-            for (int frame = 0; frame < 60 && FindButton(lobby, "Rules") == null; frame++)
-            {
-                yield return null;
-                var layer = _screen.transform.Find("Session");
-                lobby = layer != null ? layer.GetComponent<UiRoot>().Safe : null;
-            }
+            yield return CheckLobbyTabs("Start Race", ("Event", "Track: "), ("Rules", "Damage: on"), ("Players", "Host (you)"));
+        }
 
-            Assert.IsNotNull(FindButton(lobby, "Rules"), "the host's lobby should have tabs");
+        /// <summary>
+        /// A guest's lobby has the same tabs, with Ready under each: the next event and their track vote on Event, and
+        /// the host's rules on Rules, as text rather than buttons only the host could use.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator AGuestsLobbyHasTheSameTabsWithReadyUnderEach()
+        {
+            // Let in by a host that isn't there, this guest pings it all the same, which may make the transport log
+            // errors.
+            LogAssert.ignoreFailingMessages = true;
+            _screen = TrackScreen.Create(new NoInput(), () => NetworkSession.Join("Guest", "127.0.0.1", NobodyPort));
+            _screen.Session.Receive(GuestSession.HostConnection, AcceptedFrame());
+            var roster = new RosterMessage { LeaderId = 1 };
+            roster.Players.Add(new RosterEntry { PlayerId = 1, Name = "Host", IsHost = true, TrackVote = VoteTrackMessage.NoVote });
+            roster.Players.Add(new RosterEntry { PlayerId = 3, Name = "Guest", ColourIndex = 1, TrackVote = VoteTrackMessage.NoVote });
+            _screen.Session.Receive(GuestSession.HostConnection, MessageCodec.EncodeFrame(roster));
 
-            // Each tab, and text only that tab shows.
-            var tabs = new[] { ("Event", "Track: "), ("Rules", "Damage: on"), ("Players", "Host (you)") };
-            foreach (var (tab, only) in tabs)
-            {
-                Press(FindButton(lobby, tab));
+            yield return CheckLobbyTabs("Ready", ("Players", "Guest (you)"), ("Event", "Vote for a track"), ("Rules", "Damage: on"));
 
-                // Rebuilt on the next update, and laid out on the panel's update after that.
-                yield return null;
-                yield return null;
-
-                var texts = lobby.Query<TextElement>().ToList();
-                foreach (var (otherTab, otherOnly) in tabs)
-                {
-                    bool shown = texts.Any(text => text.text.StartsWith(otherOnly, System.StringComparison.Ordinal));
-                    Assert.AreEqual(otherTab == tab, shown, $"\"{otherOnly}\" on the {tab} tab");
-                }
-
-                var start = FindButton(lobby, "Start Race");
-                Assert.IsNotNull(start, $"Start should be under the {tab} tab");
-                float bottom = lobby.worldBound.yMax + 2f;
-                Assert.That(start.worldBound.yMax, Is.LessThanOrEqualTo(bottom), $"Start on screen on the {tab} tab");
-
-                // Within the pixel or so that snapping to the test screen's pixels moves an edge, not squashed to fit.
-                foreach (var button in lobby.Query<Button>().ToList())
-                {
-                    string where = $"\"{button.text}\" on the {tab} tab";
-                    Assert.That(button.layout.height, Is.EqualTo(UiKit.ButtonHeight).Within(2f), where);
-                }
-            }
+            Assert.IsNull(FindButton(Lobby(), "Damage: on"), "a guest's rules are text, not buttons");
         }
 
         [UnityTest]
@@ -885,6 +866,56 @@ namespace CarRacer.Tests
         }
 
         /// <summary>The button reading <paramref name="text"/> under <paramref name="root"/>, or null.</summary>
+        /// <summary>The lobby's layer, once the overlay has drawn it.</summary>
+        private VisualElement Lobby()
+        {
+            var layer = _screen.transform.Find("Session");
+            return layer != null ? layer.GetComponent<UiRoot>().Safe : null;
+        }
+
+        /// <summary>
+        /// Opens each of the lobby's tabs in turn and checks that it shows only its own text, with the
+        /// <paramref name="action"/> button on screen under it and every button at its full height rather than squashed
+        /// to fit the panel.
+        /// </summary>
+        private IEnumerator CheckLobbyTabs(string action, params (string Tab, string Only)[] tabs)
+        {
+            for (int frame = 0; frame < 60 && FindButton(Lobby(), "Rules") == null; frame++)
+            {
+                yield return null;
+            }
+
+            var lobby = Lobby();
+            Assert.IsNotNull(FindButton(lobby, "Rules"), "the lobby should have tabs");
+            foreach (var (tab, only) in tabs)
+            {
+                Press(FindButton(lobby, tab));
+
+                // Rebuilt on the next update, and laid out on the panel's update after that.
+                yield return null;
+                yield return null;
+
+                var texts = lobby.Query<TextElement>().ToList();
+                foreach (var (otherTab, otherOnly) in tabs)
+                {
+                    bool shown = texts.Any(text => text.text.StartsWith(otherOnly, System.StringComparison.Ordinal));
+                    Assert.AreEqual(otherTab == tab, shown, $"\"{otherOnly}\" on the {tab} tab");
+                }
+
+                var button = FindButton(lobby, action);
+                Assert.IsNotNull(button, $"{action} should be under the {tab} tab");
+                float bottom = lobby.worldBound.yMax + 2f;
+                Assert.That(button.worldBound.yMax, Is.LessThanOrEqualTo(bottom), $"{action} on screen on the {tab} tab");
+
+                // Within the pixel or so that snapping to the test screen's pixels moves an edge, not squashed to fit.
+                foreach (var each in lobby.Query<Button>().ToList())
+                {
+                    string where = $"\"{each.text}\" on the {tab} tab";
+                    Assert.That(each.layout.height, Is.EqualTo(UiKit.ButtonHeight).Within(2f), where);
+                }
+            }
+        }
+
         private static Button FindButton(VisualElement root, string text) =>
             root?.Query<Button>().ToList().FirstOrDefault(button => button.text == text);
 

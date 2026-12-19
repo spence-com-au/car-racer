@@ -19,11 +19,11 @@ namespace CarRacer.Game.Net
 {
     /// <summary>
     /// The session screens drawn over the track (design doc §6, §11), on a UI Toolkit layer: the
-    /// lobby (players, Ready, votes and the car picker, and for the room leader tabs for the
-    /// players, the event and its rules, with Start under them, which go to the host as commands,
-    /// design doc §2.3), the countdown, the race HUD (position and lap, or lives and who is left in
-    /// an arena, and the item slot) and the results with a rematch or the cup table. The lobby and
-    /// results are rebuilt only when what they show changes; the race HUD's text is updated every frame.
+    /// lobby (tabs for the players, the event and its rules, with Start or Ready under them, and the
+    /// car picker; the room leader's settings go to the host as commands, design doc §2.3), the
+    /// countdown, the race HUD (position and lap, or lives and who is left in an arena, and the
+    /// item slot) and the results with a rematch or the cup table. The lobby and results are
+    /// rebuilt only when what they show changes; the race HUD's text is updated every frame.
     /// </summary>
     public sealed class SessionOverlay : MonoBehaviour
     {
@@ -39,7 +39,7 @@ namespace CarRacer.Game.Net
         /// <summary>How often the host's own addresses are re-read, in case Wi-Fi or the hotspot comes up (or changes) after the lobby opens.</summary>
         private const float AddressRefreshSeconds = 3f;
 
-        /// <summary>The room leader's lobby tabs (design doc §11).</summary>
+        /// <summary>The lobby's tabs (design doc §11).</summary>
         private enum LobbyTab
         {
             Players,
@@ -355,8 +355,8 @@ namespace CarRacer.Game.Net
         {
             // The lobby list and settings on the left: as tall as they need, scrolling if that's
             // more than the space below the status line. The column marks out that space; the
-            // panel shrinks to fit inside it. The room leader's tabs stay at its top and Start at
-            // its bottom, so only what is between them scrolls.
+            // panel shrinks to fit inside it. The tabs stay at its top and Start or Ready at its
+            // bottom, so only what is between them scrolls.
             var column = new VisualElement { name = "lobby column", pickingMode = PickingMode.Ignore };
             column.style.position = Position.Absolute;
             column.style.left = 24f;
@@ -375,45 +375,36 @@ namespace CarRacer.Game.Net
             column.Add(panel);
             _view.Add(column);
 
-            if (_session.LeadsRoom)
+            // A guest sees the leader's choices on the Event and Rules tabs, and votes for the track on Event.
+            bool leads = _session.LeadsRoom;
+            panel.Add(Pinned(UiKit.EvenRow(
+                Tab("Players", LobbyTab.Players),
+                Tab("Event", LobbyTab.Event),
+                Tab("Rules", LobbyTab.Rules))));
+            panel.Add(scroll);
+            switch (_lobbyTab)
             {
-                panel.Add(Pinned(UiKit.EvenRow(
-                    Tab("Players", LobbyTab.Players),
-                    Tab("Event", LobbyTab.Event),
-                    Tab("Rules", LobbyTab.Rules))));
-                panel.Add(scroll);
-                switch (_lobbyTab)
-                {
-                    case LobbyTab.Players:
-                        AddPlayers(content, me);
-                        AddRoomInfo(content);
-                        break;
-                    case LobbyTab.Event:
-                        AddEventSettings(content);
-                        break;
-                    case LobbyTab.Rules:
-                        AddRules(content);
-                        break;
-                }
+                case LobbyTab.Players when leads:
+                    AddPlayers(content, me);
+                    AddRoomInfo(content);
+                    break;
+                case LobbyTab.Players:
+                    AddPlayers(content, me);
+                    _tv.AddTo(content);
+                    break;
+                case LobbyTab.Event when leads:
+                    AddEventSettings(content);
+                    break;
+                case LobbyTab.Event:
+                    content.Add(UiKit.Body("Next: " + EventText.SettingsSummary(_session.Settings)));
+                    AddTrackVote(content, me);
+                    break;
+                case LobbyTab.Rules:
+                    AddRules(content);
+                    break;
+            }
 
-                panel.Add(Pinned(StartButtons()));
-            }
-            else
-            {
-                panel.Add(scroll);
-                content.Add(UiKit.Heading("Lobby"));
-                AddPlayers(content, me);
-                _tv.AddTo(content);
-                bool ready = _session.GuestSide.Ready;
-                content.Add(UiKit.Button(ready ? "Not ready" : "Ready", () =>
-                {
-                    _session.GuestSide.SetReady(!_session.GuestSide.Ready);
-                    Changed();
-                }, primary: !ready));
-                content.Add(UiKit.Hint(ready ? "Waiting for the race to start." : "Drive around, then tap Ready."));
-                content.Add(UiKit.Hint("Next: " + EventText.SettingsSummary(_session.Settings)));
-                AddTrackVote(content, me);
-            }
+            panel.Add(Pinned(leads ? StartButtons() : ReadyButton()));
 
             // On the right: the host's QR code (scanned with a guest's camera app, it opens the game
             // straight into joining, design doc §1.1), then this phone's car picker.
@@ -527,6 +518,20 @@ namespace CarRacer.Game.Net
                 }, primary: true), canStart));
             }
 
+            return buttons;
+        }
+
+        /// <summary>A guest's Ready, and what it waits for.</summary>
+        private VisualElement ReadyButton()
+        {
+            var buttons = new VisualElement { pickingMode = PickingMode.Ignore };
+            bool ready = _session.GuestSide.Ready;
+            buttons.Add(UiKit.Button(ready ? "Not ready" : "Ready", () =>
+            {
+                _session.GuestSide.SetReady(!_session.GuestSide.Ready);
+                Changed();
+            }, primary: !ready));
+            buttons.Add(UiKit.Hint(ready ? "Waiting for the race to start." : "Drive around, then tap Ready."));
             return buttons;
         }
 
@@ -750,8 +755,8 @@ namespace CarRacer.Game.Net
 
         /// <summary>
         /// The rules for the next event (design doc §11, host controls): damage, pit stops, items and car stats, then
-        /// the silly ones under them, each a toggle, remembered on the host between sessions. Battle always has items,
-        /// so its button says so and can't be changed.
+        /// the silly ones under them, remembered on the host between sessions. Each is a toggle for the room leader
+        /// and the same words for a guest. Battle always has items, so its rule says so and can't be changed.
         /// </summary>
         private void AddRules(VisualElement panel)
         {
@@ -764,33 +769,39 @@ namespace CarRacer.Game.Net
                 _session.ChangeSettings(changed);
             }
 
+            // Two or three to a row in the lobby panel, so smaller text than a full-width button.
+            VisualElement Rule(string text, System.Action toggle)
+            {
+                if (!_session.LeadsRoom)
+                {
+                    return UiKit.Text(text, 21, Color.white);
+                }
+
+                var button = UiKit.Button(text, toggle);
+                button.style.fontSize = Accessibility.Text(21);
+                button.style.paddingLeft = button.style.paddingRight = 6f;
+                return button;
+            }
+
             bool battle = !settings.CupChosen && settings.Mode == GameMode.Battle;
-            var damage = UiKit.Button(rules.Damage ? "Damage: on" : "Damage: off", () => Choose(rules.WithDamage(!rules.Damage)));
-            var pits = UiKit.Button(
-                rules.Pits ? "Pit stops: on" : "Pit stops: off", () => Choose(rules.WithPits(!rules.Pits)));
-            var items = UiKit.Enabled(UiKit.Button(battle ? "Items: always" : rules.Items ? "Items: on" : "Items: off", () =>
+            var damage = Rule(rules.Damage ? "Damage: on" : "Damage: off", () => Choose(rules.WithDamage(!rules.Damage)));
+            var pits = Rule(rules.Pits ? "Pit stops: on" : "Pit stops: off", () => Choose(rules.WithPits(!rules.Pits)));
+            var items = UiKit.Enabled(Rule(battle ? "Items: always" : rules.Items ? "Items: on" : "Items: off", () =>
             {
                 if (!battle)
                 {
                     Choose(rules.WithItems(!rules.Items));
                 }
             }), !battle);
-            var stats = UiKit.Button(rules.CarStats ? "Car stats: on" : "Car stats: off", () => Choose(rules.WithCarStats(!rules.CarStats)));
-            var ramps = UiKit.Button(
+            var stats = Rule(rules.CarStats ? "Car stats: on" : "Car stats: off", () => Choose(rules.WithCarStats(!rules.CarStats)));
+            var ramps = Rule(
                 rules.RampsAndBoosts ? "Ramps: on" : "Ramps: off",
                 () => Choose(rules.WithRampsAndBoosts(!rules.RampsAndBoosts)));
-            var gorillas = UiKit.Button(
+            var gorillas = Rule(
                 rules.Gorillas ? "Gorillas: on" : "Gorillas: off", () => Choose(rules.WithGorillas(!rules.Gorillas)));
-            var vehicles = UiKit.Button(
+            var vehicles = Rule(
                 rules.SillyVehicles ? "Vehicles: on" : "Vehicles: off",
                 () => Choose(rules.WithSillyVehicles(!rules.SillyVehicles)));
-
-            // Two or three to a row in the lobby panel, so smaller text than a full-width button.
-            foreach (var button in new[] { damage, pits, items, stats, ramps, gorillas, vehicles })
-            {
-                button.style.fontSize = Accessibility.Text(21);
-                button.style.paddingLeft = button.style.paddingRight = 6f;
-            }
 
             panel.Add(UiKit.EvenRow(damage, pits));
             panel.Add(UiKit.EvenRow(items, stats));
