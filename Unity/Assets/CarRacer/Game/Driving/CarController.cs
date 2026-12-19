@@ -76,6 +76,14 @@ namespace CarRacer.Game.Driving
         /// <summary>This car's damage; see <see cref="DamageEnabled"/>.</summary>
         public readonly CarDamage Damage = new CarDamage();
 
+        /// <summary>This car's stops in the pit lane (design doc §13), while <see cref="PitLane"/> is open.</summary>
+        public readonly PitStop PitStop = new PitStop();
+
+        /// <summary>
+        /// The open pit lane of the track the car is on, or null; whoever runs the car sets it each step.
+        /// </summary>
+        public PitLane PitLane;
+
         /// <summary>The smoke that shows this car's damage, if it has any.</summary>
         public CarSmoke Smoke;
 
@@ -349,6 +357,7 @@ namespace CarRacer.Game.Driving
             _body.linearVelocity = Vector3.zero;
             _state = new CarState { Heading = _spawnHeading };
             Damage.Reset();
+            PitStop.Clear();
             _visualDriftYaw = 0f;
             _visualLean = 0f;
             UpdateVisual(0f);
@@ -368,8 +377,9 @@ namespace CarRacer.Game.Driving
                 _airSeconds = 0f;
             }
             Damage.Tick(Time.fixedDeltaTime);
+            PitStop.Step(PitLane, _body.position.ToCore(), ForwardSpeed, Damage, Time.fixedDeltaTime);
             bool wrecked = Damage.Wrecked;
-            LastInput = InputLocked || wrecked ? default : InputSource?.Read() ?? default;
+            LastInput = InputLocked || wrecked || PitStop.Holding ? default : InputSource?.Read() ?? default;
 
             Vector3 velocity = _body.linearVelocity + _pendingImpulse / _body.mass;
             _pendingImpulse = Vector3.zero;
@@ -377,7 +387,8 @@ namespace CarRacer.Game.Driving
             _state.KnockYawRate += _pendingSpin;
             _pendingSpin = 0f;
             var before = _state;
-            _state = CarModel.Step(_state, LastInput, Grounded, Time.fixedDeltaTime, Tuning, Damage.PerformanceFactor);
+            _state = CarModel.Step(
+                _state, LastInput, Grounded, Time.fixedDeltaTime, Tuning, Damage.PerformanceFactor, PitStop.SpeedLimit);
             if (wrecked)
             {
                 _state.Velocity *= Mathf.Exp(-WreckDrag * Time.fixedDeltaTime);

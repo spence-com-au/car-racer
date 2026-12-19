@@ -515,6 +515,7 @@ namespace CarRacer.Game.Net
 
             var rules = _session.Race.Rules;
             _screen.Car.DamageEnabled = rules.DamageIn(_session.Race.Mode, phase);
+            _screen.Car.Damage.MendsItself = !rules.Pits;
             _screen.Car.UseBodyStats(rules.CarStatsIn(phase));
             _phase = phase;
         }

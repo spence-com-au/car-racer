@@ -702,6 +702,12 @@ namespace CarRacer.Core.Race
             TrackExtraOut(mode, phase, rules.Gorillas, next.Gorillas);
 
         /// <summary>
+        /// Whether the track's pit lane is open (design doc §13), as <see cref="RampsAndBoostsOut"/> for ramps.
+        /// </summary>
+        public static bool PitsOpen(GameMode mode, RacePhase phase, EventRules rules, EventRules next) =>
+            TrackExtraOut(mode, phase, rules.Pits, next.Pits);
+
+        /// <summary>
         /// Whether the cars are silly vehicles (design doc §11) in <paramref name="phase"/> of a
         /// <paramref name="mode"/> event, as <see cref="RampsAndBoostsOut"/> for ramps, but in any event but Monster
         /// Jam, whose cars are trucks.

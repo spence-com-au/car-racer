@@ -4,10 +4,10 @@ namespace CarRacer.Core.Race
 {
     /// <summary>
     /// The host's rules for an event (design doc §11, host controls): whether cars take damage,
-    /// whether item boxes give items, and whether each body keeps its handling ratings or every car
-    /// drives the same; and the silly extras, each off unless the host turns it on: ramps and boost
-    /// pads on the track, gorillas beside it and silly vehicles for cars. They go out in each
-    /// countdown, so every phone plays the event by the same rules.
+    /// whether item boxes give items, whether each body keeps its handling ratings or every car
+    /// drives the same and whether the pit lane is open; and the silly extras, each off unless the
+    /// host turns it on: ramps and boost pads on the track, gorillas beside it and silly vehicles
+    /// for cars. They go out in each countdown, so every phone plays the event by the same rules.
     /// </summary>
     public readonly struct EventRules
     {
@@ -17,6 +17,7 @@ namespace CarRacer.Core.Race
         private const byte HasRamps = 1 << 3;
         private const byte HasGorillas = 1 << 4;
         private const byte HasSillyVehicles = 1 << 5;
+        private const byte HasPits = 1 << 6;
 
         public EventRules(
             bool damage,
@@ -24,7 +25,8 @@ namespace CarRacer.Core.Race
             bool carStats,
             bool rampsAndBoosts = false,
             bool gorillas = false,
-            bool sillyVehicles = false)
+            bool sillyVehicles = false,
+            bool pits = false)
         {
             Damage = damage;
             Items = items;
@@ -32,6 +34,7 @@ namespace CarRacer.Core.Race
             RampsAndBoosts = rampsAndBoosts;
             Gorillas = gorillas;
             SillyVehicles = sillyVehicles;
+            Pits = pits;
         }
 
         /// <summary>The game as it plays without host controls: everything on, and nothing silly.</summary>
@@ -45,6 +48,12 @@ namespace CarRacer.Core.Race
 
         /// <summary>Each body keeps its top speed, steering and acceleration ratings; off, every car drives the same.</summary>
         public bool CarStats { get; }
+
+        /// <summary>
+        /// The pit lane is open, and only the pit crew mend damage (design doc §13; races only). Off unless the host
+        /// turns it on, as damage then mends by itself.
+        /// </summary>
+        public bool Pits { get; }
 
         /// <summary>
         /// The tracks have ramps to jump off and boost pads to drive over (design doc §13; races only).
@@ -76,34 +85,38 @@ namespace CarRacer.Core.Race
         public EventRules For(GameMode mode) => mode == GameMode.Battle ? WithItems(true) : this;
 
         public EventRules WithDamage(bool on) =>
-            new EventRules(on, Items, CarStats, RampsAndBoosts, Gorillas, SillyVehicles);
+            new EventRules(on, Items, CarStats, RampsAndBoosts, Gorillas, SillyVehicles, Pits);
 
         public EventRules WithItems(bool on) =>
-            new EventRules(Damage, on, CarStats, RampsAndBoosts, Gorillas, SillyVehicles);
+            new EventRules(Damage, on, CarStats, RampsAndBoosts, Gorillas, SillyVehicles, Pits);
 
         public EventRules WithCarStats(bool on) =>
-            new EventRules(Damage, Items, on, RampsAndBoosts, Gorillas, SillyVehicles);
+            new EventRules(Damage, Items, on, RampsAndBoosts, Gorillas, SillyVehicles, Pits);
 
         public EventRules WithRampsAndBoosts(bool on) =>
-            new EventRules(Damage, Items, CarStats, on, Gorillas, SillyVehicles);
+            new EventRules(Damage, Items, CarStats, on, Gorillas, SillyVehicles, Pits);
 
         public EventRules WithGorillas(bool on) =>
-            new EventRules(Damage, Items, CarStats, RampsAndBoosts, on, SillyVehicles);
+            new EventRules(Damage, Items, CarStats, RampsAndBoosts, on, SillyVehicles, Pits);
 
         public EventRules WithSillyVehicles(bool on) =>
-            new EventRules(Damage, Items, CarStats, RampsAndBoosts, Gorillas, on);
+            new EventRules(Damage, Items, CarStats, RampsAndBoosts, Gorillas, on, Pits);
+
+        public EventRules WithPits(bool on) =>
+            new EventRules(Damage, Items, CarStats, RampsAndBoosts, Gorillas, SillyVehicles, on);
 
         /// <summary>
-        /// A byte for the wire; zero is the default rules. The rules that start on are sent as a bit for off, and the
-        /// silly extras, which start off, as a bit for on.
+        /// A byte for the wire; zero is the default rules. The rules that start on are sent as a bit for off, and those
+        /// that start off, the pits and the silly extras, as a bit for on.
         /// </summary>
         public byte ToByte() =>
             (byte)((Damage ? 0 : NoDamage) | (Items ? 0 : NoItems) | (CarStats ? 0 : NoCarStats)
                 | (RampsAndBoosts ? HasRamps : 0) | (Gorillas ? HasGorillas : 0)
-                | (SillyVehicles ? HasSillyVehicles : 0));
+                | (SillyVehicles ? HasSillyVehicles : 0) | (Pits ? HasPits : 0));
 
         public static EventRules FromByte(byte value) => new EventRules(
             (value & NoDamage) == 0, (value & NoItems) == 0, (value & NoCarStats) == 0,
-            (value & HasRamps) != 0, (value & HasGorillas) != 0, (value & HasSillyVehicles) != 0);
+            (value & HasRamps) != 0, (value & HasGorillas) != 0, (value & HasSillyVehicles) != 0,
+            (value & HasPits) != 0);
     }
 }
