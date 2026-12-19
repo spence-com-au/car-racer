@@ -61,6 +61,31 @@ namespace CarRacer.Core.Tests
             }
         }
 
+        [Theory]
+        [MemberData(nameof(Tracks))]
+        public void TheGantrySpansThePitLaneTooAndSceneryKeepsClearOfIt(int track)
+        {
+            var layout = TrackCatalog.Layouts[track];
+            var pit = layout.PitLane;
+            var placements = TrackScenery.Place(layout.Spline, Width, pit: pit);
+            var gantry = placements.Single(p => p.Model == TrackScenery.Gantry);
+            var start = layout.Spline.SampleAtDistance(0f);
+            float pitWidth = pit.WidthAt(0f);
+            Assert.True(gantry.Position.ApproximatelyEquals(start.Position + pit.Across(start) * (pitWidth / 2f)));
+            Assert.Equal(start.Width + pitWidth + 2f, Width(TrackScenery.Gantry) * gantry.Scale, 3);
+
+            foreach (var p in placements.Where(p => p.Model != TrackScenery.Gantry))
+            {
+                for (float along = 0f; along <= pit.Length; along += 1f)
+                {
+                    float distance = pit.Entry + along;
+                    float apart = (pit.CentreAt(distance) - p.Position).Flattened.Length;
+                    Assert.True(apart > pit.WidthAt(distance) / 2f + TrackScenery.Clearance,
+                        $"{p.Model} at {p.Position} on track {track}, {along:0} m along the pit lane");
+                }
+            }
+        }
+
         private static float Radius(PropPlacement p)
         {
             switch (p.Model)
