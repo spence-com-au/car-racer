@@ -4,17 +4,51 @@ using CarRacer.Core.Net;
 
 namespace CarRacer.Core.Session
 {
-    /// <summary>The car a player picked in the garage (design doc §11): a body and a colour.</summary>
+    /// <summary>
+    /// The car a player picked (design doc §11): a body and a colour from the garage, and the silly vehicle they drive
+    /// while the host's Vehicles rule is on.
+    /// </summary>
     public struct CarChoice
     {
+        /// <summary>A <see cref="SillyVehicle"/>: the player keeps their own car under the Vehicles rule.</summary>
+        public const byte OwnCar = byte.MaxValue;
+
         public byte Body;
         public byte Colour;
 
-        public CarChoice(byte body, byte colour)
+        /// <summary>
+        /// The silly vehicle (<c>SillyVehicles.All</c>) to drive under the Vehicles rule, or <see cref="OwnCar"/>.
+        /// Picked in the lobby only: a joining player is dealt one (<see cref="LobbyRoster.Add"/>).
+        /// </summary>
+        public byte SillyVehicle;
+
+        public CarChoice(byte body, byte colour, byte sillyVehicle = 0)
         {
             Body = body;
             Colour = colour;
+            SillyVehicle = sillyVehicle;
         }
+
+        /// <summary>
+        /// The car <paramref name="by"/> steps along the lobby's car picker: through the garage bodies, or with the
+        /// silly vehicles out, through them and then the garage bodies, so a player can keep their own car.
+        /// </summary>
+        public CarChoice Step(int by, bool silly)
+        {
+            if (!silly)
+            {
+                return new CarChoice((byte)Wrap(Body + by, LobbyRoster.BodyCount), Colour, SillyVehicle);
+            }
+
+            const int vehicles = LobbyRoster.SillyVehicleCount;
+            int at = SillyVehicle == OwnCar ? vehicles + Body : SillyVehicle;
+            int next = Wrap(at + by, vehicles + LobbyRoster.BodyCount);
+            return next < vehicles
+                ? new CarChoice(Body, Colour, (byte)next)
+                : new CarChoice((byte)(next - vehicles), Colour, OwnCar);
+        }
+
+        private static int Wrap(int index, int count) => ((index % count) + count) % count;
     }
 
     /// <summary>One person in the session, as the host tracks them.</summary>
@@ -28,6 +62,9 @@ namespace CarRacer.Core.Session
         public bool IsHost;
         public bool IsBot;
 
+        /// <summary>Their silly vehicle under the Vehicles rule (<see cref="CarChoice.SillyVehicle"/>).</summary>
+        public byte SillyVehicle;
+
         /// <summary>The track this player voted for, or <see cref="VoteTrackMessage.NoVote"/>.</summary>
         public byte TrackVote = VoteTrackMessage.NoVote;
     }
@@ -37,7 +74,8 @@ namespace CarRacer.Core.Session
     /// also the grid slot until race rules decide otherwise. Each player gets the colour they
     /// picked in the garage unless someone already has it, in which case the later joiner gets
     /// the next free one along, so no two players share one; bots get the lowest free colour and
-    /// a body each in turn. Names are unique too, ignoring case, since a cup scores players by
+    /// a body each in turn. Everyone is dealt a silly vehicle by player id, so the first five get
+    /// different ones. Names are unique too, ignoring case, since a cup scores players by
     /// name (§10): a later player whose name is taken gets a number after it. The host and bots
     /// are always ready; guests tap Ready.
     /// </summary>
@@ -51,6 +89,9 @@ namespace CarRacer.Core.Session
 
         /// <summary>Number of car bodies to pick from (<c>CarModels.Bodies</c>).</summary>
         public const int BodyCount = 12;
+
+        /// <summary>Number of silly vehicles to pick from (<c>SillyVehicles.All</c>).</summary>
+        public const int SillyVehicleCount = 5;
 
         private readonly List<LobbyPlayer> _players = new List<LobbyPlayer>();
 
@@ -100,7 +141,10 @@ namespace CarRacer.Core.Session
             return IsFull ? JoinResult.SessionFull : JoinResult.Accepted;
         }
 
-        /// <summary>Adds a player with the car they picked (the first body and colour if not given), or returns null if the session is full.</summary>
+        /// <summary>
+        /// Adds a player with the body and colour they picked in the garage (the first of each if not given) and a
+        /// silly vehicle dealt by id, or returns null if the session is full.
+        /// </summary>
         public LobbyPlayer Add(string name, bool isHost = false, CarChoice car = default)
         {
             if (IsFull)
@@ -108,12 +152,14 @@ namespace CarRacer.Core.Session
                 return null;
             }
 
+            byte id = LowestFree(p => p.PlayerId);
             var player = new LobbyPlayer
             {
-                PlayerId = LowestFree(p => p.PlayerId),
+                PlayerId = id,
                 Name = UniqueName(name),
                 ColourIndex = FreeColourFrom(car.Colour),
                 BodyIndex = (byte)(car.Body % BodyCount),
+                SillyVehicle = (byte)(id % SillyVehicleCount),
                 Ready = isHost,
                 IsHost = isHost,
             };
@@ -158,9 +204,9 @@ namespace CarRacer.Core.Session
         }
 
         /// <summary>
-        /// Changes a person's car in the lobby (design doc §11): any body, and the colour unless
-        /// someone else has it, in which case they keep theirs. Returns true if anything changed.
-        /// Bots keep the cars they were given.
+        /// Changes a person's car in the lobby (design doc §11): any body and silly vehicle, and the
+        /// colour unless someone else has it, in which case they keep theirs. Returns true if
+        /// anything changed. Bots keep the cars they were given.
         /// </summary>
         public bool ChangeCar(byte playerId, CarChoice car)
         {
@@ -172,18 +218,22 @@ namespace CarRacer.Core.Session
 
             byte body = (byte)(car.Body % BodyCount);
             byte colour = (byte)(car.Colour % ColourCount);
+            byte silly = car.SillyVehicle == CarChoice.OwnCar
+                ? CarChoice.OwnCar
+                : (byte)(car.SillyVehicle % SillyVehicleCount);
             if (_players.Exists(p => p != player && p.ColourIndex == colour))
             {
                 colour = player.ColourIndex;
             }
 
-            if (body == player.BodyIndex && colour == player.ColourIndex)
+            if (body == player.BodyIndex && colour == player.ColourIndex && silly == player.SillyVehicle)
             {
                 return false;
             }
 
             player.BodyIndex = body;
             player.ColourIndex = colour;
+            player.SillyVehicle = silly;
             return true;
         }
 
@@ -233,6 +283,7 @@ namespace CarRacer.Core.Session
                     Name = p.Name,
                     ColourIndex = p.ColourIndex,
                     BodyIndex = p.BodyIndex,
+                    SillyVehicle = p.SillyVehicle,
                     TrackVote = p.TrackVote,
                     Ready = p.Ready,
                     IsHost = p.IsHost,

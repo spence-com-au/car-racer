@@ -82,6 +82,9 @@ namespace CarRacer.Core.Net
         /// <summary>Which car body (design doc §11).</summary>
         public byte BodyIndex;
 
+        /// <summary>Their silly vehicle under the Vehicles rule (<see cref="CarChoice.SillyVehicle"/>).</summary>
+        public byte SillyVehicle;
+
         /// <summary>The track this player voted for (design doc §11), or <see cref="VoteTrackMessage.NoVote"/>.</summary>
         public byte TrackVote;
     }
@@ -111,6 +114,7 @@ namespace CarRacer.Core.Net
                 w.WriteBool(p.IsHost);
                 w.WriteBool(p.IsBot);
                 w.WriteByte(p.BodyIndex);
+                w.WriteByte(p.SillyVehicle);
                 w.WriteByte(p.TrackVote);
             }
 
@@ -132,6 +136,7 @@ namespace CarRacer.Core.Net
                     IsHost = r.ReadBool(),
                     IsBot = r.ReadBool(),
                     BodyIndex = r.ReadByte(),
+                    SillyVehicle = r.ReadByte(),
                     TrackVote = r.ReadByte(),
                 });
             }
@@ -200,11 +205,14 @@ namespace CarRacer.Core.Net
         public static SetReadyMessage Read(NetReader r) => new SetReadyMessage { Ready = r.ReadBool() };
     }
 
-    /// <summary>Guest → host: the guest picked another body or colour in the lobby (design doc §11).</summary>
+    /// <summary>Guest → host: the guest picked another body, colour or silly vehicle in the lobby (§11).</summary>
     public sealed class ChangeCarMessage : IGameMessage
     {
         public byte BodyIndex;
         public byte ColourIndex;
+
+        /// <summary>Its silly vehicle under the Vehicles rule (<see cref="CarChoice.SillyVehicle"/>).</summary>
+        public byte SillyVehicle;
 
         public MessageType Type => MessageType.ChangeCar;
 
@@ -212,8 +220,14 @@ namespace CarRacer.Core.Net
         {
             w.WriteByte(BodyIndex);
             w.WriteByte(ColourIndex);
+            w.WriteByte(SillyVehicle);
         }
 
-        public static ChangeCarMessage Read(NetReader r) => new ChangeCarMessage { BodyIndex = r.ReadByte(), ColourIndex = r.ReadByte() };
+        public static ChangeCarMessage Read(NetReader r) => new ChangeCarMessage
+        {
+            BodyIndex = r.ReadByte(),
+            ColourIndex = r.ReadByte(),
+            SillyVehicle = r.ReadByte(),
+        };
     }
 }
