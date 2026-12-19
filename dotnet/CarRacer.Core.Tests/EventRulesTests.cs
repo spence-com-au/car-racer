@@ -7,25 +7,40 @@ namespace CarRacer.Core.Tests
     public class EventRulesTests
     {
         [Theory]
-        [InlineData(true, true, true)]
-        [InlineData(false, true, true)]
-        [InlineData(true, false, true)]
-        [InlineData(true, true, false)]
-        [InlineData(false, false, false)]
-        public void RulesSurviveTheWire(bool damage, bool items, bool carStats)
+        [InlineData(true, true, true, false)]
+        [InlineData(false, true, true, false)]
+        [InlineData(true, false, true, false)]
+        [InlineData(true, true, false, false)]
+        [InlineData(true, true, true, true)]
+        [InlineData(false, false, false, false)]
+        [InlineData(false, false, false, true)]
+        public void RulesSurviveTheWire(bool damage, bool items, bool carStats, bool ramps)
         {
-            var rules = EventRules.FromByte(new EventRules(damage, items, carStats).ToByte());
+            var rules = EventRules.FromByte(new EventRules(damage, items, carStats, ramps).ToByte());
             Assert.Equal(damage, rules.Damage);
             Assert.Equal(items, rules.Items);
             Assert.Equal(carStats, rules.CarStats);
+            Assert.Equal(ramps, rules.RampsAndBoosts);
         }
 
         [Fact]
-        public void AZeroByteIsTheDefaultEverythingOn()
+        public void AZeroByteIsTheDefaultEverythingOnAndNothingSilly()
         {
             Assert.Equal(0, EventRules.Default.ToByte());
             var rules = EventRules.FromByte(0);
             Assert.True(rules.Damage && rules.Items && rules.CarStats);
+            Assert.False(rules.RampsAndBoosts);
+        }
+
+        [Fact]
+        public void ChangingOneRuleKeepsTheOthers()
+        {
+            var ramps = EventRules.Default.WithRampsAndBoosts(true);
+            Assert.True(ramps.WithDamage(false).RampsAndBoosts);
+            Assert.True(ramps.WithItems(false).RampsAndBoosts);
+            Assert.True(ramps.WithCarStats(false).RampsAndBoosts);
+            Assert.True(ramps.WithItems(false).For(GameMode.Battle).RampsAndBoosts);
+            Assert.False(ramps.WithDamage(false).WithRampsAndBoosts(false).Damage);
         }
 
         [Fact]

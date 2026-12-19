@@ -5,22 +5,26 @@ namespace CarRacer.Core.Race
     /// <summary>
     /// The host's rules for an event (design doc §11, host controls): whether cars take damage,
     /// whether item boxes give items, and whether each body keeps its handling ratings or every car
-    /// drives the same. They go out in each countdown, so every phone plays the event by the same rules.
+    /// drives the same; and the silly extras, each off unless the host turns it on: ramps and boost
+    /// pads on the track. They go out in each countdown, so every phone plays the event by the same
+    /// rules.
     /// </summary>
     public readonly struct EventRules
     {
         private const byte NoDamage = 1 << 0;
         private const byte NoItems = 1 << 1;
         private const byte NoCarStats = 1 << 2;
+        private const byte WithRamps = 1 << 3;
 
-        public EventRules(bool damage, bool items, bool carStats)
+        public EventRules(bool damage, bool items, bool carStats, bool rampsAndBoosts = false)
         {
             Damage = damage;
             Items = items;
             CarStats = carStats;
+            RampsAndBoosts = rampsAndBoosts;
         }
 
-        /// <summary>Everything on, as the game plays without host controls.</summary>
+        /// <summary>The game as it plays without host controls: everything on, and nothing silly.</summary>
         public static EventRules Default => new EventRules(true, true, true);
 
         /// <summary>Crashes and item hits damage cars (races only; the arenas have their own rules either way).</summary>
@@ -33,6 +37,11 @@ namespace CarRacer.Core.Race
         public bool CarStats { get; }
 
         /// <summary>
+        /// The tracks have ramps to jump off and boost pads to drive over (design doc §13; races only).
+        /// </summary>
+        public bool RampsAndBoosts { get; }
+
+        /// <summary>
         /// Whether cars take damage in <paramref name="phase"/> of a <paramref name="mode"/> event (design doc §4,
         /// §11): only while racing in a race, and only if the host left damage on. The arenas have their own rules,
         /// and the lobby is for messing about.
@@ -43,18 +52,25 @@ namespace CarRacer.Core.Race
         public bool CarStatsIn(RacePhase phase) => phase == RacePhase.Lobby || CarStats;
 
         /// <summary>The rules as they apply in <paramref name="mode"/>: Battle always has items.</summary>
-        public EventRules For(GameMode mode) => mode == GameMode.Battle ? new EventRules(Damage, true, CarStats) : this;
+        public EventRules For(GameMode mode) => mode == GameMode.Battle ? WithItems(true) : this;
 
-        public EventRules WithDamage(bool on) => new EventRules(on, Items, CarStats);
+        public EventRules WithDamage(bool on) => new EventRules(on, Items, CarStats, RampsAndBoosts);
 
-        public EventRules WithItems(bool on) => new EventRules(Damage, on, CarStats);
+        public EventRules WithItems(bool on) => new EventRules(Damage, on, CarStats, RampsAndBoosts);
 
-        public EventRules WithCarStats(bool on) => new EventRules(Damage, Items, on);
+        public EventRules WithCarStats(bool on) => new EventRules(Damage, Items, on, RampsAndBoosts);
 
-        /// <summary>A byte for the wire; zero is everything on, so a zero byte means the default rules.</summary>
-        public byte ToByte() => (byte)((Damage ? 0 : NoDamage) | (Items ? 0 : NoItems) | (CarStats ? 0 : NoCarStats));
+        public EventRules WithRampsAndBoosts(bool on) => new EventRules(Damage, Items, CarStats, on);
 
-        public static EventRules FromByte(byte value) =>
-            new EventRules((value & NoDamage) == 0, (value & NoItems) == 0, (value & NoCarStats) == 0);
+        /// <summary>
+        /// A byte for the wire; zero is the default rules. The rules that start on are sent as a bit for off, and the
+        /// silly extras, which start off, as a bit for on.
+        /// </summary>
+        public byte ToByte() =>
+            (byte)((Damage ? 0 : NoDamage) | (Items ? 0 : NoItems) | (CarStats ? 0 : NoCarStats)
+                | (RampsAndBoosts ? WithRamps : 0));
+
+        public static EventRules FromByte(byte value) => new EventRules(
+            (value & NoDamage) == 0, (value & NoItems) == 0, (value & NoCarStats) == 0, (value & WithRamps) != 0);
     }
 }

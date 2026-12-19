@@ -662,8 +662,8 @@ namespace CarRacer.Game.Net
 
         /// <summary>
         /// The rules for the next event (design doc §11, host controls): damage, items and car stats,
-        /// each a toggle, remembered on the host between sessions. Battle always has items, so its
-        /// button says so and can't be changed.
+        /// then the silly ones under them, each a toggle, remembered on the host between sessions.
+        /// Battle always has items, so its button says so and can't be changed.
         /// </summary>
         private void AddRules(VisualElement panel)
         {
@@ -686,9 +686,12 @@ namespace CarRacer.Game.Net
                 }
             }), !battle);
             var stats = UiKit.Button(rules.CarStats ? "Car stats: on" : "Car stats: off", () => Choose(rules.WithCarStats(!rules.CarStats)));
+            var ramps = UiKit.Button(
+                rules.RampsAndBoosts ? "Ramps: on" : "Ramps: off",
+                () => Choose(rules.WithRampsAndBoosts(!rules.RampsAndBoosts)));
 
             // Three to a row in the lobby panel, so smaller text than a full-width button.
-            foreach (var button in new[] { damage, items, stats })
+            foreach (var button in new[] { damage, items, stats, ramps })
             {
                 button.style.fontSize = Accessibility.Text(21);
                 button.style.paddingLeft = button.style.paddingRight = 6f;
@@ -696,6 +699,8 @@ namespace CarRacer.Game.Net
 
             panel.Add(UiKit.EvenRow(damage, items, stats));
             panel.Add(UiKit.Hint("Car stats off makes every car drive the same. Damage only counts in races."));
+            panel.Add(UiKit.EvenRow(ramps));
+            panel.Add(UiKit.Hint("Ramps puts jumps and boost pads on race tracks; try them here first."));
         }
 
         private static string[] TrackNames()

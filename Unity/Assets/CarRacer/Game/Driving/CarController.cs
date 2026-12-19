@@ -1,6 +1,7 @@
 using CarRacer.Core.Arena;
 using CarRacer.Core.Driving;
 using CarRacer.Core.Physics;
+using CarRacer.Core.Track;
 using CarRacer.Game.Platform;
 using UnityEngine;
 
@@ -102,6 +103,7 @@ namespace CarRacer.Game.Driving
         private float _visualDriftYaw;
         private float _visualLean;
         private bool _damageEnabled;
+        private bool _onBoostPad;
         private float _airSeconds;
 
         public CarState State => _state;
@@ -121,7 +123,7 @@ namespace CarRacer.Game.Driving
         /// <summary>The car was pushed by <see cref="AddImpulse"/> (a bump or a hit).</summary>
         public event System.Action<Vector3> Pushed;
 
-        /// <summary>A drift released a boost of this tier (1..3).</summary>
+        /// <summary>A drift released a boost of this tier (1..3), or the car ran onto a boost pad.</summary>
         public event System.Action<int> BoostReleased;
 
         /// <summary>The car was just wrecked by damage.</summary>
@@ -169,6 +171,28 @@ namespace CarRacer.Game.Driving
         public void Boost(float speed, float seconds)
         {
             _state = CarModel.Boost(_state, speed, seconds);
+        }
+
+        /// <summary>
+        /// Boosts the car while it is on one of <paramref name="extras"/>' pads (design doc §13), as hard as a
+        /// <see cref="RampsAndBoosts.PadBoostTier"/> drift, and raises <see cref="BoostReleased"/> as it runs on. A
+        /// wrecked or spun-out car gets nothing; null means no pads are out.
+        /// </summary>
+        public void RideBoostPads(RampsAndBoosts extras)
+        {
+            bool onPad = extras != null && !Damage.Wrecked && !_state.SpunOut
+                && extras.PadAt(_body.position.ToCore()) >= 0;
+            if (onPad)
+            {
+                int tier = RampsAndBoosts.PadBoostTier;
+                Boost(Tuning.BoostSpeeds[tier - 1], Tuning.BoostDurations[tier - 1]);
+                if (!_onBoostPad)
+                {
+                    BoostReleased?.Invoke(tier);
+                }
+            }
+
+            _onBoostPad = onPad;
         }
 
         /// <summary>Spins the car out (an item hit): no control for a moment.</summary>
