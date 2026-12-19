@@ -88,7 +88,7 @@ namespace CarRacer.Core.Session
         public const int ColourCount = 8;
 
         /// <summary>Number of car bodies to pick from (<c>CarModels.Bodies</c>).</summary>
-        public const int BodyCount = 12;
+        public const int BodyCount = 15;
 
         /// <summary>Number of silly vehicles to pick from (<c>SillyVehicles.All</c>).</summary>
         public const int SillyVehicleCount = 5;
