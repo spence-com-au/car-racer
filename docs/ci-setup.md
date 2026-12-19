@@ -13,7 +13,8 @@ Claude reviews every non-draft PR into `master` on each push, from `claude-revie
 ruleset runs from [`spence-com-au/.github`](https://github.com/spence-com-au/.github).
 
 Without the Unity secrets, `build.yaml` fails rather than skipping its jobs: they are required checks, and a skipped job
-would pass one.
+would pass one. It does skip them, deliberately, on a PR that changes nothing under `Unity/` or `server/` and leaves
+`build.yaml` alone, since there is nothing new for them to build or test.
 
 Add secrets under **GitHub → repository → Settings → Secrets and variables → Actions → New repository secret**.
 
