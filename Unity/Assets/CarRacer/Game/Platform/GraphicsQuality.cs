@@ -7,7 +7,7 @@ namespace CarRacer.Game.Platform
     /// <summary>
     /// Applies the quality level (design doc §14): picked automatically from the GPU and memory
     /// (<see cref="QualityPresets"/>) unless the player has chosen one in the main menu. It sets the
-    /// rendering resolution as a share of the screen's and the MSAA level.
+    /// rendering resolution as a share of the screen's, the MSAA level and the sun's shadows.
     /// </summary>
     public static class GraphicsQuality
     {
@@ -39,6 +39,15 @@ namespace CarRacer.Game.Platform
         {
             var values = QualityPresets.For(Current);
             QualitySettings.antiAliasing = values.Msaa;
+            QualitySettings.anisotropicFiltering = AnisotropicFiltering.Enable;
+            QualitySettings.shadows = values.Shadows == ShadowLevel.Soft ? ShadowQuality.All
+                : values.Shadows == ShadowLevel.Hard ? ShadowQuality.HardOnly
+                : ShadowQuality.Disable;
+            QualitySettings.shadowDistance = values.ShadowDistance;
+            QualitySettings.shadowResolution = values.Shadows == ShadowLevel.Soft ? ShadowResolution.High : ShadowResolution.Medium;
+
+            // Phones draw a single cascade whatever this says; the editor and desktop players match them.
+            QualitySettings.shadowCascades = 1;
 
             // In the editor the game view sets the size; on a phone this lowers the rendering resolution.
             if (!Application.isEditor)

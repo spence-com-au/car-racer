@@ -5,6 +5,7 @@ using CarRacer.Core.Discovery;
 #endif
 using CarRacer.Editor;
 using CarRacer.Game;
+using CarRacer.Game.Screens;
 using NUnit.Framework;
 using UnityEditor;
 #if UNITY_ANDROID
@@ -19,11 +20,21 @@ namespace CarRacer.Tests
     public class BuildSettingsTests
     {
         [Test]
-        public void TheMaterialShaderIsAlwaysIncludedInBuilds()
+        public void TheShadersCodeAsksForAreAlwaysIncludedInBuilds()
         {
-            Assert.IsNotNull(Shader.Find(SimpleMaterials.ShaderName));
             ProjectConfigurator.Apply();
-            Assert.IsTrue(ProjectConfigurator.IsAlwaysIncluded(SimpleMaterials.ShaderName));
+            foreach (string shader in new[] { SimpleMaterials.ShaderName, Daylight.SkyShaderName })
+            {
+                Assert.IsNotNull(Shader.Find(shader), shader);
+                Assert.IsTrue(ProjectConfigurator.IsAlwaysIncluded(shader), shader);
+            }
+        }
+
+        [Test]
+        public void BuildsKeepTheHazesFogAndNoOther()
+        {
+            ProjectConfigurator.Apply();
+            Assert.IsTrue(ProjectConfigurator.KeepsOnlyFogVariants(Daylight.Haze));
         }
 
         [Test]

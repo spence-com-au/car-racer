@@ -1,4 +1,5 @@
 using CarRacer.Game;
+using CarRacer.Game.Screens;
 using UnityEditor;
 #if UNITY_ANDROID
 using UnityEditor.Android;
@@ -56,6 +57,8 @@ namespace CarRacer.Editor
 #endif
             EditorUserBuildSettings.buildAppBundle = false;
             EnsureAlwaysIncludedShader(SimpleMaterials.ShaderName);
+            EnsureAlwaysIncludedShader(Daylight.SkyShaderName);
+            KeepOnlyFogVariants(Daylight.Haze);
             AssetDatabase.SaveAssets();
         }
 
@@ -129,6 +132,94 @@ namespace CarRacer.Editor
             shaders.GetArrayElementAtIndex(shaders.arraySize - 1).objectReferenceValue = shader;
             settings.ApplyModifiedPropertiesWithoutUndo();
         }
+
+        /// <summary>
+        /// Keeps the shader variants for <paramref name="mode"/>'s fog in builds, and no other fog's. Unity's automatic
+        /// fog stripping keeps only what the build's scenes use, and its one scene is empty: the haze is turned on from
+        /// code (<see cref="Daylight"/>), so it would be stripped from every shader and never drawn on the phone.
+        /// </summary>
+        public static void KeepOnlyFogVariants(FogMode mode)
+        {
+            if (!TryFindFogStripping(out var settings, out var stripping, out var keep))
+            {
+                Debug.LogError("Couldn't set which fog variants builds keep.");
+                return;
+            }
+
+            stripping.intValue = CustomStripping;
+            for (int i = 0; i < keep.Length; i++)
+            {
+                SetFlag(keep[i], FogModes[i] == mode);
+            }
+
+            settings.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        /// <summary>True if builds keep <paramref name="mode"/>'s fog variants and no other fog's.</summary>
+        public static bool KeepsOnlyFogVariants(FogMode mode)
+        {
+            if (!TryFindFogStripping(out _, out var stripping, out var keep) || stripping.intValue != CustomStripping)
+            {
+                return false;
+            }
+
+            for (int i = 0; i < keep.Length; i++)
+            {
+                if (Flag(keep[i]) != (FogModes[i] == mode))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        /// <summary>Graphics Settings' value for choosing the kept variants by hand rather than from the scenes.</summary>
+        private const int CustomStripping = 1;
+
+        private static readonly FogMode[] FogModes = { FogMode.Linear, FogMode.Exponential, FogMode.ExponentialSquared };
+        private static readonly string[] FogKeepProperties = { "m_FogKeepLinear", "m_FogKeepExp", "m_FogKeepExp2" };
+
+        /// <summary>Finds the fog stripping mode and, in <see cref="FogModes"/>' order, whether each mode's variants are kept.</summary>
+        private static bool TryFindFogStripping(out SerializedObject settings, out SerializedProperty stripping, out SerializedProperty[] keep)
+        {
+            settings = null;
+            stripping = null;
+            keep = new SerializedProperty[FogKeepProperties.Length];
+            var assets = AssetDatabase.LoadAllAssetsAtPath(GraphicsSettingsPath);
+            if (assets.Length == 0)
+            {
+                return false;
+            }
+
+            settings = new SerializedObject(assets[0]);
+            stripping = settings.FindProperty("m_FogStripping");
+            for (int i = 0; i < keep.Length; i++)
+            {
+                keep[i] = settings.FindProperty(FogKeepProperties[i]);
+                if (keep[i] == null)
+                {
+                    return false;
+                }
+            }
+
+            return stripping != null;
+        }
+
+        private static void SetFlag(SerializedProperty property, bool value)
+        {
+            if (property.propertyType == SerializedPropertyType.Boolean)
+            {
+                property.boolValue = value;
+            }
+            else
+            {
+                property.intValue = value ? 1 : 0;
+            }
+        }
+
+        private static bool Flag(SerializedProperty property) =>
+            property.propertyType == SerializedPropertyType.Boolean ? property.boolValue : property.intValue != 0;
 
         public static bool IsAlwaysIncluded(string shaderName) =>
             TryFindAlwaysIncluded(shaderName, out _, out _, out _, out int index) && index >= 0;
