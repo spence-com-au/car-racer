@@ -497,7 +497,7 @@ namespace CarRacer.Core.Tests
                 float speed = Vec3.Dot(state.Velocity, state.Forward);
                 var ahead = _spline.SampleAtDistance(_distance.Value + Math.Max(4f, speed * LookSeconds));
 
-                // The lane's middle where it is open, easing out to a bot's margin inside the road's edge where it isn't.
+                // The lane's middle where it is open, easing to a bot's margin inside the road's edge where it isn't.
                 float open = _lane.Open(ahead.Distance);
                 float across = open * PitLane.Width / 2f - (1f - open) * BotDriver.EdgeMargin;
                 var aim = _lane.Edge(ahead) + _lane.Across(ahead) * across;
