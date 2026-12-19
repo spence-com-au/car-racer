@@ -41,7 +41,10 @@ gh workflow run release.yaml --ref master -f version=v0.13.0
 ```
 
 To release an earlier commit, add `-f commit=<sha>`: the run tags that commit instead, and stops without tagging
-anything if `master` doesn't have it.
+anything if `master` doesn't have it. It can't tag a commit whose workflow files differ from `master`'s, which
+`git diff --stat <sha> origin/master -- .github/workflows` shows, because GitHub refuses the run's token. Ask the user
+to push that commit's tag instead (`git tag v0.13.0 <sha> && git push origin v0.13.0`): a Claude Code cloud session
+can't push tags.
 
 Without `gh`, a person can use **Actions → Release → Run workflow** in the browser or push the tag
 (`git tag v0.13.0 && git push origin v0.13.0`). Don't create the release on the Releases page: the published release

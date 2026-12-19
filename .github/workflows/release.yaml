@@ -16,7 +16,7 @@ on:
         required: true
         type: 'string'
       commit:
-        description: 'Commit on master to release, if not its tip'
+        description: 'Commit on master to release, if not its tip, with the same workflow files'
         required: false
         type: 'string'
 
@@ -137,6 +137,18 @@ jobs:
               echo "::error::Commit ${COMMIT} isn't on master."
               exit 1
             fi
+
+            # GitHub won't let this run's token tag a commit whose workflow files differ from master's (run
+            # 50455949253: "Resource not accessible by integration"), but a person can push its tag.
+            workflows() {
+              gh api "repos/${GITHUB_REPOSITORY}/contents/.github?ref=$1" --jq '.[] | select(.name == "workflows").sha'
+            }
+            if [ "$(workflows "${sha}")" != "$(workflows master)" ]; then
+              echo "::error::${sha} has other workflow files than master, so this run can't tag it." \
+                "Push tag ${TAG} on it by hand instead (docs/ci-setup.md)."
+              exit 1
+            fi
+
             gh api "repos/${GITHUB_REPOSITORY}/git/refs" -f "ref=refs/tags/${TAG}" -f "sha=${sha}"
           fi
 
