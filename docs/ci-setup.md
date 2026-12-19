@@ -123,10 +123,12 @@ The Unity project is in `Unity/`. Settings that matter are applied from code, so
 3. **Car Racer → Build → Development APK** writes `build/Android/CarRacer-dev.apk`. If the editor is on another
    platform, it switches to Android instead and stops; run it again once the scripts recompile.
 
-`Unity/.gitignore` keeps what Unity generates uncommitted: the rest of `ProjectSettings/`, `Packages/packages-lock.json`
-and `Assets/Scenes/`. Every build applies the player settings (**Car Racer → Apply Project Settings**) and creates the
-bootstrap scene (**Car Racer → Create Bootstrap Scene**) from code, so CI and other machines get the same configuration
-without them.
+`Unity/.gitignore` keeps what Unity generates uncommitted: the rest of `ProjectSettings/`,
+`Packages/packages-lock.json`, `Assets/Scenes/`, the render pipeline's assets in `Assets/Rendering/` and URP's own
+`Assets/DefaultVolumeProfile.asset` and `Assets/UniversalRenderPipelineGlobalSettings.asset`. Every build applies the
+player settings and sets up the render pipeline (**Car Racer → Apply Project Settings**, which runs
+`RenderPipelineSetup`) and creates the bootstrap scene (**Car Racer → Create Bootstrap Scene**) from code, so CI and
+other machines get the same configuration without them.
 
 ## 6. Running the core tests locally
 
