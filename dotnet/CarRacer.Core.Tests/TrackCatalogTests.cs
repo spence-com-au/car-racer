@@ -57,9 +57,7 @@ namespace CarRacer.Core.Tests
             {
                 for (int j = i + 1; j < samples.Count; j++)
                 {
-                    float along = Math.Abs(samples[i].Distance - samples[j].Distance);
-                    along = Math.Min(along, spline.Length - along);
-                    if (along < 40f)
+                    if (spline.Gap(samples[i].Distance, samples[j].Distance) < 40f)
                     {
                         continue;
                     }

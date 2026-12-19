@@ -113,6 +113,16 @@ namespace CarRacer.Core.Tests
             Assert.Equal(length - 10f, Oval.Spline.WrapDistance(-10f), 3);
         }
 
+        [Fact]
+        public void TheGapBetweenTwoDistancesIsTheShorterWayRound()
+        {
+            float length = Oval.Spline.Length;
+            Assert.Equal(30f, Oval.Spline.Gap(50f, 20f), 3);
+            Assert.Equal(30f, Oval.Spline.Gap(20f, 50f), 3);
+            Assert.Equal(15f, Oval.Spline.Gap(5f, length - 10f), 3);
+            Assert.Equal(15f, Oval.Spline.Gap(length + 5f, -10f), 3);
+        }
+
         [Theory]
         [InlineData(0f)]
         [InlineData(37.5f)]

@@ -273,8 +273,7 @@ namespace CarRacer.Core.Track
 
             foreach (float other in chosen)
             {
-                float gap = spline.WrapDistance(distance - other);
-                if (Math.Min(gap, spline.Length - gap) < Spacing)
+                if (spline.Gap(distance, other) < Spacing)
                 {
                     return false;
                 }
@@ -308,8 +307,7 @@ namespace CarRacer.Core.Track
         {
             foreach (var other in road)
             {
-                float gap = spline.WrapDistance(other.Distance - distance);
-                if (Math.Min(gap, spline.Length - gap) > OtherRoadAlong
+                if (spline.Gap(other.Distance, distance) > OtherRoadAlong
                     && Vec3.WithinFlat(stand, other.Position, other.Width / 2f + OtherRoadClear))
                 {
                     return false;

@@ -271,7 +271,7 @@ namespace CarRacer.Core.Track
                 bool awayFromBoxes = true;
                 foreach (float row in boxRows)
                 {
-                    awayFromBoxes &= Gap(spline, distance, row * spline.Length) >= BoxClear;
+                    awayFromBoxes &= spline.Gap(distance, row * spline.Length) >= BoxClear;
                 }
 
                 spots[i] = new Spot
@@ -291,7 +291,7 @@ namespace CarRacer.Core.Track
         {
             foreach (var other in road)
             {
-                if (Gap(spline, s.Distance, other.Distance) > OtherRoadAlong
+                if (spline.Gap(s.Distance, other.Distance) > OtherRoadAlong
                     && Vec3.WithinFlat(s.Position, other.Position, (s.Width + other.Width) / 2f + OtherRoadClear))
                 {
                     return false;
@@ -364,13 +364,6 @@ namespace CarRacer.Core.Track
         private static int Samples(float metres) => (int)MathF.Round(metres / Step);
 
         private static int Wrap(int count, int index) => ((index % count) + count) % count;
-
-        /// <summary>How far apart two distances along the lap are, the shorter way round.</summary>
-        private static float Gap(TrackSpline spline, float a, float b)
-        {
-            float gap = spline.WrapDistance(a - b);
-            return Math.Min(gap, spline.Length - gap);
-        }
 
         private static bool FarFromAll(int count, int index, List<int> others, float spacing)
         {

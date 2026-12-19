@@ -72,8 +72,7 @@ namespace CarRacer.Core.Tests
                 // Its hammer can't reach further than its own road: no other stretch is near where it stands.
                 foreach (var other in spline.SampleEvenly(4f))
                 {
-                    float gap = spline.WrapDistance(other.Distance - road.Distance);
-                    if (Math.Min(gap, spline.Length - gap) > 40f)
+                    if (spline.Gap(other.Distance, road.Distance) > 40f)
                     {
                         bool beside = Vec3.WithinFlat(gorilla.Stand, other.Position, other.Width / 2f + 5f);
                         Assert.False(beside, $"{where} is beside another stretch of road");
@@ -96,12 +95,12 @@ namespace CarRacer.Core.Tests
                 {
                     float boxes = row * spline.Length;
                     string where = $"{layout.Definition.DisplayName} gorilla at {d:0} m by the boxes at {boxes:0} m";
-                    Assert.True(Gap(spline, d, boxes) > 12f, where);
+                    Assert.True(spline.Gap(d, boxes) > 12f, where);
                 }
 
                 foreach (float other in distances.Where(o => o != d))
                 {
-                    Assert.True(Gap(spline, d, other) >= 70f);
+                    Assert.True(spline.Gap(d, other) >= 70f);
                 }
             }
         }
@@ -214,12 +213,6 @@ namespace CarRacer.Core.Tests
             Assert.Equal(-1, gorillas.HitBy(past, impact - 20, impact));
             Assert.Equal(-1, gorillas.HitBy(farHalf, impact - 20, impact));
             Assert.Equal(-1, gorillas.HitBy(flying, impact - 20, impact));
-        }
-
-        private static float Gap(TrackSpline spline, float a, float b)
-        {
-            float gap = spline.WrapDistance(a - b);
-            return Math.Min(gap, spline.Length - gap);
         }
     }
 }
