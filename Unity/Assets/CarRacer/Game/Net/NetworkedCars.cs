@@ -248,13 +248,14 @@ namespace CarRacer.Game.Net
         }
 
         /// <summary>
-        /// Applies a hit aimed at <paramref name="playerId"/>'s car, a player's or a bot's: its shield soaks up an item
-        /// hit, or else the car spins out, or gets a flat tyre from Nails; a bump the car missed is resolved by its
-        /// bump monitor. Returns whether an item hit landed, which costs a Battle life.
+        /// Applies a hit aimed at <paramref name="playerId"/>'s car, a player's or a bot's: an item hit does nothing in
+        /// the pit lane and its shield soaks one up, or else the car spins out, or gets a flat tyre from Nails; a bump
+        /// the car missed is resolved by its bump monitor. Returns whether an item hit landed, which costs a Battle
+        /// life.
         /// </summary>
         public static bool TakeHit(CarController car, Shield shield, BumpMonitor bumps, byte playerId, HitMessage hit)
         {
-            switch (ItemHitResponse.Resolve(hit, shield))
+            switch (ItemHitResponse.Resolve(hit, shield, car.PitStop.InLane))
             {
                 case ItemHitOutcome.Blocked:
                     return false;

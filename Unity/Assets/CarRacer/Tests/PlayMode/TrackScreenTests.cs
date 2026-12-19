@@ -1,10 +1,13 @@
 using System.Collections;
 using CarRacer.Core.Driving;
+using CarRacer.Core.Items;
+using CarRacer.Core.Net;
 using CarRacer.Core.Numerics;
 using CarRacer.Core.Physics;
 using CarRacer.Core.Track;
 using CarRacer.Game;
 using CarRacer.Game.Driving;
+using CarRacer.Game.Net;
 using CarRacer.Game.Screens;
 using NUnit.Framework;
 using UnityEngine;
@@ -353,6 +356,33 @@ namespace CarRacer.Tests
 
             yield return new WaitForSeconds(0.5f);
             Assert.That(Car.ForwardSpeed, Is.GreaterThan(3f), "let go, it drives off");
+        }
+
+        [UnityTest]
+        public IEnumerator NoItemHitLandsOnACarInThePitLane()
+        {
+            _screen.ShowPits(true);
+            var lane = _screen.PitLane;
+            float start = lane.Entry + PitLane.MouthLength;
+            var road = _screen.Track.Spline.SampleAtDistance(start);
+            Car.Place((lane.CentreAt(start) + Vec3.Up).ToUnity(), Angles.Heading(road.Forward));
+            var hit = new HitMessage { AttackerId = 1, Impulse = new Vec3(0f, 3f, 10f), Item = ItemKind.Missile };
+            var shield = new Shield();
+            shield.Raise();
+
+            yield return new WaitForSeconds(0.3f);
+            Assert.IsTrue(Car.PitStop.InLane);
+            Assert.IsFalse(NetworkedCars.TakeHit(Car, shield, new BumpMonitor(), 0, hit), "a hit that doesn't land");
+            Assert.IsFalse(Car.State.SpunOut);
+            Assert.That(Car.Damage.Value, Is.EqualTo(0f));
+            Assert.IsTrue(shield.IsUp, "nor spends a shield");
+
+            Car.Place((road.Position + Vec3.Up).ToUnity(), Angles.Heading(road.Forward));
+            yield return new WaitForSeconds(0.3f);
+            Assert.IsFalse(Car.PitStop.InLane);
+            Assert.IsTrue(NetworkedCars.TakeHit(Car, new Shield(), new BumpMonitor(), 0, hit), "on the road it lands");
+            Assert.IsTrue(Car.State.SpunOut);
+            Assert.That(Car.Damage.Value, Is.EqualTo(CarDamage.ItemHitDamage));
         }
 
         [UnityTest]

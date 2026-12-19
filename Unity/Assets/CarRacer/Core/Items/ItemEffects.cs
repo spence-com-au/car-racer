@@ -152,7 +152,7 @@ namespace CarRacer.Core.Items
         /// <summary>Not an item hit: a car-to-car bump, handled as before.</summary>
         NotAnItemHit,
 
-        /// <summary>The shield soaked it up: nothing happens to the car.</summary>
+        /// <summary>The car is in the pit lane, or its shield soaked it up: nothing happens to it.</summary>
         Blocked,
 
         /// <summary>The car takes the push and spins out.</summary>
@@ -165,14 +165,18 @@ namespace CarRacer.Core.Items
     /// <summary>What an item hit from the host does to this phone's car (design doc §8).</summary>
     public static class ItemHitResponse
     {
-        public static ItemHitOutcome Resolve(HitMessage hit, Shield shield)
+        /// <summary>
+        /// What <paramref name="hit"/> does to a car with <paramref name="shield"/>, <paramref name="inPits"/> if it is
+        /// in the pit lane, where no item hit lands and a raised shield stays up.
+        /// </summary>
+        public static ItemHitOutcome Resolve(HitMessage hit, Shield shield, bool inPits)
         {
             if (!hit.IsItemHit)
             {
                 return ItemHitOutcome.NotAnItemHit;
             }
 
-            if (shield.Absorb())
+            if (inPits || shield.Absorb())
             {
                 return ItemHitOutcome.Blocked;
             }

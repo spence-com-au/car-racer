@@ -502,9 +502,9 @@ looks like an item box), **Seeker** (hunts the leader) and **Nails** (a dropped 
   m/s straight away. An **Oil slick** lands 3 m behind its dropper, is harmless for 0.5 s, lasts 20 s and catches the
   first car on it (its dropper too), then is gone. The host tells everyone with `HazardGone`, and slicks that time out
   are removed everywhere without a message. Each relayed `ItemUsed` carries a host-assigned effect id for this. A hit
-  reaches its victim as a `HitMessage` naming the item that hit: a raised Shield soaks it up, otherwise the car takes
-  the push plus a small pop and **spins out** for 1 s (no control; it turns 1.5 times a second and its slide dies away;
-  `CarModel.SpinOut`).
+  reaches its victim as a `HitMessage` naming the item that hit: it does nothing to a car in the pit lane (§13), a
+  raised Shield soaks it up, otherwise the car takes the push plus a small pop and **spins out** for 1 s (no control; it
+  turns 1.5 times a second and its slide dies away; `CarModel.SpinOut`).
 - **Lightning** strikes every car ahead of its user in the latest standings at once, wherever they are, leaving alone
   any that have finished (or are out of an arena): each gets the pop and the spin-out (a Shield still blocks it). The
   leader's Lightning strikes nobody. Every phone hears it at full volume, as it reaches everyone ahead.
@@ -758,13 +758,15 @@ looks like an item box), **Seeker** (hunts the leader) and **Nails** (a dropped 
   wall and the back of the pit wall. While the pits are closed, and on every track but the current one, the mouths are
   walled off by the stretches of the road's wall they leave out. A car is in the lane once its middle is 0.6 m past the
   road's edge between the mouths, and there it is held to 12 m/s (43 km/h, shown on the HUD), braking as hard as its
-  brakes would if it comes in faster. A damaged car that reaches the box is stopped, its driver losing control until it
-  is let go, and the crew mend it over 1 s plus 3 s for a wreck's worth of damage, steadily as they go, with "Pit stop
-  n" counting down on its phone. It isn't stopped again until it has left the lane. If the pits close with a car in the
-  lane, or in a mouth past the road's edge (the host turns pit stops off in the lobby), it is put at rest on the road
-  beside it, facing along the lap, so the mouths' walls don't shut it in; it keeps its damage. Each phone runs its own
-  car's stop and the host its bots', as for every hit (§2). The start line's gate reaches across the lane, so a car in
-  it still laps; scenery and gorillas keep clear of it, and the gantry spans it too. Bots pit as §9 says.
+  brakes would if it comes in faster. No item hit lands on a car in the lane: its phone, or the host for a bot, shrugs
+  off the host's hit without spending a Shield, so a Missile, Seeker or hazard that reaches it is used up for nothing. A
+  damaged car that reaches the box is stopped, its driver losing control until it is let go, and the crew mend it over 1
+  s plus 3 s for a wreck's worth of damage, steadily as they go, with "Pit stop n" counting down on its phone. It isn't
+  stopped again until it has left the lane. If the pits close with a car in the lane, or in a mouth past the road's edge
+  (the host turns pit stops off in the lobby), it is put at rest on the road beside it, facing along the lap, so the
+  mouths' walls don't shut it in; it keeps its damage. Each phone runs its own car's stop and the host its bots', as for
+  every hit (§2). The start line's gate reaches across the lane, so a car in it still laps; scenery and gorillas keep
+  clear of it, and the gantry spans it too. Bots pit as §9 says.
 - **Track checks** (`TrackCatalogTests`, `PitLaneTests`): every track keeps its roads 4 m apart (or 6 m above each
   other), has no slope over 20% or bend under an 11 m radius and bots lap it at every difficulty without leaving the
   road. Every pit lane is level, 10 m clear of the rest of the road and out of reach of anyone on the road. Bots at

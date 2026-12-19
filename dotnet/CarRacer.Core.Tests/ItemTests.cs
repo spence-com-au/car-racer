@@ -300,8 +300,8 @@ namespace CarRacer.Core.Tests
             var shield = new Shield();
             shield.Raise();
             var hit = new HitMessage { Item = ItemKind.OilSlick };
-            Assert.Equal(ItemHitOutcome.Blocked, ItemHitResponse.Resolve(hit, shield));
-            Assert.Equal(ItemHitOutcome.SpinOut, ItemHitResponse.Resolve(hit, shield));
+            Assert.Equal(ItemHitOutcome.Blocked, ItemHitResponse.Resolve(hit, shield, inPits: false));
+            Assert.Equal(ItemHitOutcome.SpinOut, ItemHitResponse.Resolve(hit, shield, inPits: false));
         }
 
         [Fact]
@@ -310,8 +310,24 @@ namespace CarRacer.Core.Tests
             var shield = new Shield();
             shield.Raise();
             var hit = new HitMessage { Item = ItemKind.Nails };
-            Assert.Equal(ItemHitOutcome.Blocked, ItemHitResponse.Resolve(hit, shield));
-            Assert.Equal(ItemHitOutcome.FlatTyre, ItemHitResponse.Resolve(hit, shield));
+            Assert.Equal(ItemHitOutcome.Blocked, ItemHitResponse.Resolve(hit, shield, inPits: false));
+            Assert.Equal(ItemHitOutcome.FlatTyre, ItemHitResponse.Resolve(hit, shield, inPits: false));
+        }
+
+        [Fact]
+        public void NoItemHitLandsInThePitsAndAShieldStaysUpThere()
+        {
+            var shield = new Shield();
+            shield.Raise();
+            foreach (var item in new[] { ItemKind.Missile, ItemKind.Lightning, ItemKind.Nails })
+            {
+                var hit = new HitMessage { Item = item };
+                Assert.Equal(ItemHitOutcome.Blocked, ItemHitResponse.Resolve(hit, shield, inPits: true));
+                Assert.Equal(ItemHitOutcome.Blocked, ItemHitResponse.Resolve(hit, new Shield(), inPits: true));
+            }
+
+            Assert.True(shield.IsUp);
+            Assert.Equal(ItemHitOutcome.NotAnItemHit, ItemHitResponse.Resolve(new HitMessage(), shield, inPits: true));
         }
 
         [Fact]
@@ -319,7 +335,7 @@ namespace CarRacer.Core.Tests
         {
             var shield = new Shield();
             shield.Raise();
-            Assert.Equal(ItemHitOutcome.NotAnItemHit, ItemHitResponse.Resolve(new HitMessage(), shield));
+            Assert.Equal(ItemHitOutcome.NotAnItemHit, ItemHitResponse.Resolve(new HitMessage(), shield, inPits: false));
             Assert.True(shield.IsUp);
         }
 
