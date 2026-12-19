@@ -730,16 +730,20 @@ looks like an item box), **Seeker** (hunts the leader) and **Nails** (a dropped 
     far grass fades out rather than ending at its edge. The settings are global, so the menus have them too, but they
     draw nothing far enough off to show the haze. A build keeps only the haze's fog variants (`ProjectConfigurator`):
     automatic stripping keeps the fog the build's scenes use, and its one scene is empty.
-  - **Surfaces** (`SurfaceTextures`, `TrackSurfaces`), drawn in code so no image files ship: asphalt as wide as the
-    road, repeating every road width, with fine grain over broader blotches, dustier margins and a worn white line about
-    0.35 m in from each edge; grass with lush, paler and dry patches, repeating every 12 m; and walls of 2 m concrete
-    blocks painted red and white, weathered, with road grime at the foot. They are mipmapped and filtered at grazing
-    angles (4× anisotropic), and drawn once a launch, the first time a track screen opens (about 0.15 s on a desktop).
-    `RoadMeshBuilder` stretches the road's and walls' texture coordinates by under half a tile a lap, so a lap holds a
-    whole number of tiles and they meet at the start line without a seam. The walls cast shadows from both sides, since
-    their meshes face the road only; the road and grass cast none. The pit lane is asphalt and barrier too, mapped the
-    same way, with its service box painted flat yellow. Arenas, ramps, scenery and items keep flat colours, lit by the
-    same sky.
+  - **Surfaces** (`SurfaceTextures`, `Surfaces`), drawn in code so no image files ship: asphalt as wide as the road,
+    repeating every road width, with fine grain over broader blotches, dustier margins and a worn white line about 0.35
+    m in from each edge; grass with lush, paler and dry patches, repeating every 12 m; and walls of 2 m concrete blocks
+    painted red and white, weathered, with road grime at the foot. They are mipmapped and filtered at grazing angles (4×
+    anisotropic), and drawn once a launch: the tracks' the first time a track screen opens (about 0.15 s on a desktop),
+    the arenas' the first time a session starts (about 0.1 s more). `RoadMeshBuilder` stretches the road's and walls'
+    texture coordinates by under half a tile a lap, so a lap holds a whole number of tiles and they meet at the start
+    line without a seam. The walls cast shadows from both sides, since their meshes face the road only; the road and
+    grass cast none. The pit lane is asphalt and barrier too, mapped the same way, with its service box painted flat
+    yellow. The arenas are textured too: the Sumo platform is packed clay over a grass catch floor, the Battle bowl
+    concrete in 5 m slabs and the Monster Jam stadium dirt, each floor's texture repeating every 5 m and centred, so the
+    shrinking Sumo platform's stays put; their walls are padded panels, orange in the bowl and blue in the stadium,
+    scuffed with tyre rubber at bumper height, a panel to each wall segment. Ramps, scenery and items keep flat colours,
+    lit by the same sky.
   - **Cars** are Kenney's race car (`CarModels`), read from its OBJ in `Resources/Models` by the game itself
     (`ObjModel`, mirroring x for Unity) rather than a model importer, so nothing depends on import settings or the
     pipeline's default shader. The kit's cars share one palette texture; each player's copy has the bodywork's strip of
@@ -842,7 +846,7 @@ looks like an item box), **Seeker** (hunts the leader) and **Nails** (a dropped 
 | **M18: Monster Jam**                          | A fourth event type: monster trucks in a stunt stadium with ramps, scoring air time and crushes. Rules, scoring, messages (protocol 25), the truck model and bots; the stadium, truck handling and looks, stunt reporting, HUD and lobby.                                                                             |
 | **M19: TV viewer**                            | Cast the room to a Chromecast from a Linux server: a 2D broadcast view drawn on the server and streamed with ffmpeg to the Default Media Receiver, a Cast to TV button for the room leader, and optional TV music.                                                                                                    |
 | **M20: Silly settings**                       | Ramps and boost pads on the tracks (protocol 30), gorillas that smash hammers down on the road (protocol 31) and silly vehicles for cars (protocol 33), each silly setting a toggle of its own in the host's rules.                                                                                                   |
-| **M21: Realistic look**                       | Asphalt, grass and painted barrier textures drawn in code in place of flat colours, under a procedural sky with haze and sun shadows by quality level.                                                                                                                                                                |
+| **M21: Realistic look**                       | Asphalt, grass and painted barrier textures drawn in code in place of flat colours, under a procedural sky with haze and sun shadows by quality level. Then the arenas: a clay Sumo ring over a grass catch floor, a concrete Battle bowl and a dirt Monster Jam stadium, walled with padding.                        |
 | **M22: Pit stops**                            | A pit lane on every track, opened by a Pit stops rule: damage then mends only in the pits, where the crew stop the car and mend it, and bots pit when badly damaged (protocol 34).                                                                                                                                    |
 | Later                                         | A custom Cast receiver drawing the viewer on the TV.                                                                                                                                                                                                                                                                  |
 

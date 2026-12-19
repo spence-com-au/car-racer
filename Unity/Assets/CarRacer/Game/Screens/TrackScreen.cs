@@ -194,7 +194,7 @@ namespace CarRacer.Game.Screens
             ground.transform.SetParent(transform, false);
             ground.transform.localPosition = new Vector3((minX + maxX) / 2f, -0.05f, (minZ + maxZ) / 2f);
             ground.transform.localScale = new Vector3((maxX - minX) / 10f, 1f, (maxZ - minZ) / 10f);
-            var grass = TrackSurfaces.Grass(maxX - minX, maxZ - minZ);
+            var grass = Surfaces.Grass(maxX - minX, maxZ - minZ);
             _owned.Add(grass);
             var groundRenderer = ground.GetComponent<Renderer>();
             groundRenderer.sharedMaterial = grass;
@@ -205,16 +205,16 @@ namespace CarRacer.Game.Screens
             var drawn = new GameObject(name).transform;
             drawn.SetParent(transform, false);
             var meshes = RoadMeshBuilder.Build(layout.Spline, layout.Definition.WallHeight, pit: layout.PitLane);
-            AddSurface(drawn, name + " road", meshes.Road, TrackSurfaces.Road(), ShadowCastingMode.Off);
+            AddSurface(drawn, name + " road", meshes.Road, Surfaces.Road(), ShadowCastingMode.Off);
 
             // Each wall is one-sided, facing the road; it shades the road only if its back casts too.
-            AddSurface(drawn, name + " left wall", meshes.LeftWall, TrackSurfaces.Wall(), ShadowCastingMode.TwoSided);
-            AddSurface(drawn, name + " right wall", meshes.RightWall, TrackSurfaces.Wall(), ShadowCastingMode.TwoSided);
+            AddSurface(drawn, name + " left wall", meshes.LeftWall, Surfaces.Wall(), ShadowCastingMode.TwoSided);
+            AddSurface(drawn, name + " right wall", meshes.RightWall, Surfaces.Wall(), ShadowCastingMode.TwoSided);
             GameObject mouths = null;
             if (meshes.PitRoad != null)
             {
-                var wall = TrackSurfaces.Wall();
-                AddSurface(drawn, name + " pit lane", meshes.PitRoad, TrackSurfaces.Road(), ShadowCastingMode.Off);
+                var wall = Surfaces.Wall();
+                AddSurface(drawn, name + " pit lane", meshes.PitRoad, Surfaces.Road(), ShadowCastingMode.Off);
                 AddSurface(drawn, name + " pit walls", meshes.PitWalls, wall, ShadowCastingMode.TwoSided);
                 mouths = AddSurface(drawn, name + " pit mouths", meshes.PitMouths, wall, ShadowCastingMode.TwoSided);
 

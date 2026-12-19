@@ -10,7 +10,8 @@ namespace CarRacer.Game.Arenas
     /// platform, which shrinks with <see cref="SumoRules.PlatformRadius"/> once a Sumo event is under
     /// way, with a catch floor far below for the cars that fall off, the walled Battle bowl, and the
     /// Monster Jam stadium with its ramps. Every phone works out the platform's size from the shared
-    /// start time, so it shrinks in step everywhere.
+    /// start time, so it shrinks in step everywhere. The floors and walls are textured (<see cref="Surfaces"/>):
+    /// a clay ring over a grass catch floor, a concrete bowl and a dirt stadium, walled with padding.
     /// </summary>
     public sealed class ArenaVenues : MonoBehaviour
     {
@@ -20,19 +21,14 @@ namespace CarRacer.Game.Arenas
         private const float BowlWallHeight = 1.6f;
         private const float StadiumWallHeight = 3f;
 
-        private static readonly Color PlatformColour = new Color(0.8f, 0.78f, 0.7f);
         private static readonly Color PlatformEdgeColour = new Color(0.9f, 0.3f, 0.25f);
-        private static readonly Color CatchFloorColour = new Color(0.2f, 0.35f, 0.6f);
-        private static readonly Color BowlFloorColour = new Color(0.45f, 0.42f, 0.5f);
-        private static readonly Color BowlWallColour = new Color(0.95f, 0.65f, 0.2f);
-        private static readonly Color DirtColour = new Color(0.55f, 0.4f, 0.27f);
-        private static readonly Color StadiumWallColour = new Color(0.2f, 0.45f, 0.85f);
         private static readonly Color RampColour = new Color(0.78f, 0.6f, 0.38f);
 
-        private readonly System.Collections.Generic.List<Mesh> _meshes = new System.Collections.Generic.List<Mesh>();
+        private readonly System.Collections.Generic.List<Object> _owned = new System.Collections.Generic.List<Object>();
 
         private NetworkSession _session;
         private Transform _platform;
+        private Material _clay;
         private float _platformRadius = -1f;
 
         public static ArenaVenues Build(Transform parent, NetworkSession session)
@@ -49,7 +45,8 @@ namespace CarRacer.Game.Arenas
         private void BuildSumo()
         {
             var centre = ArenaLayout.SumoCentre.ToUnity();
-            _platform = Solid(PrimitiveType.Cylinder, "Sumo platform", centre, Vector3.one, PlatformColour);
+            _clay = Own(Surfaces.Clay());
+            _platform = Solid(PrimitiveType.Cylinder, "Sumo platform", centre, Vector3.one, _clay);
 
             // A thin red rim just under the top, so the edge reads from the overhead camera.
             var rim = SimpleMaterials.Part(PrimitiveType.Cylinder, _platform, new Vector3(0f, -0.05f, 0f), new Vector3(1.04f, 0.92f, 1.04f), SimpleMaterials.Get(PlatformEdgeColour));
@@ -57,23 +54,28 @@ namespace CarRacer.Game.Arenas
             SetPlatformRadius(SumoRules.StartRadius);
 
             // Unity's plane is 10 m square.
-            float floorScale = 2f * ArenaLayout.GroundReach(GameMode.Sumo) / 10f;
-            var floor = Solid(PrimitiveType.Plane, "Sumo catch floor", centre + Vector3.down * CatchFloorDepth, new Vector3(floorScale, 1f, floorScale), CatchFloorColour);
+            float floorSize = 2f * ArenaLayout.GroundReach(GameMode.Sumo);
+            var grass = Own(Surfaces.Grass(floorSize, floorSize));
+            var floor = Solid(PrimitiveType.Plane, "Sumo catch floor", centre + Vector3.down * CatchFloorDepth, new Vector3(floorSize / 10f, 1f, floorSize / 10f), grass);
             floor.gameObject.isStatic = true;
         }
 
         private void BuildBattle()
         {
-            BuildWalledFloor(GameMode.Battle, BowlWallHeight, BowlFloorColour, BowlWallColour, "Battle");
+            BuildWalledFloor(GameMode.Battle, BowlWallHeight, Own(Surfaces.Concrete()), Surfaces.BowlWall(), "Battle");
         }
 
-        /// <summary>The floor of <paramref name="mode"/>'s arena, reaching <see cref="ArenaLayout.GroundReach"/>, with a ring of wall segments just outside its radius.</summary>
-        private void BuildWalledFloor(GameMode mode, float wallHeight, Color floorColour, Color wallColour, string name)
+        /// <summary>
+        /// The floor of <paramref name="mode"/>'s arena, reaching <see cref="ArenaLayout.GroundReach"/>, with a ring of
+        /// wall segments just outside its radius, each showing one panel of <paramref name="wall"/>.
+        /// </summary>
+        private void BuildWalledFloor(GameMode mode, float wallHeight, Material floor, Material wall, string name)
         {
             var centre = ArenaLayout.CentreFor(mode).ToUnity();
             float radius = ArenaLayout.StartRadiusFor(mode);
             float floorDiameter = 2f * ArenaLayout.GroundReach(mode);
-            Solid(PrimitiveType.Cylinder, $"{name} floor", centre + Vector3.down * (PlatformThickness / 2f), new Vector3(floorDiameter, PlatformThickness / 2f, floorDiameter), floorColour);
+            Surfaces.FitDisc(floor, floorDiameter);
+            Solid(PrimitiveType.Cylinder, $"{name} floor", centre + Vector3.down * (PlatformThickness / 2f), new Vector3(floorDiameter, PlatformThickness / 2f, floorDiameter), floor);
 
             // Each segment is 8% wider than its share of the circumference, so neighbours overlap and leave no gaps.
             float segment = 2f * Mathf.PI * radius / BowlWallSegments * 1.08f;
@@ -81,20 +83,19 @@ namespace CarRacer.Game.Arenas
             {
                 var rotation = Quaternion.Euler(0f, 360f * i / BowlWallSegments, 0f);
                 var position = centre + rotation * new Vector3(0f, wallHeight / 2f, radius + 0.5f);
-                Solid(PrimitiveType.Cube, $"{name} wall {i}", position, new Vector3(segment, wallHeight, 1f), wallColour).rotation = rotation;
+                Solid(PrimitiveType.Cube, $"{name} wall {i}", position, new Vector3(segment, wallHeight, 1f), wall).rotation = rotation;
             }
         }
 
         /// <summary>The Monster Jam stadium: a dirt floor, a high wall all round, and the ramps from <see cref="ArenaLayout.MonsterRamps"/>.</summary>
         private void BuildMonster()
         {
-            BuildWalledFloor(GameMode.Monster, StadiumWallHeight, DirtColour, StadiumWallColour, "Stadium");
+            BuildWalledFloor(GameMode.Monster, StadiumWallHeight, Own(Surfaces.Dirt()), Surfaces.StadiumWall(), "Stadium");
 
             int n = 0;
             foreach (var ramp in ArenaLayout.MonsterRamps(ArenaLayout.MonsterCentre))
             {
-                var mesh = RampMeshBuilder.Build(ramp).ToUnityMesh("Ramp");
-                _meshes.Add(mesh);
+                var mesh = Own(RampMeshBuilder.Build(ramp).ToUnityMesh("Ramp"));
                 var part = new GameObject($"Ramp {n++}");
                 part.transform.SetParent(transform, false);
                 part.AddComponent<MeshFilter>().sharedMesh = mesh;
@@ -106,14 +107,21 @@ namespace CarRacer.Game.Arenas
 
         private void OnDestroy()
         {
-            foreach (var mesh in _meshes)
+            foreach (var owned in _owned)
             {
-                Destroy(mesh);
+                Destroy(owned);
             }
         }
 
+        /// <summary>Keeps <paramref name="owned"/> to destroy with the arenas.</summary>
+        private T Own<T>(T owned) where T : Object
+        {
+            _owned.Add(owned);
+            return owned;
+        }
+
         /// <summary>A static primitive with its collider swapped for a mesh collider (cylinders come with a capsule).</summary>
-        private Transform Solid(PrimitiveType type, string name, Vector3 position, Vector3 scale, Color colour)
+        private Transform Solid(PrimitiveType type, string name, Vector3 position, Vector3 scale, Material material)
         {
             var part = GameObject.CreatePrimitive(type);
             part.name = name;
@@ -131,7 +139,7 @@ namespace CarRacer.Game.Arenas
             part.transform.SetParent(transform, false);
             part.transform.position = position;
             part.transform.localScale = scale;
-            part.GetComponent<Renderer>().sharedMaterial = SimpleMaterials.Get(colour);
+            part.GetComponent<Renderer>().sharedMaterial = material;
             return part.transform;
         }
 
@@ -142,6 +150,7 @@ namespace CarRacer.Game.Arenas
             // Unity's cylinder is 1 m across and 2 m tall, centred on its middle; keep the top at the centre's height.
             _platform.localScale = new Vector3(2f * radius, PlatformThickness / 2f, 2f * radius);
             _platform.position = ArenaLayout.SumoCentre.ToUnity() + Vector3.down * (PlatformThickness / 2f);
+            Surfaces.FitDisc(_clay, 2f * radius);
         }
 
         private void Update()

@@ -4,9 +4,10 @@ using CarRacer.Core.Numerics;
 namespace CarRacer.Core.Art
 {
     /// <summary>
-    /// The race tracks' surface textures (design doc §13), drawn in code so no image files ship: asphalt with white
-    /// edge lines, grass and the red and white painted blocks of the barrier walls. Each is RGBA bytes, 4 a pixel with
-    /// rows from the bottom up as Unity loads them; each tiles without a seam and is the same every time.
+    /// The tracks' and arenas' surface textures (design doc §13), drawn in code so no image files ship: asphalt with
+    /// white edge lines, grass, the red and white painted blocks of the barrier walls, the arenas' floors and their
+    /// padded walls. Each is RGBA bytes, 4 a pixel with rows from the bottom up as Unity loads them; each is the same
+    /// every time, and each but the wall panels tiles without a seam.
     /// </summary>
     public static class SurfaceTextures
     {
@@ -14,6 +15,9 @@ namespace CarRacer.Core.Art
         public const int GrassSize = 512;
         public const int BarrierWidth = 256;
         public const int BarrierHeight = 64;
+        public const int FloorSize = 256;
+        public const int PanelWidth = 256;
+        public const int PanelHeight = 64;
 
         /// <summary>Where each white edge line runs, as a share of the road's width in from that edge.</summary>
         public const float EdgeLineFrom = 0.025f;
@@ -24,12 +28,25 @@ namespace CarRacer.Core.Art
         private const int PaintSeed = 23;
         private const int GrassSeed = 37;
         private const int BarrierSeed = 53;
+        private const int ClaySeed = 71;
+        private const int ConcreteSeed = 89;
+        private const int DirtSeed = 107;
+        private const int BowlWallSeed = 131;
+        private const int StadiumWallSeed = 151;
 
         private static readonly Vec3 Lush = new Vec3(0.23f, 0.39f, 0.13f);
         private static readonly Vec3 Meadow = new Vec3(0.32f, 0.48f, 0.17f);
         private static readonly Vec3 Straw = new Vec3(0.5f, 0.49f, 0.27f);
         private static readonly Vec3 BarrierRed = new Vec3(0.7f, 0.14f, 0.12f);
         private static readonly Vec3 BarrierWhite = new Vec3(0.88f, 0.88f, 0.85f);
+        private static readonly Vec3 DarkClay = new Vec3(0.58f, 0.44f, 0.31f);
+        private static readonly Vec3 LightClay = new Vec3(0.66f, 0.52f, 0.37f);
+        private static readonly Vec3 Sand = new Vec3(0.8f, 0.7f, 0.53f);
+        private static readonly Vec3 DampDirt = new Vec3(0.34f, 0.24f, 0.16f);
+        private static readonly Vec3 DryDirt = new Vec3(0.5f, 0.38f, 0.26f);
+        private static readonly Vec3 PaddingOrange = new Vec3(0.9f, 0.5f, 0.13f);
+        private static readonly Vec3 PaddingBlue = new Vec3(0.15f, 0.33f, 0.68f);
+        private static readonly Vec3 Rubber = new Vec3(0.07f, 0.07f, 0.07f);
 
         /// <summary>
         /// A square of asphalt as wide as the road: <c>RoadMeshBuilder</c> maps u across the road and v along it, a
@@ -115,6 +132,118 @@ namespace CarRacer.Core.Art
                     if (joint < 1f)
                     {
                         colour *= 0.45f;
+                    }
+
+                    Put(rgba, (y * width + x) * 4, colour);
+                }
+            }
+
+            return rgba;
+        }
+
+        /// <summary>The Sumo ring's packed clay: darker and lighter patches, paler swept sand and a fine grain.</summary>
+        public static byte[] Clay()
+        {
+            return Floor(ClaySeed, (u, v, grain) =>
+            {
+                var colour = Vec3.Lerp(DarkClay, LightClay, Fractal(u, v, 6, 6, 4, ClaySeed));
+                colour = Vec3.Lerp(colour, Sand, 0.3f * SmoothStep(0.45f, 0.85f, Fractal(u, v, 10, 10, 3, ClaySeed + 1)));
+                return colour * (0.9f + 0.2f * grain);
+            });
+        }
+
+        /// <summary>
+        /// The Battle bowl's concrete: a mid grey, mottled and stained, with an expansion joint round each tile so
+        /// the floor reads as slabs.
+        /// </summary>
+        public static byte[] Concrete()
+        {
+            const int size = FloorSize;
+            return Floor(ConcreteSeed, (u, v, grain) =>
+            {
+                float grey = 0.52f + 0.1f * (Fractal(u, v, 4, 4, 4, ConcreteSeed) - 0.5f) + 0.05f * (grain - 0.5f);
+                grey *= 1f - 0.12f * SmoothStep(0.6f, 0.8f, Fractal(u, v, 6, 6, 2, ConcreteSeed + 1));
+
+                // The joints are a pixel either side of the wrap, so two pixels wide where tiles meet.
+                float x = u * size;
+                float y = v * size;
+                if (Math.Min(Math.Min(x, size - x), Math.Min(y, size - y)) < 1f)
+                {
+                    grey *= 0.55f;
+                }
+
+                return new Vec3(grey, grey, grey * 1.02f);
+            });
+        }
+
+        /// <summary>The Monster Jam stadium's dirt: damp and dry patches broken up into clods.</summary>
+        public static byte[] Dirt()
+        {
+            return Floor(DirtSeed, (u, v, grain) =>
+            {
+                var colour = Vec3.Lerp(DampDirt, DryDirt, SmoothStep(0.2f, 0.8f, Fractal(u, v, 5, 5, 3, DirtSeed)));
+                float clods = Fractal(u, v, 24, 24, 3, DirtSeed + 1);
+                return colour * (0.72f + 0.4f * clods + 0.14f * (grain - 0.5f));
+            });
+        }
+
+        /// <summary>
+        /// One orange padded panel of the Battle bowl's wall, for the material to stretch over each wall segment: u
+        /// runs along the wall and v up it.
+        /// </summary>
+        public static byte[] BowlWall() => Panel(PaddingOrange, BowlWallSeed);
+
+        /// <summary>One blue padded board of the Monster Jam stadium's wall, laid out as <see cref="BowlWall"/>.</summary>
+        public static byte[] StadiumWall() => Panel(PaddingBlue, StadiumWallSeed);
+
+        /// <summary>
+        /// A square floor texture <see cref="FloorSize"/> across, each pixel coloured by <paramref name="colour"/>
+        /// from its u, v (each 0..1) and a per-pixel grain in [0, 1).
+        /// </summary>
+        private static byte[] Floor(int seed, Func<float, float, float, Vec3> colour)
+        {
+            const int size = FloorSize;
+            var rgba = new byte[size * size * 4];
+            for (int y = 0; y < size; y++)
+            {
+                float v = (y + 0.5f) / size;
+                for (int x = 0; x < size; x++)
+                {
+                    float u = (x + 0.5f) / size;
+                    Put(rgba, (y * size + x) * 4, colour(u, v, Hash(x, y, size, size, seed + 7)));
+                }
+            }
+
+            return rgba;
+        }
+
+        /// <summary>
+        /// A padded wall panel in <paramref name="padding"/>: faintly mottled, rounded so its top catches more light,
+        /// with streaks of black tyre rubber at bumper height, grime at its foot and a dark seam round its edge.
+        /// </summary>
+        private static byte[] Panel(Vec3 padding, int seed)
+        {
+            const int width = PanelWidth;
+            const int height = PanelHeight;
+            var rgba = new byte[width * height * 4];
+            for (int y = 0; y < height; y++)
+            {
+                float v = (y + 0.5f) / height;
+                for (int x = 0; x < width; x++)
+                {
+                    float u = (x + 0.5f) / width;
+                    var colour = padding * (0.84f + 0.1f * Fractal(u, v, 8, 2, 3, seed) + 0.06f * Hash(x, y, width, height, seed + 1));
+                    colour *= 0.88f + 0.16f * SmoothStep(0.2f, 1f, v);
+
+                    float bumper = SmoothStep(0.1f, 0.2f, v) * (1f - SmoothStep(0.4f, 0.5f, v));
+                    float scuff = bumper * SmoothStep(0.6f, 0.8f, Fractal(u, v, 10, 16, 2, seed + 2));
+                    colour = Vec3.Lerp(colour, Rubber, 0.5f * scuff);
+                    colour *= 1f - 0.35f * (1f - SmoothStep(0f, 0.2f, v));
+
+                    float edge = Math.Min(Math.Min(x + 0.5f, width - x - 0.5f), Math.Min(y + 0.5f, height - y - 0.5f));
+                    if (edge < 2f)
+                    {
+                        colour *= 0.5f;
                     }
 
                     Put(rgba, (y * width + x) * 4, colour);

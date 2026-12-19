@@ -11,10 +11,18 @@ namespace CarRacer.Core.Tests
         private const int GrassSize = SurfaceTextures.GrassSize;
         private const int BarrierWidth = SurfaceTextures.BarrierWidth;
         private const int BarrierHeight = SurfaceTextures.BarrierHeight;
+        private const int FloorSize = SurfaceTextures.FloorSize;
+        private const int PanelWidth = SurfaceTextures.PanelWidth;
+        private const int PanelHeight = SurfaceTextures.PanelHeight;
 
         private static readonly byte[] Asphalt = SurfaceTextures.Asphalt();
         private static readonly byte[] Grass = SurfaceTextures.Grass();
         private static readonly byte[] Barrier = SurfaceTextures.Barrier();
+        private static readonly byte[] Clay = SurfaceTextures.Clay();
+        private static readonly byte[] Concrete = SurfaceTextures.Concrete();
+        private static readonly byte[] Dirt = SurfaceTextures.Dirt();
+        private static readonly byte[] BowlWall = SurfaceTextures.BowlWall();
+        private static readonly byte[] StadiumWall = SurfaceTextures.StadiumWall();
 
         [Fact]
         public void EachTextureIsOpaqueAndTheSizeItSays()
@@ -22,7 +30,17 @@ namespace CarRacer.Core.Tests
             Assert.Equal(AsphaltSize * AsphaltSize * 4, Asphalt.Length);
             Assert.Equal(GrassSize * GrassSize * 4, Grass.Length);
             Assert.Equal(BarrierWidth * BarrierHeight * 4, Barrier.Length);
-            foreach (var texture in new[] { Asphalt, Grass, Barrier })
+            foreach (var floor in new[] { Clay, Concrete, Dirt })
+            {
+                Assert.Equal(FloorSize * FloorSize * 4, floor.Length);
+            }
+
+            foreach (var panel in new[] { BowlWall, StadiumWall })
+            {
+                Assert.Equal(PanelWidth * PanelHeight * 4, panel.Length);
+            }
+
+            foreach (var texture in new[] { Asphalt, Grass, Barrier, Clay, Concrete, Dirt, BowlWall, StadiumWall })
             {
                 Assert.True(Enumerable.Range(0, texture.Length / 4).All(i => texture[i * 4 + 3] == 255));
             }
@@ -34,16 +52,25 @@ namespace CarRacer.Core.Tests
             Assert.Equal(Asphalt, SurfaceTextures.Asphalt());
             Assert.Equal(Grass, SurfaceTextures.Grass());
             Assert.Equal(Barrier, SurfaceTextures.Barrier());
+            Assert.Equal(Clay, SurfaceTextures.Clay());
+            Assert.Equal(Concrete, SurfaceTextures.Concrete());
+            Assert.Equal(Dirt, SurfaceTextures.Dirt());
+            Assert.Equal(BowlWall, SurfaceTextures.BowlWall());
+            Assert.Equal(StadiumWall, SurfaceTextures.StadiumWall());
         }
 
-        // The road repeats along its length and the grass both ways; a seam would show every few metres. (The barrier
-        // wraps at a joint between blocks, where the colour changes anyway; its noise is the same.)
+        // The road repeats along its length and the grass and arena floors both ways; a seam would show every few
+        // metres. (The barrier wraps at a joint between blocks, where the colour changes anyway, and each wall panel
+        // covers a wall segment's face once.)
         [Fact]
-        public void TheRoadAndGrassTileWithoutASeam()
+        public void TheRoadGrassAndArenaFloorsTileWithoutASeam()
         {
             AssertSeamless(Asphalt, AsphaltSize, AsphaltSize);
-            AssertSeamless(Grass, GrassSize, GrassSize);
-            AssertSeamless(Transpose(Grass, GrassSize, GrassSize), GrassSize, GrassSize);
+            foreach (var (texture, size) in new[] { (Grass, GrassSize), (Clay, FloorSize), (Concrete, FloorSize), (Dirt, FloorSize) })
+            {
+                AssertSeamless(texture, size, size);
+                AssertSeamless(Transpose(texture, size, size), size, size);
+            }
         }
 
         [Fact]
@@ -82,6 +109,46 @@ namespace CarRacer.Core.Tests
 
             double foot = MeanLuma(Barrier, BarrierWidth, half, BarrierWidth, 0, BarrierHeight / 10);
             Assert.True(foot < 0.8 * MeanLuma(Barrier, BarrierWidth, half, BarrierWidth, top, BarrierHeight));
+        }
+
+        [Fact]
+        public void TheArenaFloorsAreTanClayGreyConcreteInSlabsAndDarkerDirt()
+        {
+            var clay = MeanColour(Clay, FloorSize, 0, FloorSize, 0, FloorSize);
+            Assert.True(clay.R > clay.G && clay.G > clay.B, $"clay {clay}");
+            var dirt = MeanColour(Dirt, FloorSize, 0, FloorSize, 0, FloorSize);
+            Assert.True(dirt.R > dirt.G && dirt.G > dirt.B, $"dirt {dirt}");
+            Assert.True(MeanLuma(Dirt, FloorSize, 0, FloorSize, 0, FloorSize) < 0.8 * MeanLuma(Clay, FloorSize, 0, FloorSize, 0, FloorSize));
+
+            var concrete = MeanColour(Concrete, FloorSize, 1, FloorSize - 1, 1, FloorSize - 1);
+            Assert.True(Math.Abs(concrete.R - concrete.G) < 0.03 && Math.Abs(concrete.G - concrete.B) < 0.03, $"concrete {concrete}");
+
+            // The joints run round the edge of each tile.
+            double slab = MeanLuma(Concrete, FloorSize, 1, FloorSize - 1, 1, FloorSize - 1);
+            Assert.True(MeanLuma(Concrete, FloorSize, 0, 1, 0, FloorSize) < 0.7 * slab);
+            Assert.True(MeanLuma(Concrete, FloorSize, 0, FloorSize, FloorSize - 1, FloorSize) < 0.7 * slab);
+        }
+
+        [Fact]
+        public void TheWallPanelsAreOrangeAndBluePaddingScuffedAtBumperHeightWithADarkSeam()
+        {
+            var orange = MeanColour(BowlWall, PanelWidth, 2, PanelWidth - 2, 2, PanelHeight - 2);
+            Assert.True(orange.R > orange.G && orange.G > 1.5 * orange.B, $"bowl wall {orange}");
+            var blue = MeanColour(StadiumWall, PanelWidth, 2, PanelWidth - 2, 2, PanelHeight - 2);
+            Assert.True(blue.B > 1.5 * blue.G && blue.G > blue.R, $"stadium wall {blue}");
+
+            foreach (var panel in new[] { BowlWall, StadiumWall })
+            {
+                // Scuffs are streaks a few pixels tall, so look for the darkest 8 by 4 patch at bumper height (from
+                // three sixteenths of the way up to seven) rather than the band's mean, which the panel's shading darkens
+                // anyway.
+                double top = MeanLuma(panel, PanelWidth, 2, PanelWidth - 2, PanelHeight * 6 / 10, PanelHeight * 9 / 10);
+                int bumper = PanelHeight * 3 / 16;
+                double scuff = Enumerable.Range(0, (PanelWidth - 4) / 8 * 4)
+                    .Min(i => MeanLuma(panel, PanelWidth, 2 + i / 4 * 8, 10 + i / 4 * 8, bumper + i % 4 * 4, bumper + 4 + i % 4 * 4));
+                Assert.True(scuff < 0.7 * top, $"darkest patch at bumper height {scuff:F2}, top {top:F2}");
+                Assert.True(MeanLuma(panel, PanelWidth, 0, 2, 0, PanelHeight) < 0.7 * top);
+            }
         }
 
         /// <summary>

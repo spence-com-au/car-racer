@@ -1,0 +1,134 @@
+using System;
+using CarRacer.Core.Art;
+using UnityEngine;
+
+namespace CarRacer.Game.Arenas
+{
+    /// <summary>
+    /// The tracks' and arenas' textured surfaces (design doc §13), drawn by <see cref="SurfaceTextures"/>: asphalt, the
+    /// painted barrier walls and grass, and the arenas' clay, concrete and dirt floors and padded walls. Each texture is
+    /// made once, mipmapped and filtered at grazing angles so it stays smooth into the distance, and each material
+    /// scales its texture to the size it should be in metres.
+    /// </summary>
+    public static class Surfaces
+    {
+        /// <summary>How far an arena floor's texture reaches before it repeats.</summary>
+        public const float FloorTileMetres = 5f;
+
+        private const float GrassTileMetres = 12f;
+
+        private static Material _road;
+        private static Material _wall;
+        private static Material _bowlWall;
+        private static Material _stadiumWall;
+        private static Texture2D _grass;
+        private static Texture2D _clay;
+        private static Texture2D _concrete;
+        private static Texture2D _dirt;
+
+        /// <summary>The road's asphalt, which <c>RoadMeshBuilder</c> maps across the road and a tile every road width along it.</summary>
+        public static Material Road()
+        {
+            if (_road == null)
+            {
+                const int size = SurfaceTextures.AsphaltSize;
+                _road = SimpleMaterials.Textured(Make("Asphalt", SurfaceTextures.Asphalt(), size, size));
+            }
+
+            return _road;
+        }
+
+        /// <summary>
+        /// The painted barrier, which <c>RoadMeshBuilder</c> maps up each wall and a tile, a red block and a white one,
+        /// every <c>RoadMeshBuilder.WallTileMetres</c> along it.
+        /// </summary>
+        public static Material Wall()
+        {
+            if (_wall == null)
+            {
+                var barrier = Make("Barrier", SurfaceTextures.Barrier(), SurfaceTextures.BarrierWidth, SurfaceTextures.BarrierHeight);
+                _wall = SimpleMaterials.Textured(barrier);
+            }
+
+            return _wall;
+        }
+
+        /// <summary>
+        /// A new grass material for a patch <paramref name="width"/> by <paramref name="depth"/> metres, for the caller
+        /// to destroy. Unity's plane spreads its texture once across, so this repeats it every few metres instead.
+        /// </summary>
+        public static Material Grass(float width, float depth)
+        {
+            if (_grass == null)
+            {
+                const int size = SurfaceTextures.GrassSize;
+                _grass = Make("Grass", SurfaceTextures.Grass(), size, size);
+            }
+
+            var grass = SimpleMaterials.Textured(_grass);
+            grass.mainTextureScale = new Vector2(width / GrassTileMetres, depth / GrassTileMetres);
+            return grass;
+        }
+
+        /// <summary>A new material of the Sumo ring's clay, for the caller to size with <see cref="FitDisc"/> and destroy.</summary>
+        public static Material Clay() => SimpleMaterials.Textured(Floor(ref _clay, "Clay", SurfaceTextures.Clay));
+
+        /// <summary>A new material of the Battle bowl's concrete, for the caller to size with <see cref="FitDisc"/> and destroy.</summary>
+        public static Material Concrete() => SimpleMaterials.Textured(Floor(ref _concrete, "Concrete", SurfaceTextures.Concrete));
+
+        /// <summary>A new material of the Monster Jam stadium's dirt, for the caller to size with <see cref="FitDisc"/> and destroy.</summary>
+        public static Material Dirt() => SimpleMaterials.Textured(Floor(ref _dirt, "Dirt", SurfaceTextures.Dirt));
+
+        /// <summary>The Battle bowl's padded wall, a panel to each face of a wall segment's cube.</summary>
+        public static Material BowlWall() => Panel(ref _bowlWall, "Bowl wall", SurfaceTextures.BowlWall);
+
+        /// <summary>The Monster Jam stadium's padded wall, a board to each face of a wall segment's cube.</summary>
+        public static Material StadiumWall() => Panel(ref _stadiumWall, "Stadium wall", SurfaceTextures.StadiumWall);
+
+        /// <summary>
+        /// Sizes <paramref name="floor"/> for the top of a Unity cylinder <paramref name="diameter"/> metres across.
+        /// The cylinder spreads its texture once across its top, so this repeats it every few metres instead, centred so
+        /// the middle of the top shows the same spot whatever the diameter and a shrinking floor's texture stays put.
+        /// </summary>
+        public static void FitDisc(Material floor, float diameter)
+        {
+            float tiles = diameter / FloorTileMetres;
+            floor.mainTextureScale = new Vector2(tiles, tiles);
+            floor.mainTextureOffset = new Vector2((1f - tiles) / 2f, (1f - tiles) / 2f);
+        }
+
+        private static Texture2D Floor(ref Texture2D texture, string name, Func<byte[]> draw)
+        {
+            if (texture == null)
+            {
+                texture = Make(name, draw(), SurfaceTextures.FloorSize, SurfaceTextures.FloorSize);
+            }
+
+            return texture;
+        }
+
+        private static Material Panel(ref Material material, string name, Func<byte[]> draw)
+        {
+            if (material == null)
+            {
+                material = SimpleMaterials.Textured(Make(name, draw(), SurfaceTextures.PanelWidth, SurfaceTextures.PanelHeight));
+            }
+
+            return material;
+        }
+
+        private static Texture2D Make(string name, byte[] rgba, int width, int height)
+        {
+            var texture = new Texture2D(width, height, TextureFormat.RGBA32, mipChain: true)
+            {
+                name = name,
+                wrapMode = TextureWrapMode.Repeat,
+                filterMode = FilterMode.Trilinear,
+                anisoLevel = 4,
+            };
+            texture.SetPixelData(rgba, 0);
+            texture.Apply(updateMipmaps: true, makeNoLongerReadable: true);
+            return texture;
+        }
+    }
+}
