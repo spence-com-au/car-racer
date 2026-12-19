@@ -384,13 +384,16 @@ namespace CarRacer.Game.Net
             {
                 if (pair.Value.HasState)
                 {
-                    _others.Add(new OtherCar(pair.Key, pair.Value.transform.position.ToCore(), pair.Value.Velocity.ToCore()));
+                    var position = pair.Value.transform.position.ToCore();
+                    _others.Add(new OtherCar(pair.Key, position, pair.Value.Velocity.ToCore(), MassOf(pair.Key)));
                 }
             }
 
             _bumps.Clear();
             _bumped.Clear();
-            monitor.Step(playerId, car.BodyPosition.ToCore(), car.BodyVelocity.ToCore(), _others, NetworkSession.NowMs, _bumps);
+            monitor.Step(
+                playerId, car.Mass, car.BodyPosition.ToCore(), car.BodyVelocity.ToCore(), _others, NetworkSession.NowMs,
+                _bumps);
             foreach (var bump in _bumps)
             {
                 car.AddImpulse(bump.SelfImpulse.ToUnity());
@@ -406,6 +409,17 @@ namespace CarRacer.Game.Net
             }
 
             return _bumped;
+        }
+
+        /// <summary>
+        /// What another phone's car weighs there: its body's weight, or a garage car's with car stats off for the event
+        /// (design doc §11).
+        /// </summary>
+        private float MassOf(byte playerId)
+        {
+            var race = _session.Race;
+            bool carStats = race == null || race.Rules.CarStatsIn(race.Phase);
+            return carStats && _looks.TryGetValue(playerId, out var look) ? look.Body.Weight : BumpMonitor.CarMass;
         }
 
         private bool ScoringStunts => _session.Race != null && _session.Race.Mode == GameMode.Monster && _session.Race.Phase == RacePhase.Racing;

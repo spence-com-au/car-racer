@@ -12,11 +12,18 @@ namespace CarRacer.Core.Physics
         public Vec3 Position;
         public Vec3 Velocity;
 
-        public OtherCar(byte playerId, Vec3 position, Vec3 velocity)
+        /// <summary>
+        /// What it weighs on its own phone (<see cref="Art.CarModel.Weight"/>, or <see cref="BumpMonitor.CarMass"/>
+        /// with car stats off), which every phone knows from the roster and the event's rules.
+        /// </summary>
+        public float Mass;
+
+        public OtherCar(byte playerId, Vec3 position, Vec3 velocity, float mass = BumpMonitor.CarMass)
         {
             PlayerId = playerId;
             Position = position;
             Velocity = velocity;
+            Mass = mass;
         }
     }
 
@@ -41,12 +48,13 @@ namespace CarRacer.Core.Physics
         /// <summary>Contact radius of a car: a little larger than its physics sphere, so contacts feel generous (design doc §2.2).</summary>
         public const float CarRadius = 1.0f;
 
-        /// <summary>All cars have the same mass: car stats change handling, not mass (design doc §4).</summary>
+        /// <summary>A garage car's mass: only the silly vehicles weigh more or less (design doc §11).</summary>
         public const float CarMass = 1f;
 
         /// <summary>
-        /// Reduced mass of two cars in a bump, which <see cref="BumpResolver"/> clamps per unit of: half a car's, since
-        /// all weigh the same.
+        /// Reduced mass of two garage cars in a bump: half a car's. A car measures how hard a bump was, for its damage,
+        /// crunch and haptic pulse, per unit of this, after scaling the push to its own mass, so a heavy car is jolted
+        /// as much less as it is moved less.
         /// </summary>
         public const float ReducedMass = CarMass / 2f;
 
@@ -68,8 +76,11 @@ namespace CarRacer.Core.Physics
         private readonly BumpSettings _settings;
         private readonly HitDeduplicator _dedupe = new HitDeduplicator();
 
-        /// <summary>The other cars within <see cref="FallbackReach"/> at the last <see cref="Step"/>.</summary>
-        private readonly HashSet<byte> _withinReach = new HashSet<byte>();
+        /// <summary>
+        /// The other cars within <see cref="FallbackReach"/> at the last <see cref="Step"/>, each with the reduced mass
+        /// of it and this car, which a bump between them is clamped per unit of.
+        /// </summary>
+        private readonly Dictionary<byte, float> _withinReach = new Dictionary<byte, float>();
 
         /// <summary>When this car last took a fallback bump from each other car.</summary>
         private readonly Dictionary<byte, long> _lastFallbackMs = new Dictionary<byte, long>();
@@ -80,21 +91,28 @@ namespace CarRacer.Core.Physics
         }
 
         /// <summary>
-        /// Checks this car against the others, noting which are near enough for <see cref="OnHit"/> to take their
-        /// fallback bumps; appends a <see cref="Bump"/> for each new contact.
+        /// Checks this car, which weighs <paramref name="selfMass"/>, against the others, noting which are near enough
+        /// for <see cref="OnHit"/> to take their fallback bumps; appends a <see cref="Bump"/> for each new contact.
         /// </summary>
-        public void Step(byte selfId, Vec3 selfPosition, Vec3 selfVelocity, IReadOnlyList<OtherCar> others, long nowMs, List<Bump> bumps)
+        public void Step(
+            byte selfId,
+            float selfMass,
+            Vec3 selfPosition,
+            Vec3 selfVelocity,
+            IReadOnlyList<OtherCar> others,
+            long nowMs,
+            List<Bump> bumps)
         {
-            var self = new CarBody(selfPosition, selfVelocity, CarMass, CarRadius);
+            var self = new CarBody(selfPosition, selfVelocity, selfMass, CarRadius);
             _withinReach.Clear();
             foreach (var otherCar in others)
             {
+                var other = new CarBody(otherCar.Position, otherCar.Velocity, otherCar.Mass, CarRadius);
                 if (Vec3.WithinFlat(otherCar.Position, selfPosition, FallbackReach))
                 {
-                    _withinReach.Add(otherCar.PlayerId);
+                    _withinReach[otherCar.PlayerId] = BumpResolver.ReducedMass(self, other);
                 }
 
-                var other = new CarBody(otherCar.Position, otherCar.Velocity, CarMass, CarRadius);
                 if (!BumpResolver.AreTouching(self, other))
                 {
                     continue;
@@ -147,19 +165,21 @@ namespace CarRacer.Core.Physics
             // contact from applying it.
             bool tooSoon = _lastFallbackMs.TryGetValue(hit.AttackerId, out long last)
                 && nowMs - last < FallbackCooldownMs;
-            if (tooSoon || !_withinReach.Contains(hit.AttackerId) || !_dedupe.TryApplyRemoteHit(hit.AttackerId, nowMs))
+            if (tooSoon
+                || !_withinReach.TryGetValue(hit.AttackerId, out float reducedMass)
+                || !_dedupe.TryApplyRemoteHit(hit.AttackerId, nowMs))
             {
                 return false;
             }
 
             _lastFallbackMs[hit.AttackerId] = nowMs;
-            impulse = LimitBump(hit.Impulse);
+            impulse = LimitBump(hit.Impulse, reducedMass);
             return true;
         }
 
-        private Vec3 LimitBump(Vec3 impulse)
+        private Vec3 LimitBump(Vec3 impulse, float reducedMass)
         {
-            float maxHorizontal = _settings.MaxImpulsePerMass * ReducedMass;
+            float maxHorizontal = _settings.MaxImpulsePerMass * reducedMass;
             Vec3 horizontal = impulse.Flattened;
             if (horizontal.Length > maxHorizontal)
             {

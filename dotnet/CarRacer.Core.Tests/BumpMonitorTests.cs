@@ -16,7 +16,7 @@ namespace CarRacer.Core.Tests
         private readonly List<Bump> _bumps = new List<Bump>();
 
         private void Step(Vec3 selfPos, Vec3 selfVel, long now, params OtherCar[] others) =>
-            _monitor.Step(1, selfPos, selfVel, others, now, _bumps);
+            _monitor.Step(1, BumpMonitor.CarMass, selfPos, selfVel, others, now, _bumps);
 
         /// <summary>A physics step that sees car 2 close by but not touching, so it misses the contact.</summary>
         private void StepJustMissing(long now) =>
@@ -47,6 +47,25 @@ namespace CarRacer.Core.Tests
             Assert.Equal(1000, hit.SentAtMs);
             Assert.True(hit.Impulse.Flattened.ApproximatelyEquals(-bump.SelfImpulse.Flattened, 1e-4f));
             Assert.Equal(bump.SelfImpulse.Y, hit.Impulse.Y, 4);
+        }
+
+        [Theory]
+        [InlineData(1f, 1f)]
+        [InlineData(3f, 3f)]
+        [InlineData(3f, 0.6f)]
+        [InlineData(0.6f, 2.5f)]
+        public void CarsPartAsFastWhateverTheyWeighAndTheLighterIsMovedMore(float selfMass, float otherMass)
+        {
+            const float closing = 5f;
+            var other = new OtherCar(2, new Vec3(0f, 0f, 1.8f), Vec3.Zero, otherMass);
+            _monitor.Step(1, selfMass, Vec3.Zero, new Vec3(0f, 0f, closing), new[] { other }, 1000, _bumps);
+
+            var bump = Assert.Single(_bumps);
+            float selfChange = bump.SelfImpulse.Flattened.Length / selfMass;
+            float otherChange = bump.Fallback.Impulse.Flattened.Length / otherMass;
+            var settings = new BumpSettings();
+            Assert.Equal((1f + settings.Restitution) * closing * settings.Exaggeration, selfChange + otherChange, 3);
+            Assert.Equal(otherMass / selfMass, selfChange / otherChange, 3);
         }
 
         [Fact]
@@ -100,14 +119,18 @@ namespace CarRacer.Core.Tests
             Assert.Empty(_bumps);
         }
 
-        [Fact]
-        public void AFallbackHitIsClampedToWhatABumpCouldProduce()
+        [Theory]
+        [InlineData(1f, 1f)]
+        [InlineData(3f, 3f)]
+        [InlineData(0.6f, 3f)]
+        public void AFallbackHitIsClampedToWhatABumpBetweenTheTwoCarsCouldProduce(float selfMass, float otherMass)
         {
             var settings = new BumpSettings();
-            float maxHorizontal = settings.MaxImpulsePerMass * BumpMonitor.ReducedMass;
+            float maxHorizontal = settings.MaxImpulsePerMass / (1f / selfMass + 1f / otherMass);
             var forged = new HitMessage { AttackerId = 2, TargetId = 1, Impulse = new Vec3(3e4f, 1e4f, -4e4f) };
 
-            StepJustMissing(1020);
+            var near = new OtherCar(2, new Vec3(0f, 0f, 2.5f), Vec3.Zero, otherMass);
+            _monitor.Step(1, selfMass, Vec3.Zero, Vec3.Zero, new[] { near }, 1020, _bumps);
             Assert.True(_monitor.OnHit(forged, 1, 1040, out var impulse));
             Assert.Equal(maxHorizontal, impulse.Flattened.Length, 3);
             Assert.True(impulse.Flattened.Normalized.ApproximatelyEquals(forged.Impulse.Flattened.Normalized));

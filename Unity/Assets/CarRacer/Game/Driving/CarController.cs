@@ -149,7 +149,10 @@ namespace CarRacer.Game.Driving
         public bool Grounded { get; private set; }
         public CarInput LastInput { get; private set; }
 
-        /// <summary>The car was pushed by <see cref="AddImpulse"/> (a bump or a hit).</summary>
+        /// <summary>
+        /// The car was pushed by <see cref="AddImpulse"/> (a bump or a hit), by this impulse scaled to a garage car's
+        /// weight, so a heavy car is jolted as much less as it is moved less.
+        /// </summary>
         public event System.Action<Vector3> Pushed;
 
         /// <summary>A drift released a boost of this tier (1..3), or the car ran onto a boost pad.</summary>
@@ -166,6 +169,9 @@ namespace CarRacer.Game.Driving
 
         /// <summary>The car ran into another car with a physics body here (a bot, or the host's own car); both cars' <see cref="PreImpactVelocity"/> say how they met.</summary>
         public event System.Action<CarController> TouchedCar;
+
+        /// <summary>What the car weighs now: <see cref="BodyWeight"/>, or 1 with car stats off.</summary>
+        public float Mass => _body.mass;
 
         /// <summary>Speed along the car's heading in m/s; negative when reversing.</summary>
         public float ForwardSpeed => _body == null ? 0f : Vector3.Dot(_body.linearVelocity, _state.Forward.ToUnity());
@@ -196,7 +202,7 @@ namespace CarRacer.Game.Driving
         public void AddImpulse(Vector3 impulse)
         {
             _pendingImpulse += impulse;
-            Pushed?.Invoke(impulse);
+            Pushed?.Invoke(impulse / _body.mass);
         }
 
         /// <summary>Starts a boost (the Boost item) of <paramref name="speed"/> extra top speed for <paramref name="seconds"/>.</summary>

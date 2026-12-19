@@ -90,15 +90,19 @@ namespace CarRacer.Core.Physics
                 return Vec3.Zero;
             }
 
-            float inverseMassSum = 1f / self.Mass + 1f / other.Mass;
-            float impulse = (1f + settings.Restitution) * approachSpeed / inverseMassSum * settings.Exaggeration;
-
             // Clamp using the reduced mass so the clamped value is the same from both sides.
-            float reducedMass = 1f / inverseMassSum;
+            float reducedMass = ReducedMass(self, other);
+            float impulse = (1f + settings.Restitution) * approachSpeed * reducedMass * settings.Exaggeration;
             impulse = Clamp(impulse, settings.MinImpulsePerMass * reducedMass, settings.MaxImpulsePerMass * reducedMass);
 
             return normal * impulse + Vec3.Up * (impulse * settings.LiftFraction);
         }
+
+        /// <summary>
+        /// The mass that sizes a bump between two cars, 1 ÷ (1/m₁ + 1/m₂): half a car's for two of the same weight, and
+        /// near the lighter one's when the other is far heavier.
+        /// </summary>
+        public static float ReducedMass(CarBody a, CarBody b) => 1f / (1f / a.Mass + 1f / b.Mass);
 
         /// <summary>True if two cars' collision circles overlap on the ground plane.</summary>
         public static bool AreTouching(CarBody a, CarBody b)

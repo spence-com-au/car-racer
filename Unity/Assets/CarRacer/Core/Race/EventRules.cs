@@ -6,7 +6,7 @@ namespace CarRacer.Core.Race
     /// The host's rules for an event (design doc §11, host controls): whether cars take damage,
     /// whether item boxes give items, and whether each body keeps its handling ratings or every car
     /// drives the same; and the silly extras, each off unless the host turns it on: ramps and boost
-    /// pads on the track, gorillas beside it, and silly vehicles for cars. They go out in each
+    /// pads on the track, gorillas beside it and silly vehicles for cars. They go out in each
     /// countdown, so every phone plays the event by the same rules.
     /// </summary>
     public readonly struct EventRules

@@ -401,8 +401,16 @@ namespace CarRacer.Tests
             Assert.AreEqual(SillyVehicles.ArmyTank.Weight, tank.GetComponent<Rigidbody>().mass);
             yield return new WaitForSeconds(0.3f);
 
+            Vector3 tankJolt = Vector3.zero;
+            Vector3 buggyJolt = Vector3.zero;
+            tank.Pushed += jolt => tankJolt = jolt;
+            buggy.Pushed += jolt => buggyJolt = jolt;
             tank.AddImpulse(forward * 6f);
             buggy.AddImpulse(forward * 6f);
+
+            // Their crunch and buzz go by how far the shove moves each.
+            Assert.AreEqual(6f / SillyVehicles.ArmyTank.Weight, tankJolt.magnitude, 1e-4f);
+            Assert.AreEqual(6f / SillyVehicles.GolfBuggy.Weight, buggyJolt.magnitude, 1e-4f);
             yield return new WaitForFixedUpdate();
             yield return new WaitForFixedUpdate();
 
@@ -413,9 +421,9 @@ namespace CarRacer.Tests
 
             // With car stats off every car weighs the same, and a garage body always weighs 1.
             tank.UseBodyStats(false);
-            Assert.AreEqual(1f, tank.GetComponent<Rigidbody>().mass);
+            Assert.AreEqual(1f, tank.Mass);
             tank.UseBodyStats(true);
-            Assert.AreEqual(SillyVehicles.ArmyTank.Weight, tank.GetComponent<Rigidbody>().mass);
+            Assert.AreEqual(SillyVehicles.ArmyTank.Weight, tank.Mass);
             CarFactory.ReplaceBody(tank.gameObject, Color.green, CarModels.Race);
             Assert.AreEqual(1f, tank.GetComponent<Rigidbody>().mass);
         }

@@ -100,7 +100,8 @@ Contact must feel instant and fair for both drivers, even though no single machi
    antisymmetric on the ground plane, so the other phone computes the equal and opposite push for its car from its own
    view. In the common case no message is needed.
    - Impulse = (1 + restitution) × approach speed ÷ (1/m₁ + 1/m₂) × exaggeration (arcade), clamped to [min, max] ×
-     reduced mass, plus a small equal upward "pop".
+     reduced mass, plus a small equal upward "pop". m₁ and m₂ are the cars' weights (§11), which every phone knows from
+     the roster and the event's rules, so both size the bump alike.
 3. **Fallback:** if A detects contact that B might miss because of timing, A sends `HitMessage` with the impulse for B.
    B applies it unless it already handled contact with A in the last **100 ms** (`HitDeduplicator`), so contacts are
    neither missed nor doubled. B clamps the impulse to the same max × reduced mass (and matching pop), drops a
@@ -592,11 +593,12 @@ looks like an item box) and **Seeker** (hunts the leader).
      up to 9 like a garage body's (buggy: slow, sharp steering; tank: quick off the line; semi: fastest, steers worst;
      toilet: turns well but slow off the line; bus: fast but steers heavily) and a weight, the mass of its physics
      sphere: the buggy 0.6, the toilet 1.2, the semi 2, the bus 2.5, the tank 3. Weight divides every push a car takes,
-     from a bump or a blast, and the damage a bump does, so the tank shoves the buggy aside and barely notices. Each
-     phone applies its own car's weight (the host its bots'), and bumps are still sized as between equal cars. They are
-     built in code from boxes and cylinders (`CarModel.Build`), each face one flat cell of the cars' palette, at their
-     own sizes rather than the garage's common length: the semi is over 5 m long, but none is taller than 1.7 m, so the
-     chase camera sees the road over it.
+     from a bump or a blast, and the damage, crunch and buzz a bump gives, so the tank shoves the buggy aside and barely
+     notices. Each phone applies its own car's weight (the host its bots'), and sizes a bump with another phone's car by
+     both cars' weights (§2.2), so two tanks bounce apart as hard as two garage cars. They are built in code from boxes
+     and cylinders (`CarModel.Build`), each face one flat cell of the cars' palette, at their own sizes rather than the
+     garage's common length: the semi is over 5 m long, but none is taller than 1.7 m, so the chase camera sees the road
+     over it.
 5. Guests tap **Ready**; the host taps **Start** to begin a synced countdown.
 6. After an event: results, then **back to the same lobby** for a one-tap rematch.
 
