@@ -7,8 +7,9 @@ namespace CarRacer.Game.Arenas
     /// <summary>
     /// The tracks' and arenas' textured surfaces (design doc §13), drawn by <see cref="SurfaceTextures"/>: asphalt, the
     /// painted barrier walls, grass, the arenas' clay, concrete and dirt floors and padded walls, and the marks tyres
-    /// leave on them all. Each texture is made once, mipmapped and filtered at grazing angles so it stays smooth into
-    /// the distance, and each material scales its texture to the size it should be in metres.
+    /// leave on them all; and a puff of a damaged car's smoke. Each texture is made once, mipmapped and filtered at
+    /// grazing angles so it stays smooth into the distance, and each material scales its texture to the size it should
+    /// be in metres.
     /// </summary>
     public static class Surfaces
     {
@@ -22,6 +23,7 @@ namespace CarRacer.Game.Arenas
         private static Material _bowlWall;
         private static Material _stadiumWall;
         private static Material _skidMark;
+        private static Material _smokePuff;
         private static Texture2D _grass;
         private static Texture2D _clay;
         private static Texture2D _concrete;
@@ -104,6 +106,21 @@ namespace CarRacer.Game.Arenas
             }
 
             return _skidMark;
+        }
+
+        /// <summary>
+        /// A puff of smoke, which <c>CarSmoke</c> draws facing the camera, tinted by each puff's colour and blended
+        /// over what is behind it.
+        /// </summary>
+        public static Material SmokePuff()
+        {
+            if (_smokePuff == null)
+            {
+                const int size = SurfaceTextures.SmokeSize;
+                _smokePuff = SimpleMaterials.Blended(Make("Smoke puff", SurfaceTextures.SmokePuff(), size, size));
+            }
+
+            return _smokePuff;
         }
 
         /// <summary>

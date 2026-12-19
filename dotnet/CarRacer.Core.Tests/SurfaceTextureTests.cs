@@ -16,6 +16,7 @@ namespace CarRacer.Core.Tests
         private const int PanelHeight = SurfaceTextures.PanelHeight;
         private const int SkidMarkWidth = SurfaceTextures.SkidMarkWidth;
         private const int SkidMarkHeight = SurfaceTextures.SkidMarkHeight;
+        private const int SmokeSize = SurfaceTextures.SmokeSize;
 
         private static readonly byte[] Asphalt = SurfaceTextures.Asphalt();
         private static readonly byte[] Grass = SurfaceTextures.Grass();
@@ -26,6 +27,7 @@ namespace CarRacer.Core.Tests
         private static readonly byte[] BowlWall = SurfaceTextures.BowlWall();
         private static readonly byte[] StadiumWall = SurfaceTextures.StadiumWall();
         private static readonly byte[] SkidMark = SurfaceTextures.SkidMark();
+        private static readonly byte[] SmokePuff = SurfaceTextures.SmokePuff();
 
         [Fact]
         public void EachTextureIsOpaqueAndTheSizeItSays()
@@ -61,6 +63,7 @@ namespace CarRacer.Core.Tests
             Assert.Equal(BowlWall, SurfaceTextures.BowlWall());
             Assert.Equal(StadiumWall, SurfaceTextures.StadiumWall());
             Assert.Equal(SkidMark, SurfaceTextures.SkidMark());
+            Assert.Equal(SmokePuff, SurfaceTextures.SmokePuff());
         }
 
         // The road repeats along its length and the grass and arena floors both ways; a seam would show every few
@@ -181,6 +184,36 @@ namespace CarRacer.Core.Tests
             var middle = columns.Skip(SkidMarkWidth / 4).Take(SkidMarkWidth / 2).ToArray();
             Assert.InRange(middle.Average(), 0.5, 0.9);
             Assert.True(middle.Max() - middle.Min() > 0.15, $"middle columns {middle.Min():F2} to {middle.Max():F2}");
+        }
+
+        [Fact]
+        public void TheSmokePuffIsAGreyBillowDenseInTheMiddleLumpyAtItsEdgeAndClearAtTheBorder()
+        {
+            Assert.Equal(SmokeSize * SmokeSize * 4, SmokePuff.Length);
+            for (int i = 0; i < SmokePuff.Length; i += 4)
+            {
+                Assert.True(SmokePuff[i] == SmokePuff[i + 1] && SmokePuff[i + 1] == SmokePuff[i + 2], $"pixel {i / 4}");
+            }
+
+            double Alpha(double x, double y) => SmokePuff[((int)y * SmokeSize + (int)x) * 4 + 3] / 255.0;
+
+            // Drawn turned any way, the square's edge must never show.
+            for (int i = 0; i < SmokeSize; i++)
+            {
+                Assert.Equal(0, Alpha(i, 0) + Alpha(i, SmokeSize - 1) + Alpha(0, i) + Alpha(SmokeSize - 1, i));
+            }
+
+            const double middle = SmokeSize / 2.0;
+            Assert.InRange(Alpha(middle, middle), 0.7, 1.0);
+            Assert.InRange(MeanLuma(SmokePuff, SmokeSize, 24, 40, 24, 40), 0.7, 1.0);
+
+            // A billow, not a disc: halfway out, it is thick in some directions and thin in others.
+            const double halfway = 0.3 * SmokeSize;
+            var ring = Enumerable.Range(0, 32)
+                .Select(k => k * Math.PI / 16)
+                .Select(angle => Alpha(middle + halfway * Math.Cos(angle), middle + halfway * Math.Sin(angle)))
+                .ToArray();
+            Assert.True(ring.Max() - ring.Min() > 0.3, $"halfway out {ring.Min():F2} to {ring.Max():F2}");
         }
 
         /// <summary>

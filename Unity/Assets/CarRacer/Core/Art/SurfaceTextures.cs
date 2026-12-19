@@ -6,9 +6,9 @@ namespace CarRacer.Core.Art
     /// <summary>
     /// The tracks' and arenas' surface textures (design doc §13), drawn in code so no image files ship: asphalt with
     /// white edge lines, grass, the red and white painted blocks of the barrier walls, the arenas' floors and their
-    /// padded walls, and the marks tyres leave. Each is RGBA bytes, 4 a pixel with rows from the bottom up as Unity
-    /// loads them; each is the same every time, and each tiles without a seam but the wall panels and the skid mark,
-    /// which repeats only along its length.
+    /// padded walls, and the marks tyres leave; and a puff of a damaged car's smoke. Each is RGBA bytes, 4 a pixel with
+    /// rows from the bottom up as Unity loads them; each is the same every time, and each tiles without a seam but the
+    /// wall panels, the skid mark, which repeats only along its length, and the puff, which never repeats.
     /// </summary>
     public static class SurfaceTextures
     {
@@ -21,6 +21,7 @@ namespace CarRacer.Core.Art
         public const int PanelHeight = 64;
         public const int SkidMarkWidth = 32;
         public const int SkidMarkHeight = 64;
+        public const int SmokeSize = 64;
 
         /// <summary>Where each white edge line runs, as a share of the road's width in from that edge.</summary>
         public const float EdgeLineFrom = 0.025f;
@@ -37,6 +38,7 @@ namespace CarRacer.Core.Art
         private const int DirtSeed = 107;
         private const int BowlWallSeed = 131;
         private const int StadiumWallSeed = 151;
+        private const int SmokeSeed = 173;
 
         private static readonly Vec3 Lush = new Vec3(0.23f, 0.39f, 0.13f);
         private static readonly Vec3 Meadow = new Vec3(0.32f, 0.48f, 0.17f);
@@ -223,6 +225,37 @@ namespace CarRacer.Core.Art
                     int i = (y * width + x) * 4;
                     rgba[i] = rgba[i + 1] = rgba[i + 2] = 255;
                     rgba[i + 3] = (byte)Math.Round(255f * edges * streaks * grain);
+                }
+            }
+
+            return rgba;
+        }
+
+        /// <summary>
+        /// A puff of smoke, for <c>CarSmoke</c> to draw facing the camera at any turn: a soft round billow, densest in
+        /// its middle and lumpy at its edge, that thins to nothing before the texture's edge, so no square shows. It is
+        /// pale grey, mottled lighter and darker across its billows, as the smoke's own colour tints it; its alpha is
+        /// how dense it is.
+        /// </summary>
+        public static byte[] SmokePuff()
+        {
+            const int size = SmokeSize;
+            var rgba = new byte[size * size * 4];
+            for (int y = 0; y < size; y++)
+            {
+                float v = (y + 0.5f) / size;
+                for (int x = 0; x < size; x++)
+                {
+                    float u = (x + 0.5f) / size;
+                    float fromMiddle = 2f * (float)Math.Sqrt((u - 0.5f) * (u - 0.5f) + (v - 0.5f) * (v - 0.5f));
+                    float lumps = Fractal(u, v, 4, 4, 3, SmokeSeed);
+                    float density = 1f - SmoothStep(0.2f, 0.95f, fromMiddle + 0.6f * (lumps - 0.5f));
+                    density *= 1f - SmoothStep(0.75f, 0.97f, fromMiddle);
+                    density *= 0.75f + 0.25f * Fractal(u, v, 8, 8, 2, SmokeSeed + 1);
+                    float shade = 0.72f + 0.28f * Fractal(u, v, 6, 6, 2, SmokeSeed + 2);
+                    int i = (y * size + x) * 4;
+                    rgba[i] = rgba[i + 1] = rgba[i + 2] = (byte)Math.Round(255f * shade);
+                    rgba[i + 3] = (byte)Math.Round(255f * density);
                 }
             }
 

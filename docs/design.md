@@ -316,8 +316,8 @@ rows land on top of each other instead of scrolling.
     stops** on (§11, §13) only the pit crew mend it: it doesn't mend by itself, and a wreck comes back patched up to 50%
     rather than mended.
   - **Showing it:** the top bar shows "Damage n%". Every phone sees smoke from damaged cars (light from 33%, heavy from
-    67% or while wrecked), carried in the car state's spare flag bits (`DamageFlags`: `Wrecked`, `SmokeLight`,
-    `SmokeHeavy`), so the message keeps its size.
+    67% or while wrecked; how it looks is in §13 Art), carried in the car state's spare flag bits (`DamageFlags`:
+    `Wrecked`, `SmokeLight`, `SmokeHeavy`), so the message keeps its size.
 
   | Body             | Top speed | Steering | Acceleration |
   | ---------------- | --------- | -------- | ------------ |
@@ -828,14 +828,24 @@ looks like an item box), **Seeker** (hunts the leader) and **Nails** (a dropped 
     are one mesh of up to 320 quads, 0.5 m long, the oldest giving way to the newest. Every phone draws every car's:
     another phone's from the heading, velocity and drift flag it already sends, with a raycast under each wheel for the
     ground.
+  - **Smoke** (`CarSmoke`, `SurfaceTextures.SmokePuff`): Unity's particle system draws a damaged car's smoke as soft
+    puffs facing the camera, a lumpy billow drawn in code (64×64, grey, thinning to nothing before its edge), each
+    turned at random and slowly spinning. They rise from the bonnet and are left in the world, so a moving car trails a
+    plume: each puff keeps a quarter of the car's speed, which the air takes away, rises at about 0.8 m/s, wanders on
+    eddies, drifts on a light breeze, swells from a quarter of its size and appears quickly then thins and pales away.
+    Light smoke is a pale wisp, 8 puffs a second and 0.4 a metre driven, growing to about 1.6 m over 2 s; heavy smoke is
+    dark and thick, 14 a second and 0.7 a metre, growing to about 2.4 m over 2.6 s. A car has at most 100 puffs, sorted
+    far to near. The built-in pipeline's alpha-blended particle shader draws them, unlit and fading into the haze, and
+    no puff is drawn bigger than about a third of the screen, so the chase camera flying through its own car's plume
+    costs a phone little.
   - **Cars** are Kenney's race car (`CarModels`), read from its OBJ in `Resources/Models` by the game itself
     (`ObjModel`, mirroring x for Unity) rather than a model importer, so nothing depends on import settings or the
     pipeline's default shader. The kit's cars share one palette texture; each player's copy has the bodywork's strip of
     it recoloured to their colour, keeping its shading (`PaintRecolour`), and glossier than the rest: the cars use URP's
     physically based Lit shader, reading how smooth each part is from the texture's alpha, so the paint catches the sun
-    and the tyres and trim barely do. Everything else but the skid marks uses its Simple Lit shader, with no highlight.
-    A car is one mesh and one material, shared by every car of that colour. If the files can't be loaded the primitive
-    placeholder is built instead.
+    and the tyres and trim barely do. Everything else but the skid marks and smoke uses its Simple Lit shader, with no
+    highlight. A car is one mesh and one material, shared by every car of that colour. If the files can't be loaded the
+    primitive placeholder is built instead.
   - **Track scenery** (`TrackScenery`, from the Racing Kit): a gantry over the start line and the pit lane, a metre past
     each wall; red and green banner towers beside it; up to three grandstands along the start straight, facing the road;
     and trees (two sizes, 6–9× scale, random turns) tried every 14 m on each side, 6–20 m beyond the wall. Nothing goes
@@ -872,8 +882,8 @@ looks like an item box), **Seeker** (hunts the leader) and **Nails** (a dropped 
   and variants their assets use, and every material is made in code (`SimpleMaterials`), so a template of each shader's,
   with the keywords the game turns on, goes into that folder's `Resources` for builds to keep. Only the sun lights the
   scene, and HDR is off. The sky's shader is always included in builds. The skid marks keep the built-in pipeline's
-  multiply particle shader, which URP draws as an unlit pass; its own particle shader multiplies the same way, but only
-  once its blend is set up by hand.
+  multiply particle shader, and the smoke its alpha-blended one, which URP draws as unlit passes; its own particle
+  shader blends the same ways, but only once its blend is set up by hand.
 - Vulkan by default, GLES3 as the fallback. **Not built yet:** steering Adreno 5xx to GLES3 with a Vulkan device filter
   list, so for now the Pixel 2 XL runs Vulkan.
 - Frame rate capped at 60. Quality preset is picked automatically on first launch, with a manual override. Built
@@ -938,7 +948,7 @@ looks like an item box), **Seeker** (hunts the leader) and **Nails** (a dropped 
 | **M18: Monster Jam**                          | A fourth event type: monster trucks in a stunt stadium with ramps, scoring air time and crushes. Rules, scoring, messages (protocol 25), the truck model and bots; the stadium, truck handling and looks, stunt reporting, HUD and lobby.                                                                             |
 | **M19: TV viewer**                            | Cast the room to a Chromecast from a Linux server: a 2D broadcast view drawn on the server and streamed with ffmpeg to the Default Media Receiver, a Cast to TV button for the room leader, and optional TV music.                                                                                                    |
 | **M20: Silly settings**                       | Ramps and boost pads on the tracks (protocol 30), gorillas that smash hammers down on the road (protocol 31) and silly vehicles for cars (protocol 33), each silly setting a toggle of its own in the host's rules.                                                                                                   |
-| **M21: Realistic look**                       | Asphalt, grass and painted barrier textures drawn in code in place of flat colours, under a procedural sky with haze and sun shadows by quality level. Then the arenas' clay, concrete and dirt floors and padded walls, grass out to the haze, skid marks and the move to the Universal Render Pipeline.             |
+| **M21: Realistic look**                       | Asphalt, grass and painted barrier textures drawn in code in place of flat colours, under a procedural sky with haze and sun shadows by quality level. Then the arenas' clay, concrete and dirt floors and padded walls, grass out to the haze, skid marks, the move to the Universal Render Pipeline and soft smoke. |
 | **M22: Pit stops**                            | A pit lane on every track, opened by a Pit stops rule: damage then mends only in the pits, where the crew stop the car and mend it, and bots pit when badly damaged (protocol 34).                                                                                                                                    |
 | **M23: Steering**                             | A gauge under the steering thumb and a steering sensitivity setting for the thumb's drag and the tilt.                                                                                                                                                                                                                |
 | Later                                         | A custom Cast receiver drawing the viewer on the TV.                                                                                                                                                                                                                                                                  |

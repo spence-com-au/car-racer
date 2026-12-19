@@ -36,7 +36,7 @@ namespace CarRacer.Game.Net
         /// <summary>The car's heading as of the last frame, in radians.</summary>
         public float HeadingRadians => _heading;
 
-        /// <param name="footprint">The outline of its body, which places the marks its tyres leave.</param>
+        /// <param name="footprint">The outline of its body, which places its smoke and its tyres' marks.</param>
         public void Initialise(byte playerId, Color colour, Transform visual, Footprint footprint)
         {
             PlayerId = playerId;
@@ -44,7 +44,7 @@ namespace CarRacer.Game.Net
             _visual = visual;
             _visual.gameObject.SetActive(false);
             _shieldRing = ShieldRing.Build(transform);
-            _smoke = CarSmoke.Build(transform);
+            _smoke = CarSmoke.Build(transform, visual, footprint);
             _skids = CarSkids.Build(transform, visual, footprint);
         }
 
