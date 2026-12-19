@@ -509,8 +509,9 @@ looks like an item box), **Seeker** (hunts the leader) and **Nails** (a dropped 
   the wrong way round. A hit while spinning adds its turns to those left and starts the 1 s again, so two wrong-way hits
   in one spin put the car back the right way.
 - **Lightning** strikes every car ahead of its user in the latest standings at once, wherever they are, leaving alone
-  any that have finished (or are out of an arena): each gets the pop and the spin-out (a Shield still blocks it). The
-  leader's Lightning strikes nobody. Every phone hears it at full volume, as it reaches everyone ahead.
+  any that have finished (or are out of an arena): each gets the pop and the spin-out (a Shield still blocks it, and so
+  does the pit lane, §13). The leader's Lightning strikes nobody. Every phone hears it at full volume, as it reaches
+  everyone ahead.
 - **Fake box** drops behind like an Oil slick (3 m back, harmless for 0.5 s, gone after 20 s or once it catches a car,
   its dropper included) but is drawn as a spinning item box, a shade more orange than the real ones, and catches a car
   at a real box's reach (1.6 m). It goes off with twice the pop of oil, then the spin-out.
