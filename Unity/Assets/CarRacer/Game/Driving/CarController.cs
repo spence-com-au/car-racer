@@ -377,6 +377,12 @@ namespace CarRacer.Game.Driving
                 _airSeconds = 0f;
             }
             Damage.Tick(Time.fixedDeltaTime);
+            var wayOut = PitStop.WalledIn(PitLane, _body.position.ToCore());
+            if (wayOut.HasValue)
+            {
+                MoveOut(wayOut.Value);
+            }
+
             PitStop.Step(PitLane, _body.position.ToCore(), ForwardSpeed, Damage, Time.fixedDeltaTime);
             bool wrecked = Damage.Wrecked;
             LastInput = InputLocked || wrecked || PitStop.Holding ? default : InputSource?.Read() ?? default;
@@ -411,6 +417,19 @@ namespace CarRacer.Game.Driving
             {
                 Respawn();
             }
+        }
+
+        /// <summary>
+        /// Puts the car at rest on <paramref name="road"/>, facing along it, as when the pits close round it (design
+        /// doc §13). Unlike a respawn it keeps its damage, and its spawn point stays where it was.
+        /// </summary>
+        private void MoveOut(TrackSample road)
+        {
+            var position = road.Position.ToUnity() + Vector3.up * (SphereRadius + 0.1f);
+            _body.position = position;
+            transform.position = position;
+            _body.linearVelocity = Vector3.zero;
+            _state.Heading = Mathf.Atan2(road.Forward.X, road.Forward.Z);
         }
 
         private void Update()

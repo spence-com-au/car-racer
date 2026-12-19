@@ -26,6 +26,7 @@ namespace CarRacer.Core.Driving
         public const float BotPitsAtDamage = 0.5f;
 
         private bool _served;
+        private PitLane _open;
 
         /// <summary>The car is in the pit lane.</summary>
         public bool InLane { get; private set; }
@@ -98,6 +99,20 @@ namespace CarRacer.Core.Driving
             }
 
             return false;
+        }
+
+        /// <summary>
+        /// Where to move a car whose sphere is centred at <paramref name="position"/>, now that <paramref name="lane"/>
+        /// is open (null while the pits are closed), if the lane open at the last call has closed with the car past the
+        /// road's edge in it, as when the host turns pit stops off in the lobby: the mouths' walls would shut it in.
+        /// Null when it needn't move. Call it each physics step, before <see cref="Step"/>.
+        /// </summary>
+        public TrackSample? WalledIn(PitLane lane, Vec3 position)
+        {
+            var was = _open;
+            _open = lane;
+            bool shut = was != null && was != lane && was.Locate(position).PastEdge;
+            return shut ? was.WayOut(position) : (TrackSample?)null;
         }
 
         /// <summary>Forgets any stop, e.g. when the car is put back on the grid.</summary>

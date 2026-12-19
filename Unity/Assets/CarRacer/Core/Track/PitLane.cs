@@ -11,6 +11,12 @@ namespace CarRacer.Core.Track
 
         /// <summary>The car is in the lane alongside the service box.</summary>
         public bool InBox;
+
+        /// <summary>
+        /// The car's middle is past the road's edge between the mouths: it is in the lane, or so nearly in it that the
+        /// mouths' walls would shut it in with the lane if the pits closed.
+        /// </summary>
+        public bool PastEdge;
     }
 
     /// <summary>
@@ -136,22 +142,34 @@ namespace CarRacer.Core.Track
         /// </summary>
         public PitSpot Locate(Vec3 position)
         {
-            // Search only the lane and a mouth's length either side: a car elsewhere on the lap then matches a point
-            // past the lane's ends, which is out of it.
-            float distance = _spline.FindNearestDistance(position, Entry + Length / 2f, Length / 2f + MouthLength);
+            float distance = Nearest(position);
             var road = _spline.SampleAtDistance(distance);
             var offset = position - road.Position;
             float along = Along(distance);
             float past = Vec3.Dot(offset, Across(road)) - road.Width / 2f;
             float above = offset.Y;
-            bool inLane = along <= Length
-                && past >= EdgeClear && past <= WidthAt(distance) + EdgeClear
+            bool pastEdge = along <= Length
+                && past > 0f && past <= WidthAt(distance) + EdgeClear
                 && above >= -BelowReach && above <= AboveReach;
+            bool inLane = pastEdge && past >= EdgeClear;
             return new PitSpot
             {
                 InLane = inLane,
                 InBox = inLane && along >= BoxStart && along <= BoxStart + BoxLength,
+                PastEdge = pastEdge,
             };
+        }
+
+        /// <summary>
+        /// Where to put a car whose sphere is centred at <paramref name="position"/> to get it out of the lane, as when
+        /// the pits close round it: on the road's surface beside it, halfway from the road's middle to its edge on the
+        /// lane's side, facing along the lap.
+        /// </summary>
+        public TrackSample WayOut(Vec3 position)
+        {
+            var road = _spline.SampleAtDistance(Nearest(position));
+            road.Position += road.Right * (road.Width / 4f);
+            return road;
         }
 
         /// <summary>The road beside the lane, <paramref name="along"/> metres past its entry.</summary>
@@ -161,5 +179,13 @@ namespace CarRacer.Core.Track
         /// How far past the entry <paramref name="distance"/> along the lap is, wrapping round the lap.
         /// </summary>
         public float Along(float distance) => _spline.WrapDistance(distance - Entry);
+
+        /// <summary>
+        /// How far along the lap the road nearest <paramref name="position"/> is. It searches only the lane and a
+        /// mouth's length either side, so a car elsewhere on the lap matches a point past the lane's ends, which is out
+        /// of it.
+        /// </summary>
+        private float Nearest(Vec3 position) =>
+            _spline.FindNearestDistance(position, Entry + Length / 2f, Length / 2f + MouthLength);
     }
 }

@@ -173,7 +173,7 @@ namespace CarRacer.Game.Bots
             }
 
             // In every phase: bumps, as the cars they meet bump off them, so a push is never one-sided, and the pit
-            // lane, so a bot left in it isn't held to its limit once it closes.
+            // lane, so a bot left in it is moved out once it closes.
             foreach (var bot in _bots.Values)
             {
                 ResolveBumps(bot);
