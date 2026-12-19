@@ -38,6 +38,8 @@ namespace CarRacer.Tests
             Assert.AreEqual(RenderPipelineSetup.PipelinePath, AssetDatabase.GetAssetPath(pipeline));
             Assert.IsTrue(pipeline.supportsMainLightShadows);
             Assert.IsTrue(pipeline.supportsSoftShadows);
+            Assert.AreEqual(LightRenderingMode.Disabled, pipeline.additionalLightsRenderingMode);
+            Assert.IsFalse(pipeline.supportsHDR);
         }
 
         [Test]

@@ -49,9 +49,9 @@ namespace CarRacer.Editor
                 AssetDatabase.CreateAsset(pipeline, PipelinePath);
             }
 
-            // GraphicsQuality sets the rest by quality level as the game runs, but these only the editor can set. The
-            // sun's shadows, soft ones included, are supported so that builds keep their shader variants; the quality
-            // level then turns them down or off. Nothing else lights the scene, and nothing needs HDR's bandwidth.
+            // GraphicsQuality sets the rest by quality level as the game runs; these hold at every level. The sun's
+            // shadows, soft ones included, are supported so that builds keep their shader variants; the quality level
+            // then turns them down or off. Nothing else lights the scene, and nothing needs HDR's bandwidth.
             var settings = new SerializedObject(pipeline);
             settings.FindProperty("m_MainLightShadowsSupported").boolValue = true;
             settings.FindProperty("m_AnyShadowsSupported").boolValue = true;
