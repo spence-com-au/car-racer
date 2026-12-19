@@ -34,6 +34,7 @@ namespace CarRacer.Game.Screens
 
         private static readonly Color MissileColour = new Color(1f, 0.2f, 0.15f);
         private static readonly Color WrongWayColour = new Color(1f, 0.25f, 0.2f);
+        private static readonly Color PitColour = new Color(1f, 0.85f, 0.2f);
 
         private static readonly Color[] TierColours =
         {
@@ -63,6 +64,7 @@ namespace CarRacer.Game.Screens
         private Label _wrongWay;
         private Label _missile;
         private Label _wrecked;
+        private Label _pit;
         private Label _speed;
         private Button _auto;
         private Button _haptics;
@@ -108,6 +110,7 @@ namespace CarRacer.Game.Screens
             _wrongWay = Warning("Wrong way!", WrongWayColour, 340f);
             _missile = Warning("Missile!", MissileColour, 140f);
             _wrecked = Warning(string.Empty, WrongWayColour, 260f);
+            _pit = Warning(string.Empty, PitColour, 260f, size: 40);
 
             // The top bar: the speed on the left; quick toggles and Back on the right.
             _speed = UiKit.Text(string.Empty, 26, Color.white);
@@ -135,9 +138,9 @@ namespace CarRacer.Game.Screens
             _layer.Safe.Add(bar);
         }
 
-        private Label Warning(string text, Color colour, float top)
+        private Label Warning(string text, Color colour, float top, int size = 56)
         {
-            var label = UiKit.Centred(UiKit.Text(text, 56, colour, bold: true));
+            var label = UiKit.Centred(UiKit.Text(text, size, colour, bold: true));
             label.style.position = Position.Absolute;
             label.style.left = label.style.right = 0f;
             label.style.top = top;
@@ -193,6 +196,7 @@ namespace CarRacer.Game.Screens
                 Hide(_wrongWay);
                 Hide(_missile);
                 Hide(_wrecked);
+                Hide(_pit);
                 _canvas.MarkDirtyRepaint();
                 return;
             }
@@ -218,13 +222,17 @@ namespace CarRacer.Game.Screens
 
         /// <summary>
         /// "Wrecked!" with the seconds until the car is mended (design doc §4), or else "Flat tyre!" with the seconds
-        /// until a tyre Nails popped is good again (design doc §8).
+        /// until a tyre Nails popped is good again (design doc §8), or else, in the same place, the pit lane's limit or
+        /// the pit crew's countdown (§13).
         /// </summary>
         private void UpdateWrecked(CarController car)
         {
             string text = car.Damage.Wrecked ? $"Wrecked! {Mathf.CeilToInt(car.Damage.WreckSecondsLeft)}"
                 : car.State.FlatTyre ? $"Flat tyre! {Mathf.CeilToInt(car.State.FlatSecondsLeft)}"
                 : null;
+            string pit = text == null ? car.PitStop.Text : string.Empty;
+            _pit.style.display = pit.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+            Set(_pit, pit);
             if (text == null)
             {
                 Hide(_wrecked);

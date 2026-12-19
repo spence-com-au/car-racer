@@ -140,25 +140,30 @@ namespace CarRacer.Core.Race
         }
 
         /// <summary>
-        /// Only what differs from the default rules: the rules that are off and the silly extras that are on, as
-        /// "Rules: no damage, equal cars. Silly: ramps, gorillas", or nothing.
+        /// Only what differs from the default rules: the rules changed and the silly extras that are on, as "Rules: pit
+        /// stops, no damage, equal cars. Silly: ramps, gorillas", or nothing.
         /// </summary>
         public static string RulesNote(EventRules rules)
         {
-            var off = new List<string>();
+            var changed = new List<string>();
+            if (rules.Pits)
+            {
+                changed.Add("pit stops");
+            }
+
             if (!rules.Damage)
             {
-                off.Add("no damage");
+                changed.Add("no damage");
             }
 
             if (!rules.Items)
             {
-                off.Add("no items");
+                changed.Add("no items");
             }
 
             if (!rules.CarStats)
             {
-                off.Add("equal cars");
+                changed.Add("equal cars");
             }
 
             var silly = new List<string>();
@@ -178,9 +183,9 @@ namespace CarRacer.Core.Race
             }
 
             var notes = new List<string>();
-            if (off.Count > 0)
+            if (changed.Count > 0)
             {
-                notes.Add("Rules: " + string.Join(", ", off));
+                notes.Add("Rules: " + string.Join(", ", changed));
             }
 
             if (silly.Count > 0)

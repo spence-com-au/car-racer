@@ -128,6 +128,22 @@ namespace CarRacer.Core.Tests
             }
         }
 
+        [Theory]
+        [MemberData(nameof(Tracks))]
+        public void GorillasKeepClearOfThePitLane(int track)
+        {
+            var layout = TrackCatalog.Layouts[track];
+            var pit = layout.PitLane;
+            foreach (var gorilla in layout.Gorillas.All)
+            {
+                foreach (var spot in new[] { gorilla.Stand, gorilla.Strike })
+                {
+                    float along = pit.Along(layout.Spline.FindNearestDistance(spot));
+                    Assert.InRange(along, pit.Length + 5f, layout.Spline.Length - 5f);
+                }
+            }
+        }
+
         [Fact]
         public void TheHammerLiftsHoldsThenSlamsDown()
         {

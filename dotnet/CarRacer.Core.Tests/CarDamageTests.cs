@@ -82,6 +82,27 @@ namespace CarRacer.Core.Tests
             Assert.Equal(0f, damage.Value);
         }
 
+        [Fact]
+        public void WithThePitsOpenDamageWaitsForTheCrewAndAWreckIsOnlyPatched()
+        {
+            var damage = new CarDamage { MendsItself = false };
+            damage.Add(0.4f);
+            damage.Tick(100f);
+            Assert.Equal(0.4f, damage.Value, 4);
+
+            damage.Mend(0.15f);
+            Assert.Equal(0.25f, damage.Value, 4);
+            damage.Mend(1f);
+            Assert.Equal(0f, damage.Value);
+            damage.Mend(-1f);
+            Assert.Equal(0f, damage.Value);
+
+            Assert.True(damage.Add(1f));
+            Assert.True(damage.Tick(CarDamage.WreckSeconds + 0.1f), "the wreck still ends");
+            Assert.False(damage.Wrecked);
+            Assert.Equal(CarDamage.WreckPatchedTo, damage.Value, 4);
+        }
+
         [Theory]
         [InlineData(0, false)]
         [InlineData(1, false)]

@@ -744,9 +744,9 @@ namespace CarRacer.Game.Net
         }
 
         /// <summary>
-        /// The rules for the next event (design doc §11, host controls): damage, items and car stats,
-        /// then the silly ones under them, each a toggle, remembered on the host between sessions.
-        /// Battle always has items, so its button says so and can't be changed.
+        /// The rules for the next event (design doc §11, host controls): damage, pit stops, items and car stats, then
+        /// the silly ones under them, each a toggle, remembered on the host between sessions. Battle always has items,
+        /// so its button says so and can't be changed.
         /// </summary>
         private void AddRules(VisualElement panel)
         {
@@ -761,6 +761,8 @@ namespace CarRacer.Game.Net
 
             bool battle = !settings.CupChosen && settings.Mode == GameMode.Battle;
             var damage = UiKit.Button(rules.Damage ? "Damage: on" : "Damage: off", () => Choose(rules.WithDamage(!rules.Damage)));
+            var pits = UiKit.Button(
+                rules.Pits ? "Pit stops: on" : "Pit stops: off", () => Choose(rules.WithPits(!rules.Pits)));
             var items = UiKit.Enabled(UiKit.Button(battle ? "Items: always" : rules.Items ? "Items: on" : "Items: off", () =>
             {
                 if (!battle)
@@ -778,15 +780,18 @@ namespace CarRacer.Game.Net
                 rules.SillyVehicles ? "Vehicles: on" : "Vehicles: off",
                 () => Choose(rules.WithSillyVehicles(!rules.SillyVehicles)));
 
-            // Three to a row in the lobby panel, so smaller text than a full-width button.
-            foreach (var button in new[] { damage, items, stats, ramps, gorillas, vehicles })
+            // Two or three to a row in the lobby panel, so smaller text than a full-width button.
+            foreach (var button in new[] { damage, pits, items, stats, ramps, gorillas, vehicles })
             {
                 button.style.fontSize = Accessibility.Text(21);
                 button.style.paddingLeft = button.style.paddingRight = 6f;
             }
 
-            panel.Add(UiKit.EvenRow(damage, items, stats));
-            panel.Add(UiKit.Hint("Car stats off makes every car drive the same. Damage only counts in races."));
+            panel.Add(UiKit.EvenRow(damage, pits));
+            panel.Add(UiKit.EvenRow(items, stats));
+            panel.Add(UiKit.Hint(
+                "Damage only counts in races. With pit stops on, it only mends in the pit lane, by the start line. "
+                + "Car stats off makes every car drive the same."));
             panel.Add(UiKit.EvenRow(ramps, gorillas, vehicles));
             panel.Add(UiKit.Hint(
                 "Ramps adds jumps and boost pads to race tracks; gorillas beside them smash hammers down on the road. "

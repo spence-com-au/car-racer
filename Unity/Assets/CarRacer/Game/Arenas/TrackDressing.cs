@@ -28,7 +28,11 @@ namespace CarRacer.Game.Arenas
             }
 
             float trees = QualityPresets.For(GraphicsQuality.Current).TreeShare;
-            var placements = TrackScenery.Place(layout.Spline, model => _models.TryGetValue(model, out var m) ? m.Max.X - m.Min.X : 0f, treeShare: trees);
+            var placements = TrackScenery.Place(
+                layout.Spline,
+                model => _models.TryGetValue(model, out var m) ? m.Max.X - m.Min.X : 0f,
+                trees,
+                layout.PitLane);
             foreach (var (colour, mesh) in SceneryMesh.Build(placements, _models, _colours))
             {
                 var piece = new GameObject($"{name} scenery {ColorUtility.ToHtmlStringRGB(ToColour(colour))}");

@@ -281,7 +281,9 @@ rows land on top of each other instead of scrolling.
     to a stop, with "Wrecked! n" on its phone, a bang, and heavy smoke, then after 2 s it is mended where it stands, so
     a wreck costs time, not position. Nothing more lands on a wreck, and a wreck can't use its item (it keeps it for
     later).
-  - **Mending:** after 3 s without a hit, damage mends at 5% a second. A race start or a respawn mends it.
+  - **Mending:** after 3 s without a hit, damage mends at 5% a second. A race start or a respawn mends it. With **pit
+    stops** on (§11, §13) only the pit crew mend it: it doesn't mend by itself, and a wreck comes back patched up to 50%
+    rather than mended.
   - **Showing it:** the top bar shows "Damage n%". Every phone sees smoke from damaged cars (light from 33%, heavy from
     67% or while wrecked), carried in the car state's spare flag bits (`DamageFlags`: `Wrecked`, `SmokeLight`,
     `SmokeHeavy`), so the message keeps its size.
@@ -436,9 +438,9 @@ rows land on top of each other instead of scrolling.
 1. **Start:** the host taps Start. `RaceCountdown` gives a start time 3.5 s ahead in the host's clock: 0.5 s for the
    message to arrive, then the 3-2-1. Each guest converts it with `ClockSync`. Joining closes until the lobby reopens.
 2. **Racing:** each phone's `CheckpointDetector` watches its own car cross the next gate (forwards, between the road
-   edges plus 2 m) and reports it. The host's `RaceTracker` validates the order. A guest's race time is capped at the
-   time that has actually passed on the host. The host broadcasts standings (order, laps, finish positions) twice a
-   second, and announces each finisher.
+   edges plus 2 m, and across the pit lane beside the line) and reports it. The host's `RaceTracker` validates the
+   order. A guest's race time is capped at the time that has actually passed on the host. The host broadcasts standings
+   (order, laps, finish positions) twice a second, and announces each finisher.
 3. **End:** when everyone has finished, or **30 s after the winner**, the host places the rest by race order as DNF and
    sends `RaceResults`.
 4. **Rematch:** the host returns everyone to the same lobby (`ReturnToLobby`). Ready is cleared and joining reopens.
@@ -534,7 +536,11 @@ looks like an item box), **Seeker** (hunts the leader) and **Nails** (a dropped 
   either side of the centre line (its seed varies the wander, so bots don't share a line). It judges the bend over the
   next 10 m plus 1.2 s of travel and slows to keep its cornering under its skill's sideways acceleration. A rival within
   10 m and about 35° of straight ahead gets rammed. Bots make the same `CarInput` a player's controls do, so their cars
-  use the same model and physics.
+  use the same model and physics. With the pits open (§13), a bot with 50% damage or more pits unless it is on its last
+  lap: from 40 m before the entry it slows to the lane's limit and aims 5 m ahead, close enough to follow the mouth
+  round rather than cut across its wall, along a line that eases from 2 m inside the road's edge into the middle of the
+  lane. It lets the crew stop and mend it, then drives out along the lane. Once it has turned in it keeps going through
+  the mouth; one that hasn't by halfway through carries on round.
 - **Difficulty** (`BotSkill`): Very easy, for young children, drives at 60% of top speed, corners at up to 7 m/s²,
   wanders 2.5 m and waits 5 s before using an item; Easy 82%, 10 m/s², 2 m, 2.5 s; Normal 92%, 13 m/s², 1.2 m, 1.2 s;
   Hard 100%, 16 m/s², 0.5 m, 0.4 s. On the sample oval that is about 25.0, 18.7, 16.8 and 15.6 s a lap. `BotDifficulty`
@@ -598,25 +604,26 @@ looks like an item box), **Seeker** (hunts the leader) and **Nails** (a dropped 
      any body, and the colour unless someone else has it, then sends the roster, and every phone swaps that car's body
      where it stands. Not mid-event. The pick is remembered in the garage too.
 4. Host lobby: mode, track/arena (or random), laps, bots and difficulty, and the event's **rules** (`EventRules`,
-   remembered on the host's phone): **Damage**, **Items** and **Car stats**, each on or off. They go out in every
-   countdown (`RaceCountdownMessage.Rules`, a byte where zero means everything on), so each phone plays the event by the
-   same rules: with damage off no car is damaged; with items off boxes vanish for the event and the host grants no
-   claims; with car stats off every car drives like the balanced 3/3/3 and goes back to its body's ratings in the lobby.
-   Battle always has items, so its Items button reads "Items: always". Under them, on a row of their own, are the
-   **silly** rules, each off until the host turns it on: **Ramps** puts jumps and boost pads on the tracks (§13; races
-   only, protocol 30), **Gorillas** puts gorillas beside them that smash hammers down on the road (§13; races only,
-   protocol 31) and **Vehicles** swaps every car for a silly vehicle (every mode but Monster Jam, whose cars are trucks;
-   protocol 33). While the next event has a silly rule on, the lobby has it out too, so everyone can try it before the
-   countdown. During a race the corner shows what's off and what's silly ("Rules: no damage, equal cars. Silly: ramps,
-   gorillas"). **The host decides**, but guests can vote for the track: a "Vote for a track" button steps through the
-   tracks and back to no vote (`VoteTrackMessage`), every lobby shows the count ("Votes: Canyon 2 · Oval 1",
-   `TrackVotes`), and the host gets a "Go with it" button when the most-voted track isn't their pick. A tie never
-   overrides the host's pick. Votes go in the roster (protocol 17) and are cleared when the lobby reopens after an
-   event.
+   remembered on the host's phone): **Damage**, **Pit stops**, **Items** and **Car stats**, each on or off. They go out
+   in every countdown (`RaceCountdownMessage.Rules`, a byte where zero means the default rules), so each phone plays the
+   event by the same rules: with damage off no car is damaged; with pit stops on (off until the host turns them on;
+   races only, protocol 34) the pit lane opens and only its crew mend damage (§4, §13); with items off boxes vanish for
+   the event and the host grants no claims; with car stats off every car drives like the balanced 3/3/3 and goes back to
+   its body's ratings in the lobby. Battle always has items, so its Items button reads "Items: always". Under them, on a
+   row of their own, are the **silly** rules, each off until the host turns it on: **Ramps** puts jumps and boost pads
+   on the tracks (§13; races only, protocol 30), **Gorillas** puts gorillas beside them that smash hammers down on the
+   road (§13; races only, protocol 31) and **Vehicles** swaps every car for a silly vehicle (every mode but Monster Jam,
+   whose cars are trucks; protocol 33). While the next event has pit stops or a silly rule on, the lobby has it out too,
+   so everyone can try it before the countdown. During a race the corner shows what's changed and what's silly ("Rules:
+   pit stops, no damage, equal cars. Silly: ramps, gorillas"). **The host decides**, but guests can vote for the track:
+   a "Vote for a track" button steps through the tracks and back to no vote (`VoteTrackMessage`), every lobby shows the
+   count ("Votes: Canyon 2 · Oval 1", `TrackVotes`), and the host gets a "Go with it" button when the most-voted track
+   isn't their pick. A tie never overrides the host's pick. Votes go in the roster (protocol 17) and are cleared when
+   the lobby reopens after an event.
    - **Tabs** (`SessionOverlay`): the room leader's lobby panel splits these settings over three tabs, so no one page
      carries them all. **Players** lists who is in, then the join address, the next event in a line ("Next: Race, 3
      laps, Canyon Hairpins") and the guests' votes with "Go with it". **Event** has single event or cup, mode, laps,
-     track and bots, and **Rules** the six rules. The tabs stay at the top of the panel and Start at its bottom, so
+     track and bots, and **Rules** the seven rules. The tabs stay at the top of the panel and Start at its bottom, so
      whichever tab is open, Start is in reach and only what's between them scrolls. Guests have no tabs: their lobby
      lists the players, then Ready, the next event and their track vote.
    - **Silly vehicles** (`SillyVehicles`): a golf buggy, an army tank, a semi trailer, a toilet and a bus, each painted
@@ -652,12 +659,12 @@ looks like an item box), **Seeker** (hunts the leader) and **Nails** (a dropped 
 ## 13. Tracks, arenas and art
 
 - **Tracks are data**: `TrackDefinition` holds closed-spline control points with width, banking and elevation, plus
-  checkpoint count and item box rows. Laps belong to the lobby (`LobbySettings`), for a single race or a cup, not the
-  track. The built-in tracks are defined in code (`SampleTracks`) so `dotnet test` can check them; the fields stay
-  `JsonUtility`-friendly for track files later.
-- **Everything else is generated** from it: road and wall meshes (`RoadMeshBuilder`), checkpoint gates, start grid (two
-  staggered columns behind the line), item box positions and the bot racing line (`TrackLayout`). Arenas will work the
-  same way (platform shape + edge type).
+  checkpoint count, item box rows and where the pit lane runs. Laps belong to the lobby (`LobbySettings`), for a single
+  race or a cup, not the track. The built-in tracks are defined in code (`SampleTracks`) so `dotnet test` can check
+  them; the fields stay `JsonUtility`-friendly for track files later.
+- **Everything else is generated** from it: road, wall and pit lane meshes (`RoadMeshBuilder`), checkpoint gates, start
+  grid (two staggered columns behind the line), item box positions and the bot racing line (`TrackLayout`). Arenas will
+  work the same way (platform shape + edge type).
 - Content: **8 tracks** and **3 arenas** (Sumo platform, Battle bowl, Monster Jam stadium):
   - **Pebble Oval** (`oval`, ~390 m): an easy rounded rectangle.
   - **Canyon Hairpins** (`canyon`, ~590 m): a jump over a crest on the opening straight, two hairpins, a chicane and a
@@ -704,8 +711,23 @@ looks like an item box), **Seeker** (hunts the leader) and **Nails** (a dropped 
   step. As with every hit on a car, each phone squashes its own car and the host its bots, and the car state carries it
   to everyone else (`CarStateFlags.Squashed`; the flags grew to 16 bits for it, protocol 31). The gorillas are drawn
   from primitives (`GorillasView`) and collide with nothing.
-- **Track checks** (`TrackCatalogTests`): every track keeps its roads 4 m apart (or 6 m above each other), has no slope
-  over 20% or bend under an 11 m radius, and bots lap it at every difficulty without leaving the road.
+- **Pit lane** (`PitLane`, `PitStop`, the Pit stops rule in §11): every track has one, 6 m wide, on the right of the
+  start straight, from 10–24 m before the line to 20–44 m after it (`TrackDefinition.PitEntry` and `PitExit`; at least
+  34 m long). It leaves the road through a 12 m mouth in the road's wall, opening out on a smooth curve, runs behind the
+  wall (here the pit wall) past a 10 m yellow service box halfway along and comes back through another mouth. Its floor
+  is level across, from the road's edge out, and never below the grass; it is built with the road, with its own outer
+  wall and the back of the pit wall. While the pits are closed, and on every track but the current one, the mouths are
+  walled off by the stretches of the road's wall they leave out. A car is in the lane once its middle is 0.6 m past the
+  road's edge between the mouths, and there it is held to 12 m/s (43 km/h, shown on the HUD), braking as hard as its
+  brakes would if it comes in faster. A damaged car that reaches the box is stopped, its driver losing control until it
+  is let go, and the crew mend it over 1 s plus 3 s for a wreck's worth of damage, steadily as they go, with "Pit stop
+  n" counting down on its phone. It isn't stopped again until it has left the lane. Each phone runs its own car's stop
+  and the host its bots', as for every hit (§2). The start line's gate reaches across the lane, so a car in it still
+  laps; scenery and gorillas keep clear of it, and the gantry spans it too. Bots pit as §9 says.
+- **Track checks** (`TrackCatalogTests`, `PitLaneTests`): every track keeps its roads 4 m apart (or 6 m above each
+  other), has no slope over 20% or bend under an 11 m radius and bots lap it at every difficulty without leaving the
+  road. Every pit lane is level, 10 m clear of the rest of the road and out of reach of anyone on the road. Bots at
+  every difficulty pit in it, are mended and rejoin without leaving it or crossing the pit wall.
 - **Crossovers:** `FindNearestDistance` measures in 3D, so a car under the bridge matches its own road, and checkpoint
   gates only reach 2 m below and 5 m above the road, so a car on the bridge doesn't cross the gate below it.
 - **Art:** CC0 low-poly packs (Kenney Car Kit, Racing Kit) out in the open on a clear afternoon: a real sky and sun,
@@ -723,8 +745,9 @@ looks like an item box), **Seeker** (hunts the leader) and **Nails** (a dropped 
     angles (4× anisotropic), and drawn once a launch, the first time a track screen opens (about 0.15 s on a desktop).
     `RoadMeshBuilder` stretches the road's and walls' texture coordinates by under half a tile a lap, so a lap holds a
     whole number of tiles and they meet at the start line without a seam. The walls cast shadows from both sides, since
-    their meshes face the road only; the road and grass cast none. Arenas, ramps, scenery and items keep flat colours,
-    lit by the same sky.
+    their meshes face the road only; the road and grass cast none. The pit lane is asphalt and barrier too, mapped the
+    same way, with its service box painted flat yellow. Arenas, ramps, scenery and items keep flat colours, lit by the
+    same sky.
   - **Cars** are Kenney's race car (`CarModels`), read from its OBJ in `Resources/Models` by the game itself
     (`ObjModel`, mirroring x for Unity) rather than a model importer, so nothing depends on import settings or the
     pipeline's default shader. The kit's cars share one palette texture; each player's copy has the bodywork's strip of
@@ -732,13 +755,13 @@ looks like an item box), **Seeker** (hunts the leader) and **Nails** (a dropped 
     specular shader that reads gloss from the texture's alpha, so the paint catches the sun and the tyres and trim
     barely do. A car is one mesh and one material, shared by every car of that colour. If the files can't be loaded the
     primitive placeholder is built instead.
-  - **Track scenery** (`TrackScenery`, from the Racing Kit): a gantry over the start line, a metre past each wall; red
-    and green banner towers beside it; up to three grandstands along the start straight, facing the road; and trees (two
-    sizes, 6–9× scale, random turns) tried every 14 m on each side, 6–20 m beyond the wall. Nothing goes within 3 m of
-    any road edge (so not on an oval's infield edge or a figure-eight's crossing), near a raised or sunken stretch, or
-    on another piece, and the placement is the same every time. Pieces are coloured by their OBJ materials and baked
-    into one mesh per colour (`SceneryMesh`), so a track's scenery is a handful of draw calls, with no colliders: it is
-    all behind the walls.
+  - **Track scenery** (`TrackScenery`, from the Racing Kit): a gantry over the start line and the pit lane, a metre past
+    each wall; red and green banner towers beside it; up to three grandstands along the start straight, facing the road;
+    and trees (two sizes, 6–9× scale, random turns) tried every 14 m on each side, 6–20 m beyond the wall. Nothing goes
+    within 3 m of any road edge or the pit lane (so not on an oval's infield edge or a figure-eight's crossing), near a
+    raised or sunken stretch or on another piece, and the placement is the same every time. Pieces are coloured by their
+    OBJ materials and baked into one mesh per colour (`SceneryMesh`), so a track's scenery is a handful of draw calls,
+    with no colliders: it is all behind the walls.
 - **Audio:** CC0 sound effects (Kenney's Impact, Sci-fi and Interface packs, mono 22 kHz in `Resources/Audio`; see
   `docs/credits.md`), a crunch scaled by impact (light, medium or heavy, on the same range as the bump's haptic pulse),
   per-item sounds where each is used, a bang where a Missile ends or a Bomb goes off, a chime on picking up an item, a
@@ -789,17 +812,17 @@ looks like an item box), **Seeker** (hunts the leader) and **Nails** (a dropped 
   for C#, `ruff`, `mdformat`, `shellcheck`, `actionlint`) and `dotnet test` on every push and PR. Unity-only C# (`Game`,
   `Editor`, Unity tests) can't be compiled outside Unity, so it gets only the whitespace check; the analyser and naming
   rules cover `Core` and its tests.
-- **`Build` workflow** (GameCI): Unity tests and a **development APK artifact** on every PR. Needs `UNITY_LICENSE`,
-  `UNITY_EMAIL` and `UNITY_PASSWORD`, and fails without them rather than skipping, since its jobs are required checks
-  and a skipped job would pass one.
+- **`Build` workflow** (GameCI): Unity tests and a **development APK artifact** on every PR that changes `Unity/`,
+  `server/` or the workflow; any other PR skips its jobs. Needs `UNITY_LICENSE`, `UNITY_EMAIL` and `UNITY_PASSWORD`, and
+  fails without them rather than skipping, since its jobs are required checks and a skipped job would pass one.
 - **`Release` workflow:** pushing a `v*` tag (or running it by hand with a version, which tags `master`) builds a
   **release-signed APK** and publishes it to **GitHub Releases** (Obtainium-friendly). Needs the Android keystore
   secrets too. Releases are immutable, so the assets go up to a draft that the workflow publishes last.
-- **Linux server** (§2.3, [`server.md`](server.md)): the `Build` workflow builds the Linux player on every PR and starts
-  it with `-server` for a few seconds to check it hosts; a release adds a tarball to the release and pushes a Docker
-  image to GHCR (`server/Dockerfile`, run with host networking so discovery reaches the LAN). It's the plain Linux
-  player run with `-batchmode -nographics -server`, not Unity's Dedicated Server subtarget, whose editor module the CI
-  images may lack.
+- **Linux server** (§2.3, [`server.md`](server.md)): the `Build` workflow builds the Linux player alongside the APK and
+  starts it with `-server` for a few seconds to check it hosts; a release adds a tarball to the release and pushes a
+  Docker image to GHCR (`server/Dockerfile`, run with host networking so discovery reaches the LAN). It's the plain
+  Linux player run with `-batchmode -nographics -server`, not Unity's Dedicated Server subtarget, whose editor module
+  the CI images may lack.
 - Setup: [`ci-setup.md`](ci-setup.md).
 
 ## 16. Milestones
@@ -828,6 +851,7 @@ looks like an item box), **Seeker** (hunts the leader) and **Nails** (a dropped 
 | **M19: TV viewer**                            | Cast the room to a Chromecast from a Linux server: a 2D broadcast view drawn on the server and streamed with ffmpeg to the Default Media Receiver, a Cast to TV button for the room leader, and optional TV music.                                                                                                    |
 | **M20: Silly settings**                       | Ramps and boost pads on the tracks (protocol 30), gorillas that smash hammers down on the road (protocol 31) and silly vehicles for cars (protocol 33), each silly setting a toggle of its own in the host's rules.                                                                                                   |
 | **M21: Realistic look**                       | Asphalt, grass and painted barrier textures drawn in code in place of flat colours, under a procedural sky with haze and sun shadows by quality level.                                                                                                                                                                |
+| **M22: Pit stops**                            | A pit lane on every track, opened by a Pit stops rule: damage then mends only in the pits, where the crew stop the car and mend it, and bots pit when badly damaged (protocol 34).                                                                                                                                    |
 | Later                                         | A custom Cast receiver drawing the viewer on the TV.                                                                                                                                                                                                                                                                  |
 
 Not planned: internet play, accounts, analytics, host migration, publishing to Google Play (releases go to GitHub

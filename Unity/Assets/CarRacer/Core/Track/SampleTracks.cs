@@ -18,6 +18,8 @@ namespace CarRacer.Core.Track
             CheckpointCount = 8,
             WallHeight = 1.2f,
             ItemBoxRows = new[] { 0.3f, 0.75f },
+            PitEntry = -12f,
+            PitExit = 40f,
             Points = new[]
             {
                 new TrackPoint(0f, 0f, 0f),
@@ -44,6 +46,8 @@ namespace CarRacer.Core.Track
             CheckpointCount = 10,
             WallHeight = 1.2f,
             ItemBoxRows = new[] { 0.35f, 0.7f },
+            PitEntry = -12f,
+            PitExit = 40f,
             Points = new[]
             {
                 new TrackPoint(0f, 0f, 0f),
@@ -79,6 +83,8 @@ namespace CarRacer.Core.Track
             CheckpointCount = 10,
             WallHeight = 1.2f,
             ItemBoxRows = new[] { 0.2f, 0.7f },
+            PitEntry = -24f,
+            PitExit = 20f,
             Points = new[]
             {
                 new TrackPoint(-35f, 0f, -35f),
@@ -108,6 +114,8 @@ namespace CarRacer.Core.Track
             CheckpointCount = 10,
             WallHeight = 1.2f,
             ItemBoxRows = new[] { 0.3f, 0.65f },
+            PitEntry = -12f,
+            PitExit = 44f,
             Points = new[]
             {
                 new TrackPoint(0f, 0f, 0f, 16f),
@@ -138,6 +146,8 @@ namespace CarRacer.Core.Track
             CheckpointCount = 10,
             WallHeight = 1.4f,
             ItemBoxRows = new[] { 0.25f, 0.7f },
+            PitEntry = -12f,
+            PitExit = 40f,
             Points = new[]
             {
                 new TrackPoint(0f, 0f, 0f, 14f),
@@ -170,6 +180,8 @@ namespace CarRacer.Core.Track
             CheckpointCount = 10,
             WallHeight = 1.2f,
             ItemBoxRows = new[] { 0.3f, 0.7f },
+            PitEntry = -10f,
+            PitExit = 40f,
             Points = new[]
             {
                 new TrackPoint(0f, 0f, 0f, 16f),
@@ -202,6 +214,8 @@ namespace CarRacer.Core.Track
             CheckpointCount = 10,
             WallHeight = 1.2f,
             ItemBoxRows = new[] { 0.25f, 0.7f },
+            PitEntry = -10f,
+            PitExit = 44f,
             Points = new[]
             {
                 new TrackPoint(0f, 0f, 0f, 15f),
@@ -232,6 +246,8 @@ namespace CarRacer.Core.Track
             CheckpointCount = 12,
             WallHeight = 1.4f,
             ItemBoxRows = new[] { 0.3f, 0.75f },
+            PitEntry = -10f,
+            PitExit = 40f,
             Points = new[]
             {
                 new TrackPoint(0f, 0f, 0f, 14f),
