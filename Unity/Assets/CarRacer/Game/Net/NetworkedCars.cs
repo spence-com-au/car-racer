@@ -218,7 +218,8 @@ namespace CarRacer.Game.Net
                 }
             }
 
-            _screen.ShowItemButton = _phase == RacePhase.Racing;
+            var race = _session.Race;
+            _screen.ShowItemButton = _phase == RacePhase.Racing && race != null && race.Rules.ItemsIn(race.Mode);
             _screen.ItemButtonLabel = ItemNames.Label(_session.Items.Held);
             if (car != null && _shieldBubble == null)
             {

@@ -361,8 +361,9 @@ rows land on top of each other instead of scrolling.
 - With auto-accelerate off, a **Gas** button joins Drift and Brake on the right. A steering thumb keeps steering until
   it lifts. Any other finger presses whichever button it is over (the nearest, where reaches overlap), so a thumb can
   rock from Brake to Gas; over empty screen it keeps its last button, so slipping off doesn't let go (`TouchControls`).
-- In a race an **Item** button, labelled with the item held, sits above Brake. Only a finger that lands on it uses the
-  item, once per tap; a finger sliding across it never does.
+- In an event with items (`EventRules.ItemsIn`: a race with the Items rule on, or Battle) an **Item** button, labelled
+  with the item held, sits above Brake. Only a finger that lands on it uses the item, once per tap; a finger sliding
+  across it never does. Monster Jam and a race with items off have no Item button.
 - On a track a **Look back** button sits in the top-left corner, below the HUD's text. Like Item, only a finger that
   lands on it presses it, and it holds until that finger lifts.
 - **How to drive:** the first time on the track, a panel of tips (`DrivingTips`) explains steering, braking (or Gas),
@@ -695,18 +696,19 @@ effects look is in §13 Art (**Item effects**).
    event by the same rules: with damage off no car is damaged; with pit stops on (off until the host turns them on;
    races only, protocol 34) the pit lane opens and only its crew mend damage (§4, §13); with items off boxes vanish for
    the event and the host grants no claims; with car stats off every car drives like the balanced 3/3/3 and goes back to
-   its body's ratings in the lobby. Battle always has items, so its Items button reads "Items: always". Under them, on a
-   row of their own, are the **silly** rules, each off until the host turns it on: **Ramps** puts jumps and boost pads
-   on the tracks (§13; races only, protocol 30), **Gorillas** puts gorillas beside them that smash hammers down on the
-   road (§13; races only, protocol 31) and **Vehicles** swaps each car for a silly vehicle unless its player keeps their
-   own (every mode but Monster Jam, whose cars are trucks; protocols 33 and 35). While the next event has pit stops or a
-   silly rule on, the lobby has it out too, so everyone can try it before the countdown. During a race the TV's footer
-   shows what's changed and what's silly ("Rules: pit stops, no damage, equal cars. Silly: ramps, gorillas"); the
-   phones' HUD leaves it out, so it never covers the mini-map. **The host decides**, but guests can vote for the track:
-   a "Vote for a track" button steps through the tracks and back to no vote (`VoteTrackMessage`), every lobby shows the
-   count ("Votes: Canyon 2 · Oval 1", `TrackVotes`), and the host gets a "Go with it" button when the most-voted track
-   isn't their pick. A tie never overrides the host's pick. Votes go in the roster (protocol 17) and are cleared when
-   the lobby reopens after an event.
+   its body's ratings in the lobby. Battle always has items, so its Items button reads "Items: always", and Monster Jam
+   has none, so its lobby leaves the Items button out. Under them, on a row of their own, are the **silly** rules, each
+   off until the host turns it on: **Ramps** puts jumps and boost pads on the tracks (§13; races only, protocol 30),
+   **Gorillas** puts gorillas beside them that smash hammers down on the road (§13; races only, protocol 31) and
+   **Vehicles** swaps each car for a silly vehicle unless its player keeps their own (every mode but Monster Jam, whose
+   cars are trucks; protocols 33 and 35). While the next event has pit stops or a silly rule on, the lobby has it out
+   too, so everyone can try it before the countdown. During a race the TV's footer shows what's changed and what's silly
+   ("Rules: pit stops, no damage, equal cars. Silly: ramps, gorillas"); the phones' HUD leaves it out, so it never
+   covers the mini-map. **The host decides**, but guests can vote for the track: a "Vote for a track" button steps
+   through the tracks and back to no vote (`VoteTrackMessage`), every lobby shows the count ("Votes: Canyon 2 · Oval 1",
+   `TrackVotes`), and the host gets a "Go with it" button when the most-voted track isn't their pick. A tie never
+   overrides the host's pick. Votes go in the roster (protocol 17) and are cleared when the lobby reopens after an
+   event.
    - **Tabs** (`SessionOverlay`): the lobby panel splits these settings over three tabs, so no one page carries them
      all. On the room leader's phone, **Players** lists who is in, then the join address, the next event in a line
      ("Next: Race, 3 laps, Canyon Hairpins") and the guests' votes with "Go with it". **Event** has single event or cup,

@@ -77,6 +77,19 @@ namespace CarRacer.Core.Tests
         }
 
         [Theory]
+        [InlineData(GameMode.Race, true, true)]
+        [InlineData(GameMode.Race, false, false)]
+        [InlineData(GameMode.Battle, true, true)]
+        [InlineData(GameMode.Battle, false, true)]
+        [InlineData(GameMode.Monster, true, false)]
+        [InlineData(GameMode.Monster, false, false)]
+        public void OnlyRacesWithItemsOnAndBattleHaveItems(GameMode mode, bool items, bool expected)
+        {
+            Assert.Equal(expected, EventRules.Default.WithItems(items).ItemsIn(mode));
+            Assert.Equal(mode != GameMode.Monster, EventRules.ModeHasItems(mode));
+        }
+
+        [Theory]
         [InlineData(GameMode.Race, RacePhase.Racing, true, true)]
         [InlineData(GameMode.Race, RacePhase.Racing, false, false)]
         [InlineData(GameMode.Race, RacePhase.Lobby, true, false)]
