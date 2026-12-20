@@ -12,11 +12,12 @@ namespace CarRacer.Core.Race
     /// <summary>How events and their rules read on screen, the same on the phones' lobby and the TV viewer.</summary>
     public static class EventText
     {
-        /// <summary>"Race", "Battle" or "Monster Jam".</summary>
+        /// <summary>"Race", "Battle", "Monster Jam" or "Tag".</summary>
         public static string ModeName(GameMode mode) => mode switch
         {
             GameMode.Battle => "Battle",
             GameMode.Monster => "Monster Jam",
+            GameMode.Tag => "Tag",
             _ => "Race",
         };
 
@@ -61,9 +62,16 @@ namespace CarRacer.Core.Race
             return (phase == RacePhase.Countdown || phase == RacePhase.Racing) && msToGo > -1000 ? "GO!" : null;
         }
 
-        /// <summary>A result's time on the results screen: the race time ("1:23.45"), "DNF", or Monster Jam's points ("37 pts").</summary>
-        public static string ResultDetail(GameMode mode, RaceResultEntry result) =>
-            mode == GameMode.Monster ? result.Points + " pts" : result.DidNotFinish ? "DNF" : RaceFormat.Time(result.RaceTimeMs);
+        /// <summary>
+        /// A result's time on the results screen: the race time ("1:23.45"), "DNF", Monster Jam's points ("37 pts") or
+        /// Tag's time as It ("It 0:42.30").
+        /// </summary>
+        public static string ResultDetail(GameMode mode, RaceResultEntry result) => mode switch
+        {
+            GameMode.Monster => result.Points + " pts",
+            GameMode.Tag => "It " + RaceFormat.Time(result.RaceTimeMs),
+            _ => result.DidNotFinish ? "DNF" : RaceFormat.Time(result.RaceTimeMs),
+        };
 
         /// <summary>How a player reads in the phones' lobby: "host", "bot", "runs the room", "ready" or "not ready".</summary>
         public static string LobbyState(RosterEntry player, byte leaderId)
@@ -85,8 +93,8 @@ namespace CarRacer.Core.Race
         /// The three lines in the corner of the phone's HUD for <paramref name="playerId"/>'s car (design doc §7.0), each
         /// empty while there is nothing to show. In a race, its place (or "Finished 2nd" once home) and its lap; the
         /// third line stays empty, as the mini-map overlaps it, and the rules are left to the lobby and the TV. In
-        /// Monster Jam, its place, its points and the time left. In Battle, its lives or the place it went out in, how
-        /// many cars are left and the time left.
+        /// Monster Jam, its place, its points and the time left. In Tag, its place, its time as It and the time left.
+        /// In Battle, its lives or the place it went out in, how many cars are left and the time left.
         /// <paramref name="lapsCompleted"/> is this car's own count, which is known before the host's standings catch up;
         /// <paramref name="sinceStartMs"/> is the time since the start, negative before it.
         /// </summary>
@@ -116,6 +124,8 @@ namespace CarRacer.Core.Race
                     return (position, $"Lap {lap} / {race.LapCount}", string.Empty);
                 case GameMode.Monster:
                     return (place, index < 0 ? string.Empty : $"{standings.Order[index].Points} pts", timeLeft);
+                case GameMode.Tag:
+                    return (place, index < 0 ? string.Empty : "It " + RaceFormat.Clock(standings.Order[index].ItMs), timeLeft);
                 default:
                     int left = 0;
                     for (int i = 0; i < count; i++)

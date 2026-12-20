@@ -15,7 +15,10 @@ namespace CarRacer.Core.Tests
         [Fact]
         public void NamesModesEventsAndRules()
         {
-            Assert.Equal(new[] { "Race", "Battle", "Monster Jam" }, new[] { GameMode.Race, GameMode.Battle, GameMode.Monster }.Select(EventText.ModeName));
+            Assert.Equal(
+                new[] { "Race", "Battle", "Monster Jam", "Tag" },
+                new[] { GameMode.Race, GameMode.Battle, GameMode.Monster, GameMode.Tag }.Select(EventText.ModeName));
+            Assert.Equal("Tag", EventText.EventName(GameMode.Tag, 3));
             Assert.Equal(new[] { "Very easy", "Easy", "Normal", "Hard" }, LobbySettings.BotDifficulties.Select(EventText.DifficultyName));
             Assert.Equal(TrackCatalog.Layouts[0].Definition.DisplayName, EventText.EventName(GameMode.Race, 99));
             Assert.Equal("Battle", EventText.EventName(GameMode.Battle, 3));
@@ -154,6 +157,21 @@ namespace CarRacer.Core.Tests
             race.Phase = RacePhase.Countdown;
             race.Standings = null;
             Assert.Equal((string.Empty, string.Empty, string.Empty), EventText.PhoneStatus(race, 1, lapsCompleted: 0, sinceStartMs: -2_000));
+        }
+
+        [Fact]
+        public void ATagHudShowsPlaceTimeAsItAndTimeLeft()
+        {
+            var race = new FakeRaceView
+            {
+                Mode = GameMode.Tag,
+                Standings = Order(
+                    new StandingsEntry { PlayerId = 2, Points = StandingsEntry.ItTenths(4_250) },
+                    new StandingsEntry { PlayerId = 1, Points = StandingsEntry.ItTenths(65_999) }),
+            };
+            Assert.Equal(("2nd / 2", "It 1:05", "2:30.00"), EventText.PhoneStatus(race, 1, lapsCompleted: 0, sinceStartMs: 30_000));
+            Assert.Equal(("1st / 2", "It 0:04", "3:00.00"), EventText.PhoneStatus(race, 2, lapsCompleted: 0, sinceStartMs: -500));
+            Assert.Equal("It 1:05.99", EventText.ResultDetail(GameMode.Tag, new RaceResultEntry { RaceTimeMs = 65_999 }));
         }
 
         [Fact]

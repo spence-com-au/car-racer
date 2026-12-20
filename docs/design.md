@@ -406,16 +406,17 @@ rows land on top of each other instead of scrolling.
 
 ## 7. Game modes
 
-| Mode             | Summary                                                                                                     |
-| ---------------- | ----------------------------------------------------------------------------------------------------------- |
-| **Race**         | 3 laps by default. First across the line wins; the rest get a timer, then DNF in current order.             |
-| **Battle**       | Item-based arena mode.                                                                                      |
-| **Monster Jam**  | Everyone drives a monster truck in a stunt stadium; most points for air time and crushes in 2 minutes wins. |
-| **Championship** | A cup of races and arena events with points (§10).                                                          |
-| **Practice**     | Offline: the host code runs alone with bots. Time trials.                                                   |
-| **Demo**         | Offline: bots race each other with nobody driving, one race after another, to show the game off (§7.3).     |
+| Mode             | Summary                                                                                                             |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------- |
+| **Race**         | 3 laps by default. First across the line wins; the rest get a timer, then DNF in current order.                     |
+| **Battle**       | Item-based arena mode.                                                                                              |
+| **Monster Jam**  | Everyone drives a monster truck in a stunt stadium; most points for air time and crushes in 2 minutes wins.         |
+| **Tag**          | One car is It and passes it on by bumping another, round the streets of a city; least time as It in 3 minutes wins. |
+| **Championship** | A cup of races and arena events with points (§10).                                                                  |
+| **Practice**     | Offline: the host code runs alone with bots. Time trials.                                                           |
+| **Demo**         | Offline: bots race each other with nobody driving, one race after another, to show the game off (§7.3).             |
 
-### 7.0 Arena rules (`BattleRules`, `MonsterRules`, `EliminationTracker`, `StuntTracker`, host side)
+### 7.0 Arena rules (`BattleRules`, `MonsterRules`, `TagRules`, `EliminationTracker`, `StuntTracker`, `TagTracker`, host side)
 
 Sumo (a floating platform that shrank until one car was left on it) was dropped: the kids didn't enjoy it. Its
 `GameMode` value, 1, stays unused, and a saved or received 1 is read as a race.
@@ -448,6 +449,40 @@ Sumo (a floating platform that shrank until one car was left on it) was dropped:
     exaggeration. The chase camera stays on, to see the jumps; the mini-map and wrong-way warning are hidden. The HUD
     shows place, points and the time left, a scored stunt pops up ("Big air! +12", "Crush! +25"), and the results show
     points.
+- **Tag:** one car is **It**, and the first touch of any contact between It and another car (a bump, §2.2, whoever did
+  the closing) makes that car It. The event lasts 3 minutes and the least time as It wins; ties keep the order players
+  joined. There are no items, so no Item button (§5).
+  - **Start:** the host draws who starts as It at random, bots included, and puts them on pole (`HostRace`), so every
+    phone knows from the countdown's grid order and the countdown can say "Sam is It!". It starts in the city's plaza
+    and the runners at junctions round its edge, and It is held still for 3 s after GO while they scatter
+    (`TagRules.StartHoldMs`). Time as It counts from when It is let go.
+  - **After a tag** the new It can't tag anyone for 2 s (`TagRules.CooldownMs`), shown as "Tag in 2…1" on its phone and
+    a dimmed beacon, so it can't tag straight back or flick It round a pile-up.
+  - **Speed edge:** while It, a car's top speed and acceleration are 10% more than its own (`TagRules.ItSpeedFactor`),
+    so a chase between equal cars can end.
+  - **Who tags:** either phone of a touch reports it (`TagReportMessage`, reliable; a phone sends only a touch with It
+    as it sees it), and the host its own car's and its bots'. The host's `TagTracker` takes the first report it
+    believes: one of the two cars is It, the host sees them within 6 m, and It is free to tag (let go at the start, and
+    out of its cooldown). A second report of the same touch lands in the cooldown. The host tells everyone
+    (`TaggedMessage`, reliable: the new It, who tagged it and when), and standings and results carry each player's time
+    as It (standings in `Points`, to the tenth of a second; results in `RaceTimeMs`). Protocol 41.
+  - **Too few cars:** with fewer than two cars Tag has nobody to chase, so a host alone with bots off gets bots to 4
+    (`TagRules.BotFill`).
+  - **The city:** a daytime downtown south of the track scene: 3×3 blocks about 30 m square with 14 m streets, about 150
+    m across, the middle block a plaza with a fountain to circle, two 6 m alleys cutting through blocks, buildings of 3
+    to 10 storeys from Kenney's City Kit (Commercial), each block colliding as one box, and the outer street lined with
+    building fronts and an invisible fence as on the tracks.
+  - **In the game:** the chase camera, with Look back. It carries a flashing red-and-blue light bar on its roof and a
+    tall beam that shows over the rooftops, with a siren that fades with distance; with reduced motion they glow
+    steadily. The HUD shows place, time as It and the time left, a city mini-map with It's dot ringed, the edge arrows,
+    and "You're It!" or "Tagged Sam!" for the two cars of a tag (with a thump for the one tagged) and "Sam is It" for
+    everyone else. Bots route along the streets: It chases the runner nearest by road, and a runner cruises until It is
+    within about 40 m, then turns at each junction for the way furthest from It. A dropped or backgrounded player's car
+    is driven by a bot as in any event, still It if it was, and its time as It counts for that player. Tag stays out of
+    the cups, and Car stats and Vehicles apply as in any event. The TV shows the city from above with It ringed, and Tag
+    has its own tune.
+  - **Built so far:** the rules and the referee. The city, the bots, the game, the TV view and the tune are to come
+    (M26); until the city is in the game the lobby doesn't offer Tag.
 - **Placings:** survivors first (most lives first), then everyone else in reverse order of going out, each with the time
   they lasted. An event with one player lasts until they are out.
 - **Start:** cars start evenly round a circle at 70% of the arena's radius, facing the centre.
@@ -1068,6 +1103,7 @@ effects look is in §13 Art (**Item effects**).
 | **M23: Steering**                             | A gauge under the steering thumb and a steering sensitivity setting for the thumb's drag and the tilt.                                                                                                                                                                                                                |
 | **M24: Demo**                                 | A Demo button on the main menu: bots race offline with nobody driving, one race after another on each track in turn, with the camera cutting from car to car.                                                                                                                                                         |
 | **M25: Realistic items**                      | Explosions with fire, smoke, sparks and scorches, finned rockets with flames and trails, a Bomb with a lit fuse, a Shockwave throwing up dust, forked Lightning, an oil puddle with a sheen, real nails, a Shield bubble, boost flames, blasts that fade with range and throw cars up, and oil that makes cars slip.  |
+| **M26: Tag**                                  | A fifth event type: Tag round a city of blocks. The rules and referee (protocol 41), the city and its street meshes, street-routing bots, the city in the scene with a mini-map, the mode in the game (lobby, tag reports, speed edge, beacon and siren, HUD), the TV view and a city tune.                           |
 | Later                                         | A custom Cast receiver drawing the viewer on the TV.                                                                                                                                                                                                                                                                  |
 
 Not planned: internet play, accounts, analytics, host migration, publishing to Google Play (releases go to GitHub

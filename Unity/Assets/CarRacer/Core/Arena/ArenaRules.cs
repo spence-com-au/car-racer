@@ -18,6 +18,9 @@ namespace CarRacer.Core.Arena
 
         /// <summary>Monster trucks in a stunt stadium; the most points for air time and crushes wins (design doc §7.0).</summary>
         Monster = 3,
+
+        /// <summary>One car is It and passes it on by touching another; the least time as It wins (design doc §7.0).</summary>
+        Tag = 4,
     }
 
     /// <summary>The Battle rules (design doc §7): lives, and the time limit after which the most lives wins.</summary>
@@ -30,12 +33,17 @@ namespace CarRacer.Core.Arena
         public const float BowlRadius = 35f;
     }
 
-    /// <summary>The clock of the timed events (Battle and Monster Jam).</summary>
+    /// <summary>The clock of the timed events (Battle, Monster Jam and Tag).</summary>
     public static class EventClock
     {
         /// <summary>The event's time limit, or 0 for one that has none.</summary>
-        public static long TimeLimitMs(GameMode mode) =>
-            mode == GameMode.Battle ? BattleRules.TimeLimitMs : mode == GameMode.Monster ? MonsterRules.TimeLimitMs : 0;
+        public static long TimeLimitMs(GameMode mode) => mode switch
+        {
+            GameMode.Battle => BattleRules.TimeLimitMs,
+            GameMode.Monster => MonsterRules.TimeLimitMs,
+            GameMode.Tag => TagRules.TimeLimitMs,
+            _ => 0,
+        };
 
         /// <summary>The time left <paramref name="sinceStartMs"/> after the start of a timed event, never below 0.</summary>
         public static long TimeLeftMs(GameMode mode, long sinceStartMs) => Math.Max(0, TimeLimitMs(mode) - Math.Max(0, sinceStartMs));

@@ -22,7 +22,7 @@ namespace CarRacer.Core.Race
         RacePhase Phase { get; }
         int LapCount { get; }
 
-        /// <summary>Race, Battle or Monster; set by each countdown.</summary>
+        /// <summary>Race, Battle, Monster or Tag; set by each countdown.</summary>
         GameMode Mode { get; }
 
         /// <summary>Which track a race is on (an index into the game's track list); set by each countdown.</summary>
@@ -43,6 +43,18 @@ namespace CarRacer.Core.Race
         /// <summary>Final results; null until the race ends.</summary>
         RaceResultsMessage Results { get; }
 
+        /// <summary>
+        /// Tag (design doc §7.0): who is It, first from the countdown's grid order (It starts on pole) and then from
+        /// each tag the host announces; <see cref="HostSession.NoPlayer"/> in other events.
+        /// </summary>
+        byte ItId { get; }
+
+        /// <summary>
+        /// Tag: when <see cref="ItId"/> became It, or is let go at the start, in this phone's clock. It can tag from
+        /// then at the start, and <see cref="TagRules.CooldownMs"/> after a tag.
+        /// </summary>
+        long ItSinceLocalMs { get; }
+
         /// <summary>Call every frame.</summary>
         void Tick();
 
@@ -60,6 +72,12 @@ namespace CarRacer.Core.Race
         /// Shield didn't stop it), which costs a life.
         /// </summary>
         void ReportOwnItemHit();
+
+        /// <summary>
+        /// Tag (design doc §7.0): this phone's car first touched <paramref name="otherId"/>'s, for the host to judge as
+        /// a tag. Only a touch with It (as this phone sees it) is sent.
+        /// </summary>
+        void ReportOwnTouch(byte otherId);
     }
 
     /// <summary>
@@ -72,7 +90,9 @@ namespace CarRacer.Core.Race
     /// they are out, their place in <see cref="StandingsEntry.FinishPosition"/>; results carry how
     /// long each lasted as the race time. In Monster Jam it keeps score with a <see cref="StuntTracker"/>
     /// from the stunts each phone reports, standings and results carry the points, and the event
-    /// ends when the time runs out.
+    /// ends when the time runs out. In Tag it draws who starts as It, keeps time with a <see cref="TagTracker"/> from
+    /// the touches each phone reports, announces each tag, standings and results carry time as It, and the event ends
+    /// when the time runs out.
     /// </summary>
     public sealed class HostRace : IRaceView
     {
@@ -92,6 +112,7 @@ namespace CarRacer.Core.Race
         private readonly Func<long> _clockMs;
         private readonly Func<int, float> _fractionToNextCheckpoint;
         private readonly CarPositionLookup _carPositions;
+        private readonly Func<double> _random01;
         private readonly Dictionary<int, string> _names = new Dictionary<int, string>();
         private readonly List<byte> _gridOrder = new List<byte>();
         private long _firstFinishMs = -1;
@@ -99,17 +120,26 @@ namespace CarRacer.Core.Race
 
         /// <param name="checkpointCounts">Each track's checkpoint count, by track index.</param>
         /// <param name="fractionToNextCheckpoint">How far (0..1) a player's car is towards its next checkpoint, from track geometry.</param>
-        /// <param name="carPositions">Where the host sees each car, for Monster Jam's crushes; not needed for races.</param>
-        public HostRace(HostSession session, IReadOnlyList<int> checkpointCounts, Func<long> clockMs, Func<int, float> fractionToNextCheckpoint, CarPositionLookup carPositions = null)
+        /// <param name="carPositions">Where the host sees each car, for Monster Jam's crushes and Tag's tags; not needed for races.</param>
+        /// <param name="random01">A number in [0, 1), to draw who starts as It in Tag; a shared random one by default.</param>
+        public HostRace(
+            HostSession session,
+            IReadOnlyList<int> checkpointCounts,
+            Func<long> clockMs,
+            Func<int, float> fractionToNextCheckpoint,
+            CarPositionLookup carPositions = null,
+            Func<double> random01 = null)
         {
             _session = session;
             _checkpointCounts = checkpointCounts;
             _clockMs = clockMs;
             _fractionToNextCheckpoint = fractionToNextCheckpoint;
             _carPositions = carPositions;
+            _random01 = random01 ?? new Random().NextDouble;
             _session.CheckpointReceived += OnCheckpoint;
             _session.StuntReceived += OnStunt;
             _session.ItemHitTakenReceived += taken => ReportItemHit(taken.PlayerId);
+            _session.TagReportReceived += report => Touch(report.PlayerId, report.OtherId);
         }
 
         public RacePhase Phase { get; private set; } = RacePhase.Lobby;
@@ -136,6 +166,13 @@ namespace CarRacer.Core.Race
         /// <summary>The Monster Jam scorer; null otherwise.</summary>
         public StuntTracker Stunts { get; private set; }
 
+        /// <summary>Tag's referee; null otherwise.</summary>
+        public TagTracker Tags { get; private set; }
+
+        public byte ItId => Tags != null ? (byte)Tags.ItId : HostSession.NoPlayer;
+
+        public long ItSinceLocalMs { get; private set; }
+
         /// <summary>Raised by <see cref="Start"/> as each event's countdown begins.</summary>
         public event Action CountdownStarted;
 
@@ -143,7 +180,8 @@ namespace CarRacer.Core.Race
         /// Starts the countdown for everyone in the roster, after filling the grid with bots. A race
         /// is on track <paramref name="trackIndex"/>. Players start in order of
         /// <paramref name="gridRank"/> by name (lowest on pole; design doc §10's reverse grid), or by
-        /// player id without one. Returns false outside the lobby or for a track that doesn't exist.
+        /// player id without one; in Tag, whoever is drawn to start as It takes pole. Returns false
+        /// outside the lobby or for a track that doesn't exist.
         /// </summary>
         public bool Start(int laps, GameMode mode = GameMode.Race, int trackIndex = 0, Func<string, int> gridRank = null)
         {
@@ -157,7 +195,7 @@ namespace CarRacer.Core.Race
                 return false;
             }
 
-            _session.AddBotsForEvent();
+            _session.AddBotsForEvent(mode);
             var ids = new int[_session.Roster.Count];
             _names.Clear();
             for (int i = 0; i < ids.Length; i++)
@@ -186,8 +224,18 @@ namespace CarRacer.Core.Race
             Tracker = mode == GameMode.Race ? new RaceTracker(_checkpointCounts[trackIndex], laps, ids) : null;
             Arena = mode == GameMode.Battle ? new EliminationTracker(ids, BattleRules.StartingLives) : null;
             Stunts = mode == GameMode.Monster ? new StuntTracker(ids) : null;
+            Tags = null;
+            if (mode == GameMode.Tag)
+            {
+                byte it = _gridOrder[Math.Min((int)(_random01() * _gridOrder.Count), _gridOrder.Count - 1)];
+                _gridOrder.Remove(it);
+                _gridOrder.Insert(0, it);
+                Tags = new TagTracker(ids, it);
+            }
+
             LapCount = laps;
             StartAtLocalMs = _clockMs() + StartLeadMs + CountdownMs;
+            ItSinceLocalMs = StartAtLocalMs + TagRules.StartHoldMs;
             Standings = null;
             Results = null;
             _firstFinishMs = -1;
@@ -216,6 +264,12 @@ namespace CarRacer.Core.Race
             if (Mode == GameMode.Monster)
             {
                 TickMonster(now);
+                return;
+            }
+
+            if (Mode == GameMode.Tag)
+            {
+                TickTag(now);
                 return;
             }
 
@@ -258,6 +312,17 @@ namespace CarRacer.Core.Race
 
         public void ReportOwnItemHit() => ReportItemHit(_session.HostPlayerId);
 
+        public void ReportOwnTouch(byte otherId) => Touch(_session.HostPlayerId, otherId);
+
+        /// <summary>Tag: a bot's car (which the host drives) first touched <paramref name="otherId"/>'s.</summary>
+        public void ReportBotTouch(byte botId, byte otherId)
+        {
+            if (_session.IsBot(botId))
+            {
+                Touch(botId, otherId);
+            }
+        }
+
         /// <summary>Monster Jam: a bot's truck (which the host drives) landed a jump or crushed another truck.</summary>
         public void ReportBotStunt(byte botId, StuntKind kind, long airMs, byte victimId)
         {
@@ -287,6 +352,7 @@ namespace CarRacer.Core.Race
             Phase = RacePhase.Lobby;
             Arena = null;
             Stunts = null;
+            Tags = null;
             _session.EventInProgress = false;
             _session.Broadcast(new ReturnToLobbyMessage(), reliable: true);
             _session.RemoveBots();
@@ -357,6 +423,62 @@ namespace CarRacer.Core.Race
                     Position = (byte)placing.Position,
                     RaceTimeMs = MonsterRules.TimeLimitMs,
                     Points = (ushort)Math.Min(placing.Points, ushort.MaxValue),
+                });
+            }
+
+            Finish(results);
+        }
+
+        /// <summary>
+        /// Tag: <paramref name="reporterId"/>'s phone (or the host, for its own car or a bot) saw its car touch
+        /// <paramref name="otherId"/>'s. A tag if the tracker believes it, where the host sees the two cars.
+        /// </summary>
+        private void Touch(byte reporterId, byte otherId)
+        {
+            if (Phase != RacePhase.Racing || Mode != GameMode.Tag)
+            {
+                return;
+            }
+
+            float distance = float.MaxValue;
+            if (_carPositions != null && _carPositions(reporterId, out Vec3 reporter) && _carPositions(otherId, out Vec3 other))
+            {
+                distance = (reporter - other).Length;
+            }
+
+            long now = _clockMs();
+            byte tagger = (byte)Tags.ItId;
+            if (!Tags.Touch(reporterId, otherId, now - StartAtLocalMs, distance))
+            {
+                return;
+            }
+
+            ItSinceLocalMs = now;
+            _session.Broadcast(new TaggedMessage { ItId = (byte)Tags.ItId, TaggerId = tagger, AtHostMs = now }, reliable: true);
+            SendStandingsNow();
+        }
+
+        private void TickTag(long now)
+        {
+            if (now >= _nextStandingsMs)
+            {
+                SendStandingsNow();
+            }
+
+            if (now - StartAtLocalMs < TagRules.TimeLimitMs)
+            {
+                return;
+            }
+
+            var results = new RaceResultsMessage();
+            foreach (var placing in Tags.Placings(TagRules.TimeLimitMs))
+            {
+                results.Results.Add(new RaceResultEntry
+                {
+                    PlayerId = (byte)placing.PlayerId,
+                    Name = NameOf(placing.PlayerId),
+                    Position = (byte)placing.Position,
+                    RaceTimeMs = placing.ItMs,
                 });
             }
 
@@ -466,6 +588,16 @@ namespace CarRacer.Core.Race
                 return message;
             }
 
+            if (Tags != null)
+            {
+                foreach (var placing in Tags.Placings(Math.Min(_clockMs() - StartAtLocalMs, TagRules.TimeLimitMs)))
+                {
+                    message.Order.Add(new StandingsEntry { PlayerId = (byte)placing.PlayerId, Points = StandingsEntry.ItTenths(placing.ItMs) });
+                }
+
+                return message;
+            }
+
             if (Arena != null)
             {
                 foreach (var placing in Arena.Placings(_clockMs() - StartAtLocalMs))
@@ -518,6 +650,8 @@ namespace CarRacer.Core.Race
         public long StartAtLocalMs { get; private set; }
         public StandingsMessage Standings { get; private set; }
         public RaceResultsMessage Results { get; private set; }
+        public byte ItId { get; private set; } = HostSession.NoPlayer;
+        public long ItSinceLocalMs { get; private set; }
 
         public int GridSlotOf(byte playerId) => RaceGrid.SlotOf(_gridOrder, playerId);
 
@@ -574,6 +708,14 @@ namespace CarRacer.Core.Race
             }
         }
 
+        public void ReportOwnTouch(byte otherId)
+        {
+            if (Phase == RacePhase.Racing && Mode == GameMode.Tag && (ItId == _session.PlayerId || ItId == otherId))
+            {
+                _session.SendToHost(new TagReportMessage { PlayerId = _session.PlayerId, OtherId = otherId }, reliable: true);
+            }
+        }
+
         private void OnMessage(IGameMessage message)
         {
             switch (message)
@@ -587,9 +729,15 @@ namespace CarRacer.Core.Race
                     _gridOrder = countdown.GridOrder;
                     CupStandings = null;
                     StartAtLocalMs = _session.Clock.ToLocalTime(countdown.StartAtHostMs);
+                    ItId = countdown.Mode == GameMode.Tag && _gridOrder.Count > 0 ? _gridOrder[0] : HostSession.NoPlayer;
+                    ItSinceLocalMs = StartAtLocalMs + TagRules.StartHoldMs;
                     Standings = null;
                     Results = null;
                     Tick();
+                    break;
+                case TaggedMessage tagged when Phase == RacePhase.Racing || Phase == RacePhase.Countdown:
+                    ItId = tagged.ItId;
+                    ItSinceLocalMs = _session.Clock.ToLocalTime(tagged.AtHostMs);
                     break;
                 case StandingsMessage standings when Phase == RacePhase.Racing || Phase == RacePhase.Countdown:
                     Standings = standings;
@@ -601,6 +749,7 @@ namespace CarRacer.Core.Race
                 case ReturnToLobbyMessage _:
                     Phase = RacePhase.Lobby;
                     CupStandings = null;
+                    ItId = HostSession.NoPlayer;
                     break;
                 case CupStandingsMessage cup:
                     CupStandings = cup;

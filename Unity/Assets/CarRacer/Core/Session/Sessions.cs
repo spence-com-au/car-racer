@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using CarRacer.Core.Arena;
 using CarRacer.Core.Bots;
 using CarRacer.Core.Net;
 using CarRacer.Core.Race;
@@ -236,6 +237,9 @@ namespace CarRacer.Core.Session
         /// <summary>A joined guest reported a Battle item hit landing on its own car (see <c>HostRace</c>).</summary>
         public event Action<ItemHitTakenMessage> ItemHitTakenReceived;
 
+        /// <summary>A joined guest reported its own car touching another in Tag (see <c>HostRace</c>).</summary>
+        public event Action<TagReportMessage> TagReportReceived;
+
         /// <summary>
         /// A joined guest left (disconnected) between events, with the name they had. Raised before the roster updates.
         /// Mid-event a bot takes their car over instead, marking them <see cref="LobbyPlayer.IsBot"/> (design doc §12).
@@ -260,10 +264,14 @@ namespace CarRacer.Core.Session
 
         public bool IsBot(byte playerId) => Roster.Find(playerId)?.IsBot ?? false;
 
-        /// <summary>Adds bots until there are <see cref="BotFill"/> cars (or the session is full), and tells everyone.</summary>
-        public void AddBotsForEvent()
+        /// <summary>
+        /// Adds bots until there are <see cref="BotFill"/> cars (or the session is full), and tells everyone. Tag needs
+        /// at least two cars, so bots fill one with too few to <see cref="TagRules.LoneBotFill"/>.
+        /// </summary>
+        public void AddBotsForEvent(GameMode mode)
         {
-            int target = Math.Min(BotFill, LobbyRoster.MaxPlayers);
+            int fill = mode == GameMode.Tag ? TagRules.BotFill(BotFill, Roster.Count) : BotFill;
+            int target = Math.Min(fill, LobbyRoster.MaxPlayers);
             bool added = false;
             while (Roster.Count < target && Roster.AddBot() != null)
             {
@@ -435,6 +443,9 @@ namespace CarRacer.Core.Session
                     break;
                 case ItemHitTakenMessage taken when joined && taken.PlayerId == playerId:
                     ItemHitTakenReceived?.Invoke(taken);
+                    break;
+                case TagReportMessage report when joined && report.PlayerId == playerId:
+                    TagReportReceived?.Invoke(report);
                     break;
                 case ControlReturnedMessage echo when joined && echo.PlayerId == playerId:
                     _handingBack.Remove(playerId);
@@ -780,6 +791,7 @@ namespace CarRacer.Core.Session
                 case RaceResultsMessage _:
                 case ReturnToLobbyMessage _:
                 case CupStandingsMessage _:
+                case TaggedMessage _:
                     if (State == GuestState.Joined)
                     {
                         RaceMessageReceived?.Invoke(message);

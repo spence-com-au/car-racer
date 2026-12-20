@@ -231,7 +231,7 @@ namespace CarRacer.Core.Tests
             var settings = LobbySettings.Default;
             settings.Mode = GameMode.Monster;
             Assert.Equal(GameMode.Monster, settings.Clean().Mode);
-            settings.Mode = (GameMode)4;
+            settings.Mode = (GameMode)99;
             Assert.Equal(GameMode.Race, settings.Clean().Mode);
         }
 
