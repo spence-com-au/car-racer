@@ -31,6 +31,7 @@ namespace CarRacer.Game.Arenas
         private static Material _oil;
         private static Material _oilSheen;
         private static Material _bolt;
+        private static Material _shield;
         private static Texture2D _puff;
         private static Texture2D _grass;
         private static Texture2D _clay;
@@ -207,6 +208,25 @@ namespace CarRacer.Game.Arenas
             }
 
             return _bolt;
+        }
+
+        /// <summary>
+        /// A Shield's bubble, glowing by each vertex's colour: <see cref="Glow"/>'s texture read only at its middle, so
+        /// it is the same everywhere.
+        /// </summary>
+        public static Material Shield()
+        {
+            if (_shield == null)
+            {
+                _shield = new Material(Glow())
+                {
+                    name = "Shield",
+                    mainTextureScale = Vector2.zero,
+                    mainTextureOffset = new Vector2(0.5f, 0.5f),
+                };
+            }
+
+            return _shield;
         }
 
         private static Texture2D Puff()

@@ -12,7 +12,7 @@ namespace CarRacer.Tests
 {
     /// <summary>
     /// Explosions burn, smoke and clear, and scorch the ground under them; rockets trail exhaust, and a Bomb's fuse
-    /// burns down; lightning strikes a car from the sky; and oil and nails lie on the ground.
+    /// burns down; lightning strikes a car from the sky; oil and nails lie on the ground; and a Shield is a bubble.
     /// </summary>
     public class ItemEffectTests
     {
@@ -214,6 +214,57 @@ namespace CarRacer.Tests
             particles.BlowTyre(Vector3.zero);
             Assert.Greater(Count("Explosion smoke"), 0);
             yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator AShieldIsABubbleClearWhereItFacesTheCameraAndGlowingAtItsOutlineThatBurstsWhenItGoes()
+        {
+            var eye = new GameObject("Camera") { tag = "MainCamera" };
+            eye.transform.SetParent(_root, false);
+            eye.transform.position = new Vector3(0f, 1f, -10f);
+            eye.AddComponent<Camera>();
+            var car = new GameObject("Car").transform;
+            car.SetParent(_root, false);
+            var bubble = ShieldBubble.Build(car);
+            Assert.IsFalse(bubble.gameObject.activeSelf);
+
+            bubble.Up = true;
+            yield return Seconds(0.3f);
+            var mesh = bubble.GetComponent<MeshFilter>().sharedMesh;
+            var vertices = mesh.vertices;
+            var glows = mesh.colors32;
+
+            // Of the vertices half way up, the one facing the camera and the one at the outline the camera sees.
+            int facing = -1;
+            int outline = -1;
+            float halfWay = ClosestHeight(vertices, mesh.bounds.max.y / 2f);
+            for (int i = 0; i < vertices.Length; i++)
+            {
+                if (Mathf.Abs(vertices[i].y - halfWay) > 1e-4f)
+                {
+                    continue;
+                }
+
+                facing = facing < 0 || vertices[i].z < vertices[facing].z ? i : facing;
+                outline = outline < 0 || vertices[i].x > vertices[outline].x ? i : outline;
+            }
+
+            Assert.Greater(glows[outline].a, 3 * glows[facing].a);
+
+            bubble.Up = false;
+            yield return Seconds(0.4f);
+            Assert.IsFalse(bubble.gameObject.activeSelf);
+        }
+
+        private static float ClosestHeight(Vector3[] vertices, float height)
+        {
+            float closest = vertices[0].y;
+            foreach (var vertex in vertices)
+            {
+                closest = Mathf.Abs(vertex.y - height) < Mathf.Abs(closest - height) ? vertex.y : closest;
+            }
+
+            return closest;
         }
 
         private ParticleSystem System(string name) => _root.Find(name).GetComponent<ParticleSystem>();

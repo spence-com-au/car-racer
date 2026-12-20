@@ -50,7 +50,7 @@ namespace CarRacer.Game.Net
 
         // Monster Jam: when this phone last showed a crush on each victim, so the popup keeps to the host's cooldown.
         private readonly Dictionary<byte, long> _lastCrushPopupMs = new Dictionary<byte, long>();
-        private Transform _shieldRing;
+        private ShieldBubble _shieldBubble;
         private BotCars _botCars;
         private TrackScreen _screen;
         private NetworkSession _session;
@@ -220,12 +220,15 @@ namespace CarRacer.Game.Net
 
             _screen.ShowItemButton = _phase == RacePhase.Racing;
             _screen.ItemButtonLabel = ItemNames.Label(_session.Items.Held);
-            if (car != null && _shieldRing == null)
+            if (car != null && _shieldBubble == null)
             {
-                _shieldRing = ShieldRing.Build(car.transform);
+                _shieldBubble = ShieldBubble.Build(car.transform);
             }
 
-            ShieldRing.Show(_shieldRing, _shield.IsUp);
+            if (_shieldBubble != null)
+            {
+                _shieldBubble.Up = _shield.IsUp;
+            }
         }
 
         /// <summary>Back from the background after a bot drove this phone's car (design doc §12): carry on from where it got to.</summary>

@@ -526,7 +526,7 @@ effects look is in §13 Art (**Item effects**).
   host never answers stops blocking new claims after 1 s. A new race puts every box back and empties every slot.
 - **Boost** adds 12 m/s of top speed for 1.8 s, a little more than a top-tier drift boost, through the same path
   (`CarModel.Boost`). **Shield** lasts 8 s and soaks up the first item hit (`Shield`); other phones see it from the
-  `Shielded` car-state flag, as a cyan ring.
+  `Shielded` car-state flag, as a bubble, and a boost of any kind from the `Boosting` flag, as a flame.
 - **Item hits** (`ItemEffects`, decided in `HostItems`): a **Shockwave** hits every other car within 9 m, pushing it 14
   m/s straight away. An **Oil slick** lands 3 m behind its dropper, is harmless for 0.5 s, lasts 20 s and catches the
   first car on it (its dropper too), then is gone. The host tells everyone with `HazardGone`, and slicks that time out
@@ -897,9 +897,16 @@ effects look is in §13 Art (**Item effects**).
     towards the edge (`SurfaceTextures.OilSheen`) added over it; a car that finds it splashes up black drops. **Nails**
     are 24 steel nails, shank and head, lying on their points and the rims of their heads with a few propped on the
     others, one mesh for them all, from one of four scatters chosen by effect id; a car that finds them bursts a tyre in
-    a puff of pale smoke and shreds of rubber. Both lie on the ground under where they were dropped. Fire, sparks,
-    flames, flashes and bolts are a soft glow (`SurfaceTextures.Glow`) or the smoke's billow drawn with the built-in
-    pipeline's additive particle shader, so they light up what is behind them.
+    a puff of pale smoke and shreds of rubber. Both lie on the ground under where they were dropped. A **Shield**
+    (`ShieldBubble`) is a cyan bubble over the car, 4.2 m across and 1.7 m high, sitting on the ground round it: clear
+    where it faces the camera and glowing where it curves away, as a soap bubble does, so the car shows through and its
+    outline stands out, brightest where it meets the ground and with faint bands rippling up it. Each vertex is lit by
+    how it faces the camera every frame; it swells into place in 0.2 s and bursts outwards and fades in 0.25 s. A car
+    that boosts, with a Boost, a drift or a boost pad, shoots a jet of flame out of its exhaust (`CarExhaust`), blue
+    where it leaves the pipe and orange at its tip, as nitrous burns, popping a ball of flame as it lights; like a
+    rocket's flame, it moves with the car. Fire, sparks, flames, flashes, bolts and the Shield are a soft glow
+    (`SurfaceTextures.Glow`) or the smoke's billow drawn with the built-in pipeline's additive particle shader, so they
+    light up what is behind them.
   - **Cars** are Kenney's race car (`CarModels`), read from its OBJ in `Resources/Models` by the game itself
     (`ObjModel`, mirroring x for Unity) rather than a model importer, so nothing depends on import settings or the
     pipeline's default shader. The kit's cars share one palette texture; each player's copy has the bodywork's strip of
@@ -1022,7 +1029,7 @@ effects look is in §13 Art (**Item effects**).
 | **M22: Pit stops**                            | A pit lane on every track, opened by a Pit stops rule: damage then mends only in the pits, where the crew stop the car and mend it, and bots pit when badly damaged (protocol 34).                                                                                                                                    |
 | **M23: Steering**                             | A gauge under the steering thumb and a steering sensitivity setting for the thumb's drag and the tilt.                                                                                                                                                                                                                |
 | **M24: Demo**                                 | A Demo button on the main menu: bots race offline with nobody driving, one race after another on each track in turn, with the camera cutting from car to car.                                                                                                                                                         |
-| **M25: Realistic items**                      | Explosions with fire, smoke, sparks and scorches, finned rockets with flames and exhaust trails, a Bomb with a burning fuse, a Shockwave that throws up dust, forked Lightning bolts, an oil puddle with a rainbow sheen and real nails.                                                                              |
+| **M25: Realistic items**                      | Explosions with fire, smoke, sparks and scorches, finned rockets with flames and exhaust trails, a Bomb with a burning fuse, a Shockwave that throws up dust, forked Lightning bolts, an oil puddle with a rainbow sheen, real nails, a Shield bubble and boost flames.                                               |
 | Later                                         | A custom Cast receiver drawing the viewer on the TV.                                                                                                                                                                                                                                                                  |
 
 Not planned: internet play, accounts, analytics, host migration, publishing to Google Play (releases go to GitHub
