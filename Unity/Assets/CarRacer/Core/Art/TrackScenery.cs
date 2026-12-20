@@ -5,10 +5,13 @@ using CarRacer.Core.Track;
 
 namespace CarRacer.Core.Art
 {
-    /// <summary>One Racing Kit or Space Kit piece placed in the world.</summary>
+    /// <summary>One Racing Kit or <see cref="SpaceModels"/> piece placed in the world.</summary>
     public struct PropPlacement
     {
-        /// <summary>The model's file in <c>Resources/Models</c>, without <c>.obj.bytes</c>.</summary>
+        /// <summary>
+        /// The model's file in <c>Resources/Models</c>, without <c>.obj.bytes</c>, or one of
+        /// <see cref="SpaceModels.All"/>.
+        /// </summary>
         public string Model;
 
         /// <summary>Where the middle of the model's footprint, at its base, goes.</summary>
@@ -23,10 +26,10 @@ namespace CarRacer.Core.Art
     /// <summary>
     /// Dresses a track with Kenney Racing Kit pieces (design doc §13): a gantry over the start line and the pit lane
     /// beside it, banner towers either side of the gantry, grandstands facing the start straight and trees scattered
-    /// outside the walls. A track in space has no ground for stands and trees: Space Kit meteors float beside it
-    /// instead, above and below the road, and spacecraft hover further out, flying the way the road runs. Nothing goes
-    /// near any part of the road (a figure-eight's crossing, an oval's infield, the pit lane) and nothing overlaps.
-    /// Scenery is for show only, behind the walls.
+    /// outside the walls. A track in space has no ground for stands and trees: asteroids float beside it instead
+    /// (<see cref="SpaceModels"/>), above and below the road, and spacecraft further out fly the way it runs. Nothing
+    /// goes near any part of the road (a figure-eight's crossing, an oval's infield, the pit lane) and nothing
+    /// overlaps. Scenery is for show only, behind the walls.
     /// </summary>
     public static class TrackScenery
     {
@@ -37,20 +40,8 @@ namespace CarRacer.Core.Art
         public const string TowerRed = "bannerTowerRed";
         public const string TowerGreen = "bannerTowerGreen";
 
-        public const string Meteor = "meteorFull";
-        public const string MeteorRound = "meteorFullRound";
-
-        /// <summary>The Space Kit's spacecraft, which face their -z.</summary>
-        public static readonly string[] Spacecraft =
-        {
-            "spaceCraft1", "spaceCraft2", "spaceCraft3", "spaceCraft4", "spaceCraft5", "spaceCraft6",
-        };
-
-        public static readonly string[] Models =
-        {
-            Gantry, StandModel, TreeLarge, TreeSmall, TowerRed, TowerGreen, Meteor, MeteorRound, Spacecraft[0],
-            Spacecraft[1], Spacecraft[2], Spacecraft[3], Spacecraft[4], Spacecraft[5],
-        };
+        /// <summary>The Racing Kit models, read from <c>Resources/Models</c>; space's are made in code.</summary>
+        public static readonly string[] Models = { Gantry, StandModel, TreeLarge, TreeSmall, TowerRed, TowerGreen };
 
         /// <summary>The Racing Kit is built on 1 m tiles; a stand and a tree are scaled up to these sizes.</summary>
         public const float StandScale = 9f;
@@ -76,16 +67,10 @@ namespace CarRacer.Core.Art
         /// <summary>Scenery stays on the flat: none where the road is more than this far above or below the ground.</summary>
         public const float MaxRoadHeight = 1.5f;
 
-        /// <summary>The Space Kit is built on 10 m tiles, so its pieces are scaled down to these sizes.</summary>
-        public const float MeteorMinScale = 0.25f;
+        /// <summary>The asteroids' sizes, from a boulder to a rock 11 m across.</summary>
+        public const float AsteroidMinScale = 0.25f;
 
-        public const float MeteorMaxScale = 1.1f;
-        public const float SpacecraftScale = 0.5f;
-
-        /// <summary>A meteor's footprint radius per unit of its scale, and a spacecraft's at its scale.</summary>
-        public const float MeteorRadiusPerScale = 5.5f;
-
-        public const float SpacecraftRadius = 6f;
+        public const float AsteroidMaxScale = 1.1f;
 
         /// <summary>How far apart spacecraft are tried, along the lap.</summary>
         public const float SpacecraftSpacing = 90f;
@@ -93,7 +78,7 @@ namespace CarRacer.Core.Art
         /// <param name="modelWidth">A model's width (x extent) before scaling, to fit the gantry across the road.</param>
         /// <param name="treeShare">The share of the trees to keep, from 0 to 1 (fewer on Low quality, design doc §14).</param>
         /// <param name="pit">The track's pit lane, kept clear like the road, if it has one.</param>
-        /// <param name="setting">Where the track is: on the grass, or in space, which gets Space Kit pieces.</param>
+        /// <param name="setting">Where the track is: on the grass, or in space, which gets space's pieces.</param>
         public static List<PropPlacement> Place(
             TrackSpline spline,
             Func<string, float> modelWidth,
@@ -174,7 +159,7 @@ namespace CarRacer.Core.Art
         }
 
         /// <summary>
-        /// Meteors tried every <see cref="TreeSpacing"/> along each side, floating up to 22 m below the road and 16 m
+        /// Asteroids tried every <see cref="TreeSpacing"/> along each side, floating up to 22 m below the road and 16 m
         /// above it, the bigger ones further out; and a spacecraft every <see cref="SpacecraftSpacing"/> or so, further
         /// out still and above the road, its nose pointing the way the road runs.
         /// </summary>
@@ -196,11 +181,11 @@ namespace CarRacer.Core.Art
 
                     var s = spline.SampleAtDistance(spline.WrapDistance(d + ((float)random.NextDouble() - 0.5f) * 8f));
                     float far = (float)random.NextDouble();
-                    float scale = MeteorMinScale + far * (MeteorMaxScale - MeteorMinScale);
-                    float radius = scale * MeteorRadiusPerScale;
+                    float scale = AsteroidMinScale + far * (AsteroidMaxScale - AsteroidMinScale);
+                    float radius = scale * SpaceModels.AsteroidRadius;
                     float offset = s.Width / 2f + Clearance + radius + 2f + far * 30f;
                     float height = -22f + (float)random.NextDouble() * 38f;
-                    string model = random.NextDouble() < 0.6 ? Meteor : MeteorRound;
+                    string model = random.NextDouble() < 0.6 ? SpaceModels.Asteroid : SpaceModels.RoundAsteroid;
                     float yaw = (float)random.NextDouble() * 2f * MathF.PI;
                     var spot = s.Position + s.Right.Flattened.Normalized * (side * offset) + Vec3.Up * height;
                     TryFloat(placements, footprints, road, model, spot, yaw, scale, radius);
@@ -212,12 +197,12 @@ namespace CarRacer.Core.Art
             {
                 var s = spline.SampleAtDistance(d);
                 int side = random.NextDouble() < 0.5 ? -1 : 1;
-                float offset = s.Width / 2f + Clearance + SpacecraftRadius + 12f + (float)random.NextDouble() * 25f;
+                float radius = SpaceModels.SpacecraftRadius;
+                float offset = s.Width / 2f + Clearance + radius + 12f + (float)random.NextDouble() * 25f;
                 float height = 6f + (float)random.NextDouble() * 14f;
                 var spot = s.Position + s.Right.Flattened.Normalized * (side * offset) + Vec3.Up * height;
-                string model = Spacecraft[craft % Spacecraft.Length];
-                float yaw = Angles.Heading(s.Forward) + MathF.PI;
-                if (TryFloat(placements, footprints, road, model, spot, yaw, SpacecraftScale, SpacecraftRadius))
+                string model = SpaceModels.Spacecraft[craft % SpaceModels.Spacecraft.Length];
+                if (TryFloat(placements, footprints, road, model, spot, Angles.Heading(s.Forward), 1f, radius))
                 {
                     craft++;
                 }
@@ -225,7 +210,7 @@ namespace CarRacer.Core.Art
         }
 
         /// <summary>
-        /// Keeps an even <paramref name="share"/> of the trees, or of the meteors in space, so a lower quality's are
+        /// Keeps an even <paramref name="share"/> of the trees, or of the asteroids in space, so a lower quality's are
         /// some of the higher one's, in the same spots.
         /// </summary>
         private static List<PropPlacement> KeepShareOfTrees(List<PropPlacement> placements, float share)
@@ -234,7 +219,7 @@ namespace CarRacer.Core.Art
             int tree = 0;
             foreach (var p in placements)
             {
-                if (p.Model == TreeLarge || p.Model == TreeSmall || p.Model == Meteor || p.Model == MeteorRound)
+                if (p.Model is TreeLarge or TreeSmall or SpaceModels.Asteroid or SpaceModels.RoundAsteroid)
                 {
                     // Keeps tree k when the running total of the share passes a whole number.
                     bool keep = (int)MathF.Floor((tree + 1) * share) > (int)MathF.Floor(tree * share);

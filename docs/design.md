@@ -908,11 +908,13 @@ looks like an item box), **Seeker** (hunts the leader) and **Nails** (a dropped 
     within 3 m of any road edge or the pit lane (so not on an oval's infield edge or a figure-eight's crossing), near a
     raised or sunken stretch or on another piece, and the placement is the same every time. Pieces are coloured by their
     OBJ materials and baked into one mesh per colour (`SceneryMesh`), so a track's scenery is a handful of draw calls,
-    with no colliders: it is all behind the walls. In space it is Kenney's Space Kit and floats: the gantry and towers
-    as on Earth, but no grandstands or trees; meteors instead (two shapes, 0.25–1.1× scale, random turns), tried every
-    14 m on each side, from 22 m below the road to 16 m above it and further out the bigger they are, and a spacecraft
-    every 90 m or so, 12–37 m beyond a wall and 6–20 m up, flying the way the road runs. Low quality keeps half the
-    meteors, as it does the trees.
+    with no colliders: it is all behind the walls. In space it floats: the gantry and towers as on Earth, but no
+    grandstands or trees. Asteroids take the trees' place (two shapes, 0.25–1.1× scale, random turns), tried every 14 m
+    on each side, from 22 m below the road to 16 m above it and further out the bigger they are; and a spacecraft every
+    90 m or so, 12–37 m beyond a wall and 6–20 m up, flies the way the road runs. Low quality keeps half the asteroids,
+    as it does the trees. They are modelled in code (`SpaceModels`), flat-shaded like the kits: an icosahedron split
+    into 80 faces with its corners pushed in at random for each asteroid, and a dart, a hauler and a shuttle built from
+    tapered blocks.
 - **Audio:** CC0 sound effects (Kenney's Impact, Sci-fi and Interface packs, mono 22 kHz in `Resources/Audio`; see
   `docs/credits.md`), a crunch scaled by impact (light, medium or heavy, on the same range as the bump's haptic pulse),
   per-item sounds where each is used, a bang where a Missile ends or a Bomb goes off, a chime on picking up an item, a

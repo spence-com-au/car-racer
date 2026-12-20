@@ -17,11 +17,6 @@ And from Kenney's [Racing Kit](https://kenney.nl/assets/racing-kit), also CC0, u
 `overhead`, `grandStand`, `treeLarge`, `treeSmall`, `bannerTowerRed` and `bannerTowerGreen` (each `.obj.bytes` with its
 `.mtl.bytes`, from `Models/OBJ format`).
 
-And from version 1.0 of Kenney's [Space Kit](https://kenney.nl/assets/space-kit) (also on
-[OpenGameArt](https://opengameart.org/sites/default/files/space-kit-1.0.zip)), also CC0, unchanged except for the
-extension: `meteorFull`, `meteorFullRound` and `spaceCraft1` to `spaceCraft6` (each `.obj.bytes` with its `.mtl.bytes`,
-from `Models`).
-
 ## Sound effects
 
 From [Kenney](https://www.kenney.nl), released under [CC0 1.0](http://creativecommons.org/publicdomain/zero/1.0/). They

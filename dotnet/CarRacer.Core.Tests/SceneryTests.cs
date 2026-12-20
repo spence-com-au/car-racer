@@ -22,6 +22,11 @@ namespace CarRacer.Core.Tests
                 models[name] = ObjModel.Parse(File.ReadAllText(ModelFiles.Resolve(name + ".obj.bytes")));
             }
 
+            foreach (string name in SpaceModels.All)
+            {
+                models[name] = SpaceModels.Build(name);
+            }
+
             return models;
         }
 
@@ -39,9 +44,9 @@ namespace CarRacer.Core.Tests
                 layout.Spline, Width, treeShare, pit ? layout.PitLane : null, layout.Definition.Setting);
         }
 
-        /// <summary>The pieces scattered round a track, fewer on Low quality: trees, or meteors in space.</summary>
+        /// <summary>The pieces scattered round a track, fewer on Low quality: trees, or asteroids in space.</summary>
         private static bool Scattered(PropPlacement p) => p.Model is TrackScenery.TreeLarge or TrackScenery.TreeSmall
-            or TrackScenery.Meteor or TrackScenery.MeteorRound;
+            or SpaceModels.Asteroid or SpaceModels.RoundAsteroid;
 
         [Theory]
         [MemberData(nameof(Tracks))]
@@ -110,11 +115,11 @@ namespace CarRacer.Core.Tests
                 case TrackScenery.TowerRed:
                 case TrackScenery.TowerGreen:
                     return TrackScenery.TowerRadius;
-                case TrackScenery.Meteor:
-                case TrackScenery.MeteorRound:
-                    return p.Scale * TrackScenery.MeteorRadiusPerScale;
-                case var model when TrackScenery.Spacecraft.Contains(model):
-                    return TrackScenery.SpacecraftRadius;
+                case SpaceModels.Asteroid:
+                case SpaceModels.RoundAsteroid:
+                    return p.Scale * SpaceModels.AsteroidRadius;
+                case var model when SpaceModels.Spacecraft.Contains(model):
+                    return SpaceModels.SpacecraftRadius;
                 default:
                     return p.Scale * TrackScenery.TreeRadiusPerScale;
             }
@@ -202,32 +207,32 @@ namespace CarRacer.Core.Tests
 
         [Theory]
         [MemberData(nameof(Tracks))]
-        public void InSpaceMeteorsFloatAndSpacecraftFlyTheWayTheRoadRuns(int track)
+        public void InSpaceAsteroidsFloatAndSpacecraftFlyTheWayTheRoadRuns(int track)
         {
             var spline = TrackCatalog.Layouts[track].Spline;
             var placements = Place(track);
             var models = placements.Select(p => p.Model).ToList();
             if (!InSpace(track))
             {
-                Assert.DoesNotContain(models, m => m.StartsWith("meteor") || m.StartsWith("spaceCraft"));
+                Assert.DoesNotContain(models, m => SpaceModels.All.Contains(m));
                 return;
             }
 
             Assert.DoesNotContain(
                 models, m => m is TrackScenery.TreeLarge or TrackScenery.TreeSmall or TrackScenery.StandModel);
-            var meteors = placements.Where(Scattered).ToList();
+            var asteroids = placements.Where(Scattered).ToList();
             float Above(PropPlacement p) =>
                 p.Position.Y - spline.SampleAtDistance(spline.FindNearestDistance(p.Position)).Position.Y;
-            Assert.Contains(meteors, m => Above(m) < -5f);
-            Assert.Contains(meteors, m => Above(m) > 5f);
+            Assert.Contains(asteroids, a => Above(a) < -5f);
+            Assert.Contains(asteroids, a => Above(a) > 5f);
 
-            var craft = placements.Where(p => TrackScenery.Spacecraft.Contains(p.Model)).ToList();
+            var craft = placements.Where(p => SpaceModels.Spacecraft.Contains(p.Model)).ToList();
             Assert.True(craft.Count >= 4, $"{craft.Count} spacecraft");
             var road = Enumerable.Range(0, (int)spline.Length).Select(d => spline.SampleAtDistance(d)).ToList();
             foreach (var p in craft)
             {
-                // A spacecraft's nose is its -z. It flies above a road beside it, though another may pass nearer.
-                var nose = new Vec3(-MathF.Sin(p.Yaw), 0f, -MathF.Cos(p.Yaw));
+                // A spacecraft's nose is its +z. It flies above a road beside it, though another may pass nearer.
+                var nose = new Vec3(MathF.Sin(p.Yaw), 0f, MathF.Cos(p.Yaw));
                 Assert.Contains(road, s => (p.Position - s.Position).Flattened.Length < 50f
                     && Vec3.Dot(nose, s.Forward.Flattened.Normalized) > 0.99f
                     && p.Position.Y - s.Position.Y > 5f);
@@ -250,6 +255,11 @@ namespace CarRacer.Core.Tests
             foreach (string name in TrackScenery.Models)
             {
                 ObjMaterials.Parse(File.ReadAllText(ModelFiles.Resolve(name + ".mtl.bytes")), colours);
+            }
+
+            foreach (var pair in SpaceModels.Colours)
+            {
+                Assert.True(colours.TryAdd(pair.Key, pair.Value), $"{pair.Key} is a Racing Kit material too");
             }
 
             foreach (var model in Models.Values)
