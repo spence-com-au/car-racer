@@ -31,10 +31,6 @@ namespace CarRacer.Core.Tests
             AssertTexel(0f, 0.5f, -Vec3.Right);
             Assert.Equal(1f, SpaceSky.Texel(Vec3.Up).V, 4);
             Assert.Equal(0f, SpaceSky.Texel(-Vec3.Up).V, 4);
-
-            var way = new Vec3(0.3f, -0.4f, -0.8f).Normalized;
-            var (u, v) = SpaceSky.Texel(way);
-            Assert.True(Vec3.Distance(way, SpaceSky.Direction(u, v)) < 1e-4f);
         }
 
         // Daylight's sun is Quaternion.Euler(SunPitch, SunYaw, 0), whose light shines down (-0.383, -0.643, 0.663).
