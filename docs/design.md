@@ -850,10 +850,10 @@ looks like an item box), **Seeker** (hunts the leader) and **Nails** (a dropped 
     automatic stripping keeps the fog the build's scenes use, and its one scene is empty. Out at the space tracks
     (whenever the camera is past `SpaceRules.StartX`) the sky is `SpaceSky`'s instead, on Unity's panoramic skybox:
     black space scattered with about 7,000 stars, evenly over the sky, a band of magenta and teal nebula slanting round
-    the horizon, a banded planet 13° across, lit on the sun's side, its rings crossing in front of it and its shadow
-    across them, and the sun where its light comes from. The panorama is 2048×1024, drawn in code once a launch when a
-    track screen with a camera opens (about 0.5 s on a desktop), with no mipmaps, which would draw a seam where it
-    wraps. The sun is the same, a little whiter; the ambient light a dim violet-blue; and there is no haze.
+    the horizon and a banded planet 13° across, lit on the sun's side, its rings crossing in front of it and its shadow
+    across them. The sun's disc is drawn where its light comes from. The panorama is 2048×1024, drawn in code once a
+    launch when a track screen with a camera opens (about 0.5 s on a desktop), with no mipmaps, which would draw a seam
+    where it wraps. The sun is the same, a little whiter; the ambient light a dim violet-blue; and there is no haze.
     `ProjectConfigurator` keeps both skies' shaders in builds.
   - **Surfaces** (`SurfaceTextures`, `Surfaces`), drawn in code so no image files ship: asphalt as wide as the road,
     repeating every road width, with fine grain over broader blotches, dustier margins and a worn white line about 0.35

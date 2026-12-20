@@ -237,32 +237,28 @@ namespace CarRacer.Core.Art
         }
 
         /// <summary>Adds a piece on the ground at <paramref name="spot"/> unless it would be near the road, on a slope, or on another piece.</summary>
-        private static void TryAdd(List<PropPlacement> placements, List<(Vec3 Centre, float Radius)> footprints, List<TrackSample> road, string model, Vec3 spot, float yaw, float scale, float radius)
+        private static void TryAdd(
+            List<PropPlacement> placements,
+            List<(Vec3 Centre, float Radius)> footprints,
+            List<TrackSample> road,
+            string model,
+            Vec3 spot,
+            float yaw,
+            float scale,
+            float radius)
         {
             var ground = new Vec3(spot.X, 0f, spot.Z);
-            foreach (var s in road)
+            if (!IsClear(footprints, road, ground, radius))
             {
-                float dx = s.Position.X - ground.X;
-                float dz = s.Position.Z - ground.Z;
-                float reach = s.Width / 2f + Clearance + radius;
-                if (dx * dx + dz * dz < reach * reach)
-                {
-                    return;
-                }
-
-                // Near a raised or sunken stretch the flat ground would look wrong.
-                float near = reach + 10f;
-                if (Math.Abs(s.Position.Y) > MaxRoadHeight && dx * dx + dz * dz < near * near)
-                {
-                    return;
-                }
+                return;
             }
 
-            foreach (var (centre, r) in footprints)
+            foreach (var s in road)
             {
-                float dx = centre.X - ground.X;
-                float dz = centre.Z - ground.Z;
-                if (dx * dx + dz * dz < (r + radius) * (r + radius))
+                // Near a raised or sunken stretch the flat ground would look wrong.
+                float near = s.Width / 2f + Clearance + radius + 10f;
+                bool raised = Math.Abs(s.Position.Y) > MaxRoadHeight;
+                if (raised && (s.Position - ground).Flattened.LengthSquared < near * near)
                 {
                     return;
                 }
@@ -276,11 +272,37 @@ namespace CarRacer.Core.Art
         /// Adds a floating piece at <paramref name="spot"/> unless it would be over or near the road, or on another
         /// piece, seen from above; returns whether it went in.
         /// </summary>
-        private static bool TryFloat(List<PropPlacement> placements, List<(Vec3 Centre, float Radius)> footprints, List<TrackSample> road, string model, Vec3 spot, float yaw, float scale, float radius)
+        private static bool TryFloat(
+            List<PropPlacement> placements,
+            List<(Vec3 Centre, float Radius)> footprints,
+            List<TrackSample> road,
+            string model,
+            Vec3 spot,
+            float yaw,
+            float scale,
+            float radius)
+        {
+            if (!IsClear(footprints, road, spot, radius))
+            {
+                return false;
+            }
+
+            footprints.Add((spot, radius));
+            placements.Add(new PropPlacement { Model = model, Position = spot, Yaw = yaw, Scale = scale });
+            return true;
+        }
+
+        /// <summary>
+        /// Whether a piece of <paramref name="radius"/> at <paramref name="spot"/>, seen from above, is
+        /// <see cref="Clearance"/> clear of the road's edge and clear of every other piece.
+        /// </summary>
+        private static bool IsClear(
+            List<(Vec3 Centre, float Radius)> footprints, List<TrackSample> road, Vec3 spot, float radius)
         {
             foreach (var s in road)
             {
-                if (Vec3.WithinFlat(s.Position, spot, s.Width / 2f + Clearance + radius))
+                float reach = s.Width / 2f + Clearance + radius;
+                if ((s.Position - spot).Flattened.LengthSquared < reach * reach)
                 {
                     return false;
                 }
@@ -288,14 +310,12 @@ namespace CarRacer.Core.Art
 
             foreach (var (centre, r) in footprints)
             {
-                if (Vec3.WithinFlat(centre, spot, r + radius))
+                if ((centre - spot).Flattened.LengthSquared < (r + radius) * (r + radius))
                 {
                     return false;
                 }
             }
 
-            footprints.Add((spot, radius));
-            placements.Add(new PropPlacement { Model = model, Position = spot, Yaw = yaw, Scale = scale });
             return true;
         }
     }

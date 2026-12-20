@@ -5,8 +5,8 @@ namespace CarRacer.Core.Art
 {
     /// <summary>
     /// The sky round the space tracks (design doc §13), drawn in code like <see cref="SurfaceTextures"/>: stars, a band
-    /// of nebula slanting round the horizon, a ringed planet lit from one side, and the sun where the sun's light comes
-    /// from. It is a panorama mapped as Unity's panoramic skybox maps one, RGBA bytes with rows from the bottom up:
+    /// of nebula slanting round the horizon, a ringed planet lit from one side and the sun where its light comes from.
+    /// It is a panorama mapped as Unity's panoramic skybox maps one, RGBA bytes with rows from the bottom up:
     /// <see cref="Texel"/> gives where each way out from the middle lands, and <see cref="Direction"/> the reverse.
     /// </summary>
     public static class SpaceSky

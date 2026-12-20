@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using CarRacer.Core.Driving;
 using CarRacer.Core.Numerics;
 using CarRacer.Core.Track;
 using Xunit;
@@ -10,9 +11,9 @@ namespace CarRacer.Core.Tests
     {
         /// <summary>
         /// Gravity on a car in the air: the physics engine's plus the game's extra pull
-        /// (<c>CarController.ExtraGravity</c>).
+        /// (<see cref="CarTuning.ExtraGravity"/>).
         /// </summary>
-        private const float CarGravity = 9.81f + 12f;
+        private const float CarGravity = 9.81f + CarTuning.ExtraGravity;
 
         public static TheoryData<int> Tracks()
         {

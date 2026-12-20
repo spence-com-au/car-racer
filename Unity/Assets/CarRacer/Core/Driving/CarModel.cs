@@ -29,6 +29,11 @@ namespace CarRacer.Core.Driving
         /// <summary>The base tuning's top speed (m/s), which the camera zoom, engine note and wall damage scale to.</summary>
         public const float BaseMaxSpeed = 26f;
 
+        /// <summary>
+        /// Extra downward pull (m/s²) on top of the physics engine's gravity, so a car feels planted and lands quickly.
+        /// </summary>
+        public const float ExtraGravity = 12f;
+
         public float MaxSpeed = BaseMaxSpeed;
         public float MaxReverseSpeed = 8f;
         public float Acceleration = 16f;

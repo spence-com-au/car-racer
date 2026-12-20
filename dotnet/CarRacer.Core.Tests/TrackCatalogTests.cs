@@ -16,10 +16,8 @@ namespace CarRacer.Core.Tests
     {
         private const float Dt = 0.02f;
 
-        /// <summary>
-        /// Gravity on a car on Earth: the physics engine's and <c>CarController.ExtraGravity</c>.
-        /// </summary>
-        private const float CarGravity = 9.81f + 12f;
+        /// <summary>Gravity on a car on Earth: the physics engine's and <see cref="CarTuning.ExtraGravity"/>.</summary>
+        private const float CarGravity = 9.81f + CarTuning.ExtraGravity;
 
         /// <summary>Roads that pass over each other need at least this much vertical clearance.</summary>
         private const float Clearance = 6f;
