@@ -416,14 +416,14 @@ rows land on top of each other instead of scrolling.
 | **Practice**     | Offline: the host code runs alone with bots. Time trials.                                                           |
 | **Demo**         | Offline: bots race each other with nobody driving, one race after another, to show the game off (§7.3).             |
 
-### 7.0 Arena rules (`BattleRules`, `MonsterRules`, `TagRules`, `EliminationTracker`, `StuntTracker`, `TagTracker`, host side)
+### 7.0 Arena rules (host side)
 
 Sumo (a floating platform that shrank until one car was left on it) was dropped: the kids didn't enjoy it. Its
 `GameMode` value, 1, stays unused, and a saved or received 1 is read as a race.
 
-- **Battle:** a walled bowl 35 m in radius. Everyone starts with 3 lives; each item hit that lands (a Shield still soaks
-  one up) costs a life, and bumps cost nothing. The last car with lives left wins; after 3 minutes the most lives wins.
-  Twelve item boxes: eight halfway out and four round the centre.
+- **Battle** (`BattleRules`): a walled bowl 35 m in radius. Everyone starts with 3 lives; each item hit that lands (a
+  Shield still soaks one up) costs a life, and bumps cost nothing. The last car with lives left wins; after 3 minutes
+  the most lives wins. Twelve item boxes: eight halfway out and four round the centre.
 - **Monster Jam:** a walled dirt stadium 45 m in radius with four kicker ramps round a ring halfway out, each facing
   along it, and a spine (two ramps back to back) in the middle (`ArenaLayout.MonsterRamps`). Every car becomes a monster
   truck: its own body raised on wheels 2.2 times the size (`MonsterTruck`, built from the same model, so the paint still
@@ -466,7 +466,7 @@ Sumo (a floating platform that shrank until one car was left on it) was dropped:
     within 6 m, and It is free to tag (let go at the start, and out of its cooldown). A second report of the same touch
     lands in the cooldown. The host tells everyone (`TaggedMessage`, reliable: the new It, who tagged it and when), and
     standings and results carry each player's time as It (standings in `Points`, to the tenth of a second; results in
-    `RaceTimeMs`). Protocol 41.
+    `RaceTimeMs`). Protocol 42.
   - **Too few cars:** with fewer than two cars Tag has nobody to chase, so a host alone with bots off gets bots to 4
     (`TagRules.BotFill`).
   - **The city** (`CityLayout`, generated like the arenas): a daytime downtown south of the track scene: 3×3 blocks 30 m
@@ -491,8 +491,8 @@ Sumo (a floating platform that shrank until one car was left on it) was dropped:
     has its own tune.
   - **Built so far:** the rules and the referee, and the city's layout and ground. The city in the scene, the bots, the
     game, the TV view and the tune are to come (M26); until the city is in the game the lobby doesn't offer Tag.
-- **Placings:** survivors first (most lives first), then everyone else in reverse order of going out, each with the time
-  they lasted. An event with one player lasts until they are out.
+- **Placings** (`EliminationTracker`): survivors first (most lives first), then everyone else in reverse order of going
+  out, each with the time they lasted. An event with one player lasts until they are out.
 - **Start:** cars start evenly round a circle at 70% of the arena's radius, facing the centre.
 - **Referee** (`HostRace` in Battle mode): the countdown carries the mode. The game reports each item hit that lands, a
   spin-out or a flat tyre (`ReportItemHit`), which costs a life, so a hit the Shield soaks up costs nothing. Standings
@@ -1133,7 +1133,7 @@ effects look is in §13 Art (**Item effects**).
 | **M23: Steering**                             | A gauge under the steering thumb and a steering sensitivity setting for the thumb's drag and the tilt.                                                                                                                                                                                                                |
 | **M24: Demo**                                 | A Demo button on the main menu: bots race offline with nobody driving, one race after another on each track in turn, with the camera cutting from car to car.                                                                                                                                                         |
 | **M25: Realistic items**                      | Explosions with fire, smoke, sparks and scorches, finned rockets with flames and trails, a Bomb with a lit fuse, a Shockwave throwing up dust, forked Lightning, an oil puddle with a sheen, real nails, a Shield bubble, boost flames, blasts that fade with range and throw cars up, and oil that makes cars slip.  |
-| **M26: Tag**                                  | A fifth event type: Tag round a city of blocks. The rules and referee (protocol 41), the city and its street meshes, street-routing bots, the city in the scene with a mini-map, the mode in the game (lobby, touches, speed edge, beacon and siren, HUD), the TV view and a city tune.                               |
+| **M26: Tag**                                  | A new event type: Tag round a city of blocks. The rules and referee (protocol 42), the city and its street meshes, street-routing bots, the city in the scene with a mini-map, the mode in the game (lobby, touches, speed edge, beacon and siren, HUD), the TV view and a city tune.                                 |
 | Later                                         | A custom Cast receiver drawing the viewer on the TV.                                                                                                                                                                                                                                                                  |
 
 Not planned: internet play, accounts, analytics, host migration, publishing to Google Play (releases go to GitHub
