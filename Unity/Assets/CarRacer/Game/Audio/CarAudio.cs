@@ -48,7 +48,7 @@ namespace CarRacer.Game.Audio
             _own = own;
 
             _engine = gameObject.AddComponent<AudioSource>();
-            _engine.clip = GameAudio.EngineClip();
+            _engine.clip = GameAudio.Clip(Sfx.Engine);
             _engine.loop = true;
             _engine.playOnAwake = false;
 

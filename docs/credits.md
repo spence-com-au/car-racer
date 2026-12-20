@@ -19,24 +19,45 @@ And from Kenney's [Racing Kit](https://kenney.nl/assets/racing-kit), also CC0, u
 
 ## Sound effects
 
-From [Kenney](https://www.kenney.nl), released under [CC0 1.0](http://creativecommons.org/publicdomain/zero/1.0/). They
-were converted to mono 22 kHz Ogg Vorbis, and some were trimmed and faded.
+All released under [CC0 1.0](http://creativecommons.org/publicdomain/zero/1.0/), from these packs on OpenGameArt:
 
-| File in `Unity/Assets/CarRacer/Resources/Audio` | Source                                                   |
-| ----------------------------------------------- | -------------------------------------------------------- |
-| `crunch_light.ogg`                              | Impact Sounds: `impactMetal_light_000`                   |
-| `crunch_medium.ogg`                             | Impact Sounds: `impactMetal_medium_000`                  |
-| `crunch_heavy.ogg`                              | Impact Sounds: `impactMetal_heavy_000`                   |
-| `boost.ogg`                                     | Sci-fi Sounds: `thrusterFire_000`, first 0.9 s           |
-| `missile.ogg`                                   | Sci-fi Sounds: `laserLarge_000`                          |
-| `bomb_throw.ogg`                                | Sci-fi Sounds: `laserRetro_000`                          |
-| `shockwave.ogg`                                 | Sci-fi Sounds: `lowFrequency_explosion_000`, first 1.2 s |
-| `shield.ogg`                                    | Sci-fi Sounds: `forceField_000`                          |
-| `oil.ogg`                                       | Sci-fi Sounds: `slime_000`                               |
-| `explosion.ogg`                                 | Sci-fi Sounds: `explosionCrunch_000`                     |
-| `item_box.ogg`                                  | Interface Sounds: `confirmation_001`                     |
+- **Kenney:** [Sci-Fi Sounds](https://opengameart.org/content/sci-fi-sounds) and
+  [Interface Sounds](https://opengameart.org/content/interface-sounds).
+- **rubberduck:** [100 CC0 SFX](https://opengameart.org/content/100-cc0-sfx),
+  [100 CC0 SFX #2](https://opengameart.org/content/100-cc0-sfx-2),
+  [75 CC0 breaking / falling / hit sfx](https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx),
+  [40 CC0 water / splash / slime SFX](https://opengameart.org/content/40-cc0-water-splash-slime-sfx),
+  [50 CC0 Sci-Fi SFX](https://opengameart.org/content/50-cc0-sci-fi-sfx) and
+  [25 CC0 bang / firework SFX](https://opengameart.org/content/25-cc0-bang-firework-sfx).
+- **qubodup:** [Crash Collision](https://opengameart.org/content/crash-collision).
+- **artisticdude:** [Swishes Sound Pack](https://opengameart.org/content/swishes-sound-pack).
+- **faxcorp:** [Electricity Game Sound Pack](https://opengameart.org/content/electricity-game-sound-pack).
+- **spring-spring:** [Mechanical Explosion](https://opengameart.org/content/mechanical-explosion).
+- **fun-gi-development:** [Drag Racing SFX](https://opengameart.org/content/drag-racing-sfx).
 
-The engine note is synthesised in code (`Core/Audio/SoundRules.cs`, `EngineTone`).
+Each was converted to mono 44.1 kHz Ogg Vorbis (the engine loop to 16-bit WAV), trimmed to start at its first sound,
+faded out where it was cut short and peak-normalised. Where a clip has two sources they were mixed, starting together
+unless the table says otherwise. A high-pass, where listed, rolls off the bass a phone's speaker can't play
+([design doc](design.md#13-tracks-arenas-and-art), Audio).
+
+| File in `Unity/Assets/CarRacer/Resources/Audio` | Source                                                                                              | Edits                                                                           |
+| ----------------------------------------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `crunch_light.ogg`                              | rubberduck, 75 breaking / falling / hit: `bfh1_metal_hit_04`                                        |                                                                                 |
+| `crunch_medium.ogg`                             | rubberduck, 100 SFX: `slam_03`                                                                      |                                                                                 |
+| `crunch_heavy.ogg`                              | rubberduck, 100 SFX: `metal_08`, with qubodup's Crash Collision at 60%                              | High-pass 120 Hz                                                                |
+| `boost.ogg`                                     | rubberduck, 100 SFX #2: `sfx100v2_air_02`, with Kenney, Sci-Fi: `thrusterFire_000` at 80%           | Thruster: first 1 s                                                             |
+| `item_box.ogg`                                  | Kenney, Interface: `confirmation_001`                                                               |                                                                                 |
+| `missile.ogg`                                   | rubberduck, Sci-Fi: `rocket_01`                                                                     | From 0.25 s; high-pass 120 Hz                                                   |
+| `bomb_throw.ogg`                                | artisticdude, Swishes: `swish-9`                                                                    |                                                                                 |
+| `shockwave.ogg`                                 | Kenney, Sci-Fi: `lowFrequency_explosion_000`, with rubberduck, 100 SFX #2: `sfx100v2_air_01` at 70% | Both first 1.2 s; high-pass 60 Hz                                               |
+| `shield.ogg`                                    | Kenney, Sci-Fi: `forceField_000`                                                                    |                                                                                 |
+| `oil.ogg`                                       | rubberduck, water / splash / slime: `slime_16`                                                      |                                                                                 |
+| `nails.ogg`                                     | rubberduck, 75 breaking / falling / hit: `bfh1_metal_falling_02`                                    |                                                                                 |
+| `fake_box.ogg`                                  | rubberduck, 100 SFX #2: `sfx100v2_wood_hit_02`                                                      |                                                                                 |
+| `lightning.ogg`                                 | faxcorp, Electricity: `hit`, with rubberduck, 100 SFX #2: `sfx100v2_thunder_01` at 60%, 50 ms later | Crack: first 1.2 s; thunder: 2 s from 0.7 s; high-pass 120 Hz                   |
+| `explosion.ogg`                                 | rubberduck, bang / firework: `bang_09`                                                              |                                                                                 |
+| `wreck.ogg`                                     | spring-spring, Mechanical Explosion                                                                 |                                                                                 |
+| `engine.wav`                                    | fun-gi-development, Drag Racing: the steady idle from 57.2 s                                        | A 0.804 s loop, its start crossfaded with what follows its end; high-pass 50 Hz |
 
 ## Music
 

@@ -6,10 +6,9 @@ using UnityEngine;
 namespace CarRacer.Game.Audio
 {
     /// <summary>
-    /// Sound effects (design doc §13): CC0 clips from Kenney in <c>Resources/Audio</c>, played
-    /// where they happen or, for this phone's own car, straight to the speaker; the engine's note
-    /// and the menu ticks made in code (<see cref="EngineTone"/>, <see cref="UiTone"/>); and the
-    /// sound-effects volume, remembered.
+    /// Sound effects (design doc §13): CC0 clips in <c>Resources/Audio</c> (<c>docs/credits.md</c>), played where they
+    /// happen or, for this phone's own car, straight to the speaker; the menu ticks made in code
+    /// (<see cref="UiTone"/>); and the sound-effects volume, remembered.
     /// </summary>
     public static class GameAudio
     {
@@ -17,7 +16,6 @@ namespace CarRacer.Game.Audio
 
         private static readonly Dictionary<Sfx, AudioClip> Clips = new Dictionary<Sfx, AudioClip>();
         private static readonly Dictionary<UiSound, AudioClip> UiClips = new Dictionary<UiSound, AudioClip>();
-        private static AudioClip _engine;
         private static AudioSource _speaker;
         private static int? _volumeStep;
 
@@ -44,19 +42,6 @@ namespace CarRacer.Game.Audio
             }
 
             return clip;
-        }
-
-        /// <summary>The engine's looping note, made once.</summary>
-        public static AudioClip EngineClip()
-        {
-            if (_engine == null)
-            {
-                float[] samples = EngineTone.Loop();
-                _engine = AudioClip.Create("Engine", samples.Length, 1, EngineTone.SampleRate, false);
-                _engine.SetData(samples, 0);
-            }
-
-            return _engine;
         }
 
         /// <summary>Plays a clip in the world at <paramref name="position"/>, quieter the further it is from the camera.</summary>
