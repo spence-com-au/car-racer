@@ -87,8 +87,8 @@ namespace CarRacer.Core.Race
     /// long each lasted as the race time. In Monster Jam it keeps score with a <see cref="StuntTracker"/>
     /// from the stunts each phone reports, standings and results carry the points, and the event
     /// ends when the time runs out. In Tag it draws who starts as It, keeps time with a <see cref="TagTracker"/> from
-    /// the touches each phone reports, announces each tag, standings and results carry time as It, and the event ends
-    /// when the time runs out.
+    /// the touches each phone reports and announces each tag; standings and results carry time as It, and the event
+    /// ends when the time runs out.
     /// </summary>
     public sealed class HostRace : IRaceView
     {

@@ -78,6 +78,7 @@ namespace CarRacer.Core.Tests
             Assert.False(tags.Touch(2, 3, TagRules.StartHoldMs + TagRules.CooldownMs - 1, 1f), "nor anyone else");
             Assert.True(tags.Touch(3, 2, TagRules.StartHoldMs + TagRules.CooldownMs, 1f));
             Assert.Equal(3, tags.ItId);
+            Assert.False(tags.Touch(3, 1, TagRules.TimeLimitMs, 1f), "time is up");
         }
 
         [Fact]
@@ -205,7 +206,10 @@ namespace CarRacer.Core.Tests
             byte second = Runner;
             GuestBumpsHost();
 
+            // A bump that comes in as time runs out, before the tick that ends the event, is no tag.
             _now += TagRules.TimeLimitMs;
+            GuestBumpsHost();
+            Assert.Equal(second, _race.ItId);
             Tick();
             Assert.Equal(RacePhase.Results, _guestRace.Phase);
             var results = _guestRace.Results.Results;

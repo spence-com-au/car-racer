@@ -482,7 +482,7 @@ Sumo (a floating platform that shrank until one car was left on it) was dropped:
     across each of the plaza's corners.
   - **In the game:** the chase camera, with Look back. It carries a flashing red-and-blue light bar on its roof and a
     tall beam that shows over the rooftops, with a siren that fades with distance; with reduced motion they glow
-    steadily. The HUD shows place, time as It and the time left, a city mini-map with It's dot ringed, the edge arrows,
+    steadily. The HUD shows place, time as It and the time left, a city mini-map with It's dot ringed, the edge arrows
     and "You're It!" or "Tagged Sam!" for the two cars of a tag (with a thump for the one tagged) and "Sam is It" for
     everyone else. Bots route along the streets: It chases the runner nearest by road, and a runner cruises until It is
     within about 40 m, then turns at each junction for the way furthest from It. A dropped or backgrounded player's car

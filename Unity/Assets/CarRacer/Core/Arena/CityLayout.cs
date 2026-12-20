@@ -60,10 +60,11 @@ namespace CarRacer.Core.Arena
 
     /// <summary>
     /// Tag's city (design doc §7.0), generated rather than placed by hand (§13): a grid of 3×3 blocks with streets
-    /// between and round them, the middle block a plaza with a fountain, and an alley through each block either side of
-    /// it on the fountain's line. A pavement, kerbed and flush with the street, rings every block, and buildings stand
-    /// on the rest of it; the plaza is paved all over. A fence keeps cars to the outer street, and a row of building
-    /// fronts lines it from outside. Columns run west to east along X and rows south to north along Z, both from 0.
+    /// between and round them, the middle block a plaza with a fountain. An alley runs through each block either side
+    /// of it, on the fountain's line. A pavement, kerbed and flush with the street, rings every block, and buildings
+    /// stand on the rest of it; the plaza is paved all over. A fence keeps cars to the outer street, and a row of
+    /// building fronts lines it from outside. Columns run west to east along X and rows south to north along Z, both
+    /// from 0.
     /// </summary>
     public static class CityLayout
     {
@@ -111,8 +112,8 @@ namespace CarRacer.Core.Arena
         public static readonly IReadOnlyList<GroundRect> Fronts = FrontStrips();
 
         /// <summary>
-        /// The map bots drive by: a node at every <see cref="Junction"/>, at the middle of each street beside the plaza,
-        /// and where each alley meets a street; and the <see cref="Roads"/> between them: the streets, the alleys, and a
+        /// The map bots drive by: a node at every <see cref="Junction"/>, at the middle of each street beside the plaza
+        /// and where each alley meets a street; and the <see cref="Roads"/> between them: the streets, the alleys and a
         /// way across each of the plaza's corners, round the fountain.
         /// </summary>
         public static readonly IReadOnlyList<Vec3> Nodes;

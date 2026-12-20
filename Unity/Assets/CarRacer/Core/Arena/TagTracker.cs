@@ -86,12 +86,12 @@ namespace CarRacer.Core.Arena
         /// <summary>
         /// <paramref name="a"/> and <paramref name="b"/> touched at <paramref name="nowMs"/>, with the host seeing them
         /// <paramref name="distance"/> apart. Returns true if that was a tag, making whichever of them wasn't It the new
-        /// It.
+        /// It. A touch once time is up is no tag, as it would charge the old It past the end.
         /// </summary>
         public bool Touch(int a, int b, long nowMs, float distance)
         {
             if (a == b || !_itMs.ContainsKey(a) || !_itMs.ContainsKey(b) || (a != ItId && b != ItId)
-                || nowMs < CanTagFromMs || distance > TagRules.Reach)
+                || nowMs < CanTagFromMs || nowMs >= TagRules.TimeLimitMs || distance > TagRules.Reach)
             {
                 return false;
             }
