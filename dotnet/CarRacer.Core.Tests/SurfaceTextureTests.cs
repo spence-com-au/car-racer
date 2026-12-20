@@ -59,7 +59,8 @@ namespace CarRacer.Core.Tests
                 Assert.Equal(PanelWidth * PanelHeight * 4, panel.Length);
             }
 
-            foreach (var texture in new[] { Asphalt, Grass, Barrier, Concrete, Dirt, Street, Paving, BowlWall, StadiumWall })
+            var textures = new[] { Asphalt, Grass, Barrier, Concrete, Dirt, Street, Paving, BowlWall, StadiumWall };
+            foreach (var texture in textures)
             {
                 Assert.True(Enumerable.Range(0, texture.Length / 4).All(i => texture[i * 4 + 3] == 255));
             }
@@ -93,7 +94,10 @@ namespace CarRacer.Core.Tests
         {
             AssertSeamless(Asphalt, AsphaltSize, AsphaltSize);
             AssertSeamless(SpaceRoad, AsphaltSize, AsphaltSize);
-            var tiling = new[] { (Grass, GrassSize), (Concrete, FloorSize), (Dirt, FloorSize), (Street, FloorSize), (Paving, FloorSize) };
+            var tiling = new[]
+            {
+                (Grass, GrassSize), (Concrete, FloorSize), (Dirt, FloorSize), (Street, FloorSize), (Paving, FloorSize),
+            };
             foreach (var (texture, size) in tiling)
             {
                 AssertSeamless(texture, size, size);

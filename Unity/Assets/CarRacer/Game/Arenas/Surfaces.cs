@@ -20,7 +20,9 @@ namespace CarRacer.Game.Arenas
 
         private const float GrassTileMetres = 12f;
 
-        /// <summary>How far the city's asphalt reaches before it repeats, and its paving, two slabs either way.</summary>
+        /// <summary>
+        /// How far the city's asphalt reaches before it repeats, and its paving, two slabs either way.
+        /// </summary>
         private const float StreetTileMetres = 6f;
 
         private const float PavingTileMetres = 1.2f;
@@ -117,7 +119,8 @@ namespace CarRacer.Game.Arenas
             TiledEvery(Floor(ref _street, "Street", SurfaceTextures.StreetAsphalt), StreetTileMetres);
 
         /// <summary>A new material of the city's paving, for its ground's metre-mapped pavements, to destroy.</summary>
-        public static Material Paving() => TiledEvery(Floor(ref _paving, "Paving", SurfaceTextures.Paving), PavingTileMetres);
+        public static Material Paving() =>
+            TiledEvery(Floor(ref _paving, "Paving", SurfaceTextures.Paving), PavingTileMetres);
 
         /// <summary>The Battle bowl's padded wall, a panel to each face of a wall segment's cube.</summary>
         public static Material BowlWall() => Panel(ref _bowlWall, "Bowl wall", SurfaceTextures.BowlWall);

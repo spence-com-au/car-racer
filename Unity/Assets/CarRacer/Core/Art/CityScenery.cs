@@ -71,7 +71,8 @@ namespace CarRacer.Core.Art
                 bool south = lot.Middle.Z < CityLayout.Centre.Z;
                 var edge = south ? lot.MinZ : lot.MaxZ;
                 var outward = new Vec3(0f, 0f, south ? -1f : 1f);
-                AddRow(chunk, new Vec3(lot.MinX, 0f, edge), new Vec3(lot.MaxX, 0f, edge), outward, lot.Depth, size, random);
+                var west = new Vec3(lot.MinX, 0f, edge);
+                AddRow(chunk, west, new Vec3(lot.MaxX, 0f, edge), outward, lot.Depth, size, random);
             }
 
             foreach (var strip in CityLayout.Fronts)
@@ -104,15 +105,20 @@ namespace CarRacer.Core.Art
         /// A row along each side of <paramref name="lot"/>, each starting at a corner and stopping a row's depth short
         /// of the next, so the four meet without overlapping round a courtyard.
         /// </summary>
-        private static void AddPinwheel(List<PropPlacement> chunk, GroundRect lot, Func<string, Vec3> size, Random random)
+        private static void AddPinwheel(
+            List<PropPlacement> chunk, GroundRect lot, Func<string, Vec3> size, Random random)
         {
             const float d = BlockRowDepth;
             var south = new Vec3(0f, 0f, -1f);
             var east = new Vec3(1f, 0f, 0f);
-            AddRow(chunk, new Vec3(lot.MinX, 0f, lot.MinZ), new Vec3(lot.MaxX - d, 0f, lot.MinZ), south, d, size, random);
-            AddRow(chunk, new Vec3(lot.MaxX, 0f, lot.MinZ), new Vec3(lot.MaxX, 0f, lot.MaxZ - d), east, d, size, random);
-            AddRow(chunk, new Vec3(lot.MaxX, 0f, lot.MaxZ), new Vec3(lot.MinX + d, 0f, lot.MaxZ), -south, d, size, random);
-            AddRow(chunk, new Vec3(lot.MinX, 0f, lot.MaxZ), new Vec3(lot.MinX, 0f, lot.MinZ + d), -east, d, size, random);
+            var southWest = new Vec3(lot.MinX, 0f, lot.MinZ);
+            var southEast = new Vec3(lot.MaxX, 0f, lot.MinZ);
+            var northEast = new Vec3(lot.MaxX, 0f, lot.MaxZ);
+            var northWest = new Vec3(lot.MinX, 0f, lot.MaxZ);
+            AddRow(chunk, southWest, southEast - east * d, south, d, size, random);
+            AddRow(chunk, southEast, northEast + south * d, east, d, size, random);
+            AddRow(chunk, northEast, northWest + east * d, -south, d, size, random);
+            AddRow(chunk, northWest, southWest - south * d, -east, d, size, random);
         }
 
         /// <summary>
@@ -121,7 +127,13 @@ namespace CarRacer.Core.Art
         /// at random from those that still fit, until none does; what is left of the edge is shared out between them.
         /// </summary>
         private static void AddRow(
-            List<PropPlacement> chunk, Vec3 from, Vec3 to, Vec3 facing, float depth, Func<string, Vec3> size, Random random)
+            List<PropPlacement> chunk,
+            Vec3 from,
+            Vec3 to,
+            Vec3 facing,
+            float depth,
+            Func<string, Vec3> size,
+            Random random)
         {
             float length = (to - from).Length;
             var along = (to - from) / length;
@@ -161,9 +173,16 @@ namespace CarRacer.Core.Art
             }
         }
 
-        /// <summary>Fills <paramref name="fits"/> with those of <paramref name="models"/> that fit in a <paramref name="length"/> of row.</summary>
+        /// <summary>
+        /// Fills <paramref name="fits"/> with those of <paramref name="models"/> that fit in a
+        /// <paramref name="length"/> of row.
+        /// </summary>
         private static void Fitting(
-            string[] models, float length, float depth, Func<string, Vec3> size, List<(string, float, float, float)> fits)
+            string[] models,
+            float length,
+            float depth,
+            Func<string, Vec3> size,
+            List<(string, float, float, float)> fits)
         {
             fits.Clear();
             foreach (string model in models)

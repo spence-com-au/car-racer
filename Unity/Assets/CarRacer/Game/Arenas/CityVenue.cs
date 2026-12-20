@@ -10,12 +10,12 @@ using UnityEngine.Rendering;
 namespace CarRacer.Game.Arenas
 {
     /// <summary>
-    /// Tag's city (design doc §7.0), built from code beside the arenas: its flat ground (<see cref="CityMeshBuilder"/>),
-    /// a barrier round the outer street as round a track, the plaza's fountain and Kenney City Kit buildings
-    /// (<see cref="CityScenery"/>) baked a block, or a stretch of fronts, to a mesh. Cars collide with the ground, the
-    /// barrier, the fountain and each block's lot as a whole, so a gap between two buildings is no way in. It is drawn
-    /// only while <see cref="Show"/> says so; its colliders stay, as another track's do. Unity doesn't free meshes and
-    /// materials made in code with their objects, so it destroys its own.
+    /// Tag's city (design doc §7.0), built from code beside the arenas: its flat ground
+    /// (<see cref="CityMeshBuilder"/>), a barrier round the outer street as round a track, the plaza's fountain and
+    /// Kenney City Kit buildings (<see cref="CityScenery"/>) baked a block, or a stretch of fronts, to a mesh. Cars
+    /// collide with the ground, the barrier, the fountain and each block's lot as a whole, so a gap between two
+    /// buildings is no way in. It is drawn only while <see cref="Show"/> says so; its colliders stay, as another
+    /// track's do. Unity doesn't free meshes and materials made in code with their objects, so it destroys its own.
     /// </summary>
     public sealed class CityVenue : MonoBehaviour
     {
@@ -115,7 +115,8 @@ namespace CarRacer.Game.Arenas
             float radius = CityLayout.FountainRadius;
             var stone = SimpleMaterials.Get(StoneColour);
             Drum("Fountain basin", centre, radius, 0f, BasinHeight, stone);
-            Drum("Fountain water", centre, radius - RimWidth, BasinHeight, WaterDepth, SimpleMaterials.Get(WaterColour));
+            var water = SimpleMaterials.Get(WaterColour);
+            Drum("Fountain water", centre, radius - RimWidth, BasinHeight, WaterDepth, water);
             Drum("Fountain column", centre, 0.45f, BasinHeight, 1.8f, stone);
             Drum("Fountain bowl", centre, 1.5f, BasinHeight + 1.4f, 0.3f, stone);
 
@@ -162,7 +163,11 @@ namespace CarRacer.Game.Arenas
         }
 
         private void Surface(
-            string name, MeshData data, Material material, bool solid, ShadowCastingMode shadows = ShadowCastingMode.Off)
+            string name,
+            MeshData data,
+            Material material,
+            bool solid,
+            ShadowCastingMode shadows = ShadowCastingMode.Off)
         {
             var mesh = Own(data.ToUnityMesh(name));
             var part = new GameObject(name);
@@ -177,7 +182,9 @@ namespace CarRacer.Game.Arenas
             }
         }
 
-        /// <summary>A drawn cylinder, without a collider, standing on <paramref name="bottom"/> above <paramref name="centre"/>.</summary>
+        /// <summary>
+        /// A drawn cylinder, without a collider, standing on <paramref name="bottom"/> above <paramref name="centre"/>.
+        /// </summary>
         private void Drum(string name, Vector3 centre, float radius, float bottom, float height, Material material)
         {
             var part = GameObject.CreatePrimitive(PrimitiveType.Cylinder);

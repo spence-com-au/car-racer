@@ -276,7 +276,9 @@ namespace CarRacer.Core.Art
             });
         }
 
-        /// <summary>The city's streets (design doc §7.0): the road's asphalt, without its edge lines, as a floor's tile.</summary>
+        /// <summary>
+        /// The city's streets (design doc §7.0): the road's asphalt, without its edge lines, as a floor's tile.
+        /// </summary>
         public static byte[] StreetAsphalt()
         {
             return Floor(StreetSeed, (u, v, grain) =>
@@ -286,7 +288,9 @@ namespace CarRacer.Core.Art
             });
         }
 
-        /// <summary>The city's pavements: pale, warm slabs, two by two to a tile, with a dark joint round each.</summary>
+        /// <summary>
+        /// The city's pavements: pale, warm slabs, two by two to a tile, with a dark joint round each.
+        /// </summary>
         public static byte[] Paving()
         {
             const float half = FloorSize / 2f;

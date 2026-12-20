@@ -6,7 +6,9 @@ using UnityEngine;
 
 namespace CarRacer.Tests
 {
-    /// <summary>Tag's city builds from code and the City Kit, hidden until shown, with its lots and barrier solid.</summary>
+    /// <summary>
+    /// Tag's city builds from code and the City Kit, hidden until shown, with its lots and barrier solid.
+    /// </summary>
     public class CityVenueTests
     {
         [Test]
@@ -32,9 +34,11 @@ namespace CarRacer.Tests
                 Assert.AreEqual(CityLayout.Buildings.Count, lots.Count);
 
                 // Standing on the ground, well above a car.
-                Assert.IsTrue(lots.All(lot => lot.size.y > 5f && Mathf.Approximately(lot.transform.position.y, lot.size.y / 2f)));
+                Assert.IsTrue(lots.All(lot =>
+                    lot.size.y > 5f && Mathf.Approximately(lot.transform.position.y, lot.size.y / 2f)));
 
-                Assert.AreEqual(4, city.GetComponentsInChildren<BoxCollider>().Count(c => c.name.StartsWith("City barrier")));
+                Assert.AreEqual(
+                    4, city.GetComponentsInChildren<BoxCollider>().Count(c => c.name.StartsWith("City barrier")));
                 Assert.IsNotNull(city.transform.Find("City streets").GetComponent<MeshCollider>());
                 Assert.IsNull(city.transform.Find("City markings").GetComponent<Collider>());
 
