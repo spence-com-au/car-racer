@@ -70,7 +70,9 @@ namespace CarRacer.Tests
                 missile.MoveTo(new Vector3(step, 0f, 0f), 0.025f);
             }
 
-            yield return null;
+            // Long enough for the flame to have blown some puffs however short the frames, and too short for any
+            // exhaust to have cleared.
+            yield return Seconds(0.2f);
             Assert.Greater(Vector3.Dot(missile.transform.forward, Vector3.right), 0.99f);
 
             // A puff every 0.7 m of the 30 m it flew, and a flame at its tail.
