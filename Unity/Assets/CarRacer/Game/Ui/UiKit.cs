@@ -310,6 +310,34 @@ namespace CarRacer.Game.Ui
             return element;
         }
 
+        /// <summary>A small square of a car's <paramref name="colour"/>, beside its name.</summary>
+        public static VisualElement Dot(Color colour, float size = 18f)
+        {
+            var dot = new VisualElement();
+            dot.style.width = dot.style.height = size;
+            dot.style.flexShrink = 0f;
+            dot.style.backgroundColor = colour;
+            dot.pickingMode = PickingMode.Ignore;
+            Round(dot, size / 4.5f);
+            return dot;
+        }
+
+        /// <summary>
+        /// A line of race results: the car's <paramref name="colour"/>, then <paramref name="text"/> (its place and
+        /// name), then <paramref name="detail"/> (its time or points) at the right.
+        /// </summary>
+        public static VisualElement ResultLine(Color colour, string text, string detail)
+        {
+            var line = Row();
+            line.Add(Dot(colour));
+            line.Add(Space(10f));
+            var name = Text(text, 20, Color.white);
+            name.style.flexGrow = 1f;
+            line.Add(name);
+            line.Add(Text(detail, 20, Color.white));
+            return line;
+        }
+
         public static void Round(VisualElement element, float radius)
         {
             element.style.borderTopLeftRadius = element.style.borderTopRightRadius = radius;

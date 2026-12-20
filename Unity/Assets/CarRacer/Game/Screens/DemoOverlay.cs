@@ -1,0 +1,191 @@
+using CarRacer.Core.Audio;
+using CarRacer.Core.Net;
+using CarRacer.Core.Race;
+using CarRacer.Core.Session;
+using CarRacer.Game.Audio;
+using CarRacer.Game.Driving;
+using CarRacer.Game.Net;
+using CarRacer.Game.Ui;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace CarRacer.Game.Screens
+{
+    /// <summary>
+    /// What the demo shows over the race (design doc §7.3): "Demo" and the race in the top-left corner, the car the
+    /// camera is on with its place and lap in the top right, the 3-2-1-GO, each race's results and a line saying that a
+    /// tap anywhere goes back to the menu, which it does.
+    /// </summary>
+    public sealed class DemoOverlay : MonoBehaviour
+    {
+        private TrackScreen _screen;
+        private DemoReel _reel;
+        private UiRoot _layer;
+        private Label _race;
+        private VisualElement _dot;
+        private Label _watching;
+        private Label _status;
+        private Label _countdown;
+        private VisualElement _results;
+        private RaceResultsMessage _shownResults;
+
+        public void Initialise(TrackScreen screen, DemoReel reel)
+        {
+            _screen = screen;
+            _reel = reel;
+            _layer = UiRoot.Create(transform, "Demo", order: 10);
+            _layer.Restyle += Build;
+
+            // A tap on anything in the layer, the results panel included, bubbles up to here.
+            _layer.Full.RegisterCallback<PointerDownEvent>(_ => Leave());
+
+            Build();
+        }
+
+        private void Build()
+        {
+            _layer.Safe.Clear();
+            _layer.Full.Clear();
+
+            // Under everything else, so a tap on empty screen lands somewhere and leaves too.
+            var backdrop = UiKit.Fill(new VisualElement { name = "backdrop" });
+            backdrop.pickingMode = PickingMode.Position;
+            _layer.Full.Add(backdrop);
+            _layer.Full.Add(_layer.Safe);
+
+            var title = UiKit.Text("Demo", 34, UiKit.Accent, bold: true);
+            Place(title, top: 20f, left: true);
+            _race = UiKit.Text(string.Empty, 22, Color.white);
+            Place(_race, top: 68f, left: true);
+
+            var watching = UiKit.Row();
+            _dot = UiKit.Dot(Color.clear, 22f);
+            watching.Add(_dot);
+            watching.Add(UiKit.Space(12f));
+            _watching = UiKit.Text(string.Empty, 34, Color.white, bold: true);
+            watching.Add(_watching);
+            Place(watching, top: 20f, left: false);
+            _status = UiKit.Text(string.Empty, 26, Color.white);
+            _status.style.unityTextAlign = TextAnchor.UpperRight;
+            Place(_status, top: 68f, left: false);
+
+            _countdown = UiKit.Centred(UiKit.Text(string.Empty, 96, Color.white, bold: true));
+            _countdown.style.position = Position.Absolute;
+            _countdown.style.left = _countdown.style.right = 0f;
+            _countdown.style.top = 200f;
+            _countdown.style.height = 140f;
+            _layer.Full.Add(_countdown);
+
+            _results = UiKit.Row();
+            _results.style.position = Position.Absolute;
+            _results.style.top = 120f;
+            _results.style.left = _results.style.right = 0f;
+            _results.style.justifyContent = Justify.Center;
+            _layer.Safe.Add(_results);
+            _shownResults = null;
+
+            var hint = UiKit.Centred(UiKit.Hint("Tap anywhere to go back to the menu"));
+            hint.style.position = Position.Absolute;
+            hint.style.left = hint.style.right = 0f;
+            hint.style.bottom = 20f;
+            _layer.Safe.Add(hint);
+        }
+
+        /// <summary>
+        /// Puts <paramref name="element"/> in the top-left or top-right corner, <paramref name="top"/> pixels down.
+        /// </summary>
+        private void Place(VisualElement element, float top, bool left)
+        {
+            element.style.position = Position.Absolute;
+            element.style.top = top;
+            if (left)
+            {
+                element.style.left = 24f;
+            }
+            else
+            {
+                element.style.right = 24f;
+            }
+
+            _layer.Safe.Add(element);
+        }
+
+        private static void Leave()
+        {
+            GameAudio.Play(UiSound.Back);
+            Bootstrap.ShowMainMenu();
+        }
+
+        private void Update()
+        {
+            var race = _screen.Session.Race;
+            bool racing = race.Phase == RacePhase.Countdown || race.Phase == RacePhase.Racing;
+            var settings = _screen.Session.Settings;
+            Set(_race, race.Phase == RacePhase.Lobby ? string.Empty : EventText.SettingsSummary(settings));
+
+            long msToGo = race.StartAtLocalMs - NetworkSession.NowMs;
+            string countdown = EventText.Countdown(race.Phase, msToGo);
+            _countdown.style.display = countdown != null ? DisplayStyle.Flex : DisplayStyle.None;
+            Set(_countdown, countdown ?? string.Empty);
+
+            var car = default(RosterEntry);
+            bool watching = racing && _screen.Session.TryFindPlayer(_reel.Watched, out car);
+            _dot.style.display = watching ? DisplayStyle.Flex : DisplayStyle.None;
+            if (watching)
+            {
+                _dot.style.backgroundColor = CarColours.ForIndex(car.ColourIndex);
+                Set(_watching, car.Name);
+
+                // The demo always hosts, so its race's tracker has the lap as it happens, not as last sent.
+                int laps = ((HostRace)race).Tracker.Get(car.PlayerId).LapsCompleted;
+
+                var (place, lap, _) = EventText.PhoneStatus(race, car.PlayerId, laps, -msToGo);
+                Set(_status, place.Length > 0 ? $"{place}    {lap}" : lap);
+            }
+            else
+            {
+                Set(_watching, string.Empty);
+                Set(_status, string.Empty);
+            }
+
+            ShowResults(race);
+        }
+
+        /// <summary>The race's results while they are up, built once for each race.</summary>
+        private void ShowResults(IRaceView race)
+        {
+            var results = race.Phase == RacePhase.Results ? race.Results : null;
+            if (results == _shownResults)
+            {
+                return;
+            }
+
+            _shownResults = results;
+            _results.Clear();
+            if (results == null)
+            {
+                return;
+            }
+
+            var panel = UiKit.Panel(560f);
+            panel.Add(UiKit.Heading("Results"));
+            foreach (var result in results.Results)
+            {
+                bool stillHere = _screen.Session.TryFindPlayer(result.PlayerId, out var car);
+                var colour = CarColours.ForIndex(stillHere ? car.ColourIndex : result.PlayerId);
+                string text = $"{RaceFormat.Ordinal(result.Position)}  {result.Name}";
+                panel.Add(UiKit.ResultLine(colour, text, EventText.ResultDetail(race.Mode, result)));
+            }
+
+            _results.Add(panel);
+        }
+
+        private static void Set(Label label, string text)
+        {
+            if (label.text != text)
+            {
+                label.text = text;
+            }
+        }
+    }
+}

@@ -109,14 +109,18 @@ namespace CarRacer.Game.Net
             _session.CreateRace(checkpointCounts, FractionToNextCheckpoint, boxes, TryGetCarPosition);
             gameObject.AddComponent<ItemBoxes>().Initialise(_session.Items);
             gameObject.AddComponent<ItemEffectViews>().Initialise(_session.Items);
+
+            // The demo runs its own races (design doc §7.3), and mustn't save its settings over the ones this phone
+            // hosts with.
             HostLobby host = null;
-            if (session.IsHost)
+            if (session.IsHost && !session.IsDemo)
             {
                 host = gameObject.AddComponent<HostLobby>();
                 host.Initialise(session);
             }
 
-            // A dedicated host (a server, design doc §2.3) has nobody looking at it.
+            // A host with no player of its own has no lobby to show: a server (design doc §2.3) has nobody looking at
+            // it, and the demo draws its own overlay.
             if (!session.IsDedicated)
             {
                 gameObject.AddComponent<SessionOverlay>().Initialise(session, this, host);

@@ -413,6 +413,7 @@ rows land on top of each other instead of scrolling.
 | **Monster Jam**     | Everyone drives a monster truck in a stunt stadium; most points for air time and crushes in 2 minutes wins. |
 | **Championship**    | A cup of races and arena events with points (§10).                                                          |
 | **Practice**        | Offline: the host code runs alone with bots. Time trials.                                                   |
+| **Demo**            | Offline: bots race each other with nobody driving, one race after another, to show the game off (§7.3).     |
 
 ### 7.0 Arena rules (`SumoRules`, `BattleRules`, `MonsterRules`, `EliminationTracker`, `StuntTracker`, host side)
 
@@ -486,6 +487,24 @@ rows land on top of each other instead of scrolling.
 3. **End:** when everyone has finished, or **30 s after the winner**, the host places the rest by race order as DNF and
    sends `RaceResults`.
 4. **Rematch:** the host returns everyone to the same lobby (`ReturnToLobby`). Ready is cleared and joining reopens.
+
+### 7.3 Demo (`DemoReel`, `DemoDirector`, `DemoOverlay`)
+
+The main menu's **Demo** button, beside Practice, watches bots race with nobody driving: to show the game to someone, or
+to leave running on a phone on a stand.
+
+- **Offline host.** It runs the host code with no player of its own, as a server does (§2.3), but starts no network and
+  announces nothing (`NetworkSession.StartDemo`), so nobody can find or join it. The races are ordinary hosted races, so
+  the bots, items, bumps, damage and results are the game's own. It has no lobby: `DemoReel` (Core) stands in for
+  `HostLobbyRules`, so nothing it sets is saved over the settings this phone hosts with.
+- **The races.** Each is 2 laps by the default rules, with the grid full of six Hard bots, who race closest. The first
+  is on a track picked at random and each after it on the next track along, going round them all. A race starts as soon
+  as the last one's results have been up for 6 s.
+- **The camera** is the chase camera on one car, from the pole sitter at the start, and every 8 s cuts to the car behind
+  it in the race order, back to the leader after the last.
+- **On screen** (`DemoOverlay`): "Demo" and the race ("Race, 2 laps, Canyon Hairpins") in the top-left corner, the
+  watched car's colour and name with its place and lap in the top right, the 3-2-1-GO and each race's results. There are
+  no controls, driving HUD or tips. A tap anywhere goes back to the menu, as a line at the bottom says.
 
 ## 8. Items
 
@@ -632,9 +651,9 @@ looks like an item box), **Seeker** (hunts the leader) and **Nails** (a dropped 
 ## 11. Lobby and identity
 
 1. First launch: choose a display name (stored on the device; no accounts).
-2. Menu: **Host Game**, **Join Game** (discovered list + join by IP/QR), **Practice**, **Garage**, **Settings**. Built
-   (`MainMenu`): name entry on first launch, Host, Join (game cards + join by IP) and Practice (a free drive), joining
-   from the host's QR code, Garage and Settings.
+2. Menu: **Host Game**, **Join Game** (discovered list + join by IP/QR), **Practice**, **Demo**, **Garage**,
+   **Settings**. Built (`MainMenu`): name entry on first launch, Host, Join (game cards + join by IP), Practice (a free
+   drive) and Demo (bots racing, §7.3), joining from the host's QR code, Garage and Settings.
    - **Settings** gathers sound and music volume, graphics quality, the performance readout, haptics, auto-accelerate,
      tilt steering and steering sensitivity on one page, with an Accessibility page beside it (§5); each choice is
      remembered as soon as it changes. Haptics and auto-accelerate can also be switched while driving.
@@ -966,6 +985,7 @@ looks like an item box), **Seeker** (hunts the leader) and **Nails** (a dropped 
 | **M21: Realistic look**                       | Asphalt, grass and painted barrier textures drawn in code in place of flat colours, under a procedural sky with haze and sun shadows by quality level. Then the arenas' clay, concrete and dirt floors and padded walls, grass out to the haze, skid marks, the move to the Universal Render Pipeline and soft smoke. |
 | **M22: Pit stops**                            | A pit lane on every track, opened by a Pit stops rule: damage then mends only in the pits, where the crew stop the car and mend it, and bots pit when badly damaged (protocol 34).                                                                                                                                    |
 | **M23: Steering**                             | A gauge under the steering thumb and a steering sensitivity setting for the thumb's drag and the tilt.                                                                                                                                                                                                                |
+| **M24: Demo**                                 | A Demo button on the main menu: bots race offline with nobody driving, one race after another on each track in turn, with the camera cutting from car to car.                                                                                                                                                         |
 | Later                                         | A custom Cast receiver drawing the viewer on the TV.                                                                                                                                                                                                                                                                  |
 
 Not planned: internet play, accounts, analytics, host migration, publishing to Google Play (releases go to GitHub

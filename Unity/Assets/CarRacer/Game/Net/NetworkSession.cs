@@ -46,8 +46,13 @@ namespace CarRacer.Game.Net
 
         public bool IsHost { get; private set; }
 
-        /// <summary>True on a dedicated host (a server, design doc §2.3): hosting with no player, car or screens of its own.</summary>
+        /// <summary>
+        /// True on a host with no player or car of its own: a server (design doc §2.3), or the demo (§7.3).
+        /// </summary>
         public bool IsDedicated => IsHost && HostSide.IsDedicated;
+
+        /// <summary>True for the demo (design doc §7.3): an offline host whose every car is a bot.</summary>
+        public bool IsDemo { get; private set; }
 
         public HostSession HostSide { get; private set; }
         public GuestSession GuestSide { get; private set; }
@@ -107,6 +112,24 @@ namespace CarRacer.Game.Net
         /// built once per roster change; a new list means the roster changed.
         /// </summary>
         public IReadOnlyList<RosterEntry> Players => IsHost ? HostSide.RosterMessage().Players : GuestSide.Roster.Players;
+
+        /// <summary>
+        /// Finds <paramref name="playerId"/> in <see cref="Players"/>; false if they aren't (or are no longer) in it.
+        /// </summary>
+        public bool TryFindPlayer(byte playerId, out RosterEntry player)
+        {
+            foreach (var p in Players)
+            {
+                if (p.PlayerId == playerId)
+                {
+                    player = p;
+                    return true;
+                }
+            }
+
+            player = default;
+            return false;
+        }
 
         /// <summary>True when this phone runs the room (design doc §2.3): it hosts, or a dedicated host made it the leader.</summary>
         public bool LeadsRoom => IsHost ? !HostSide.IsDedicated : GuestSide.IsLeader;
@@ -255,6 +278,21 @@ namespace CarRacer.Game.Net
             var session = Create();
             session.HostSide = HostSession.Dedicated(session, DiscoveryConstants.ProtocolVersion, () => NowMs);
             return session.Host(serverName, port);
+        }
+
+        /// <summary>
+        /// Hosts the demo (design doc §7.3): with no player of its own, as a server does, but offline. No network is
+        /// started and nothing is announced, so nobody can find or join it, and every message it sends goes nowhere.
+        /// </summary>
+        public static NetworkSession StartDemo()
+        {
+            var session = new GameObject("Demo session").AddComponent<NetworkSession>();
+            _live++;
+            session.IsHost = true;
+            session.IsDemo = true;
+            session.HostSide = HostSession.Dedicated(session, DiscoveryConstants.ProtocolVersion, () => NowMs);
+            session.Status = "Demo";
+            return session;
         }
 
         private NetworkSession Host(string name, ushort port)

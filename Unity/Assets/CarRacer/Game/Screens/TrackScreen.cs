@@ -21,11 +21,25 @@ namespace CarRacer.Game.Screens
     /// camera, touch/keyboard/gamepad controls and the HUD. Alone it holds one car for practice;
     /// given a <see cref="NetworkSession"/> it holds everyone in the session (see
     /// <see cref="NetworkedCars"/>), whose race flow runs the lobby, events and results on it.
+    /// The demo holds an offline session of bots, with the camera on them and no controls.
     /// Everything is built from code under one root object, so destroying it cleans up the whole
     /// scene; it also destroys the session, which NGO needs on a root object of its own.
     /// </summary>
     public sealed class TrackScreen : MonoBehaviour
     {
+        /// <summary>Who the screen is for.</summary>
+        private enum Use
+        {
+            /// <summary>A player, in practice or a session.</summary>
+            Driving,
+
+            /// <summary>A dedicated host (design doc §2.3), which draws nothing.</summary>
+            Server,
+
+            /// <summary>Someone watching the demo (design doc §7.3).</summary>
+            Demo,
+        }
+
         /// <summary>How high the grass is: just below the road, so it never shows through.</summary>
         private const float GrassHeight = -0.05f;
 
@@ -99,7 +113,7 @@ namespace CarRacer.Game.Screens
         public static TrackScreen Create(ICarInputSource inputOverride = null, System.Func<NetworkSession> startSession = null)
         {
             var screen = new GameObject("Track screen").AddComponent<TrackScreen>();
-            screen.Build(inputOverride, startSession, server: false);
+            screen.Build(inputOverride, startSession, Use.Driving);
             return screen;
         }
 
@@ -111,11 +125,22 @@ namespace CarRacer.Game.Screens
         public static TrackScreen CreateServer(System.Func<NetworkSession> startSession)
         {
             var screen = new GameObject("Track screen").AddComponent<TrackScreen>();
-            screen.Build(null, startSession, server: true);
+            screen.Build(null, startSession, Use.Server);
             return screen;
         }
 
-        private void Build(ICarInputSource inputOverride, System.Func<NetworkSession> startSession, bool server)
+        /// <summary>
+        /// Builds the screen for the demo (design doc §7.3): an offline session whose every car is a bot, with the
+        /// camera following them and no controls, driving HUD or tips.
+        /// </summary>
+        public static TrackScreen CreateDemo()
+        {
+            var screen = new GameObject("Track screen").AddComponent<TrackScreen>();
+            screen.Build(null, NetworkSession.StartDemo, Use.Demo);
+            return screen;
+        }
+
+        private void Build(ICarInputSource inputOverride, System.Func<NetworkSession> startSession, Use use)
         {
             // Fixed 50 Hz physics on every device (design doc §4).
             Time.fixedDeltaTime = 0.02f;
@@ -130,7 +155,7 @@ namespace CarRacer.Game.Screens
             DrawOnlyCurrentTrack();
             _rampsAndBoosts = RampsAndBoostsView.Build(transform);
             _gorillas = GorillasView.Build(transform);
-            if (server)
+            if (use == Use.Server)
             {
                 StartSession(startSession);
                 return;
@@ -140,7 +165,7 @@ namespace CarRacer.Game.Screens
             {
                 _inputSource = inputOverride;
             }
-            else
+            else if (use == Use.Driving)
             {
                 _playerInput = gameObject.AddComponent<PlayerCarInput>();
                 _inputSource = _playerInput;
@@ -161,9 +186,16 @@ namespace CarRacer.Game.Screens
             cameraObject.transform.position = new Vector3(45f, 70f, -70f);
             cameraObject.transform.LookAt(new Vector3(45f, 0f, 30f));
 
+            gameObject.AddComponent<MusicDirector>().Initialise(this);
+            if (use == Use.Demo)
+            {
+                StartSession(startSession);
+                gameObject.AddComponent<DemoDirector>().Initialise(this);
+                return;
+            }
+
             gameObject.AddComponent<RaceHud>().Initialise(this);
             DrivingTipsPanel.ShowIfNew(this, _playerInput);
-            gameObject.AddComponent<MusicDirector>().Initialise(this);
             if (startSession == null)
             {
                 // Practice: the car from the garage, which takes damage as in a race (design doc §4).

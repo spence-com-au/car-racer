@@ -452,7 +452,7 @@ namespace CarRacer.Game.Net
                 string state = EventText.LobbyState(player, leader);
                 string you = player.PlayerId == me ? " (you)" : string.Empty;
                 var row = UiKit.Row();
-                row.Add(Dot(player.ColourIndex));
+                row.Add(UiKit.Dot(CarColours.ForIndex(player.ColourIndex)));
                 row.Add(UiKit.Space(8f));
                 row.Add(UiKit.Body(player.Name + you));
                 row.Add(UiKit.Grow());
@@ -535,17 +535,6 @@ namespace CarRacer.Game.Net
             return buttons;
         }
 
-        private static VisualElement Dot(int colourIndex)
-        {
-            var dot = new VisualElement();
-            dot.style.width = dot.style.height = 18f;
-            dot.style.flexShrink = 0f;
-            dot.style.backgroundColor = CarColours.ForIndex(colourIndex);
-            dot.pickingMode = PickingMode.Ignore;
-            UiKit.Round(dot, 4f);
-            return dot;
-        }
-
         /// <summary>
         /// Changing car without leaving the lobby (design doc §11): arrows through the bodies, or with the silly
         /// vehicles out, through them and then the bodies, and a swatch per colour. Colours other players have are
@@ -553,7 +542,7 @@ namespace CarRacer.Game.Net
         /// </summary>
         private void AddCarPicker(VisualElement side, byte me)
         {
-            if (!TryFind(me, out var mine))
+            if (!_session.TryFindPlayer(me, out var mine))
             {
                 return;
             }
@@ -712,7 +701,7 @@ namespace CarRacer.Game.Net
         /// </summary>
         private void AddTrackVote(VisualElement panel, byte me)
         {
-            if (!TryFind(me, out var mine))
+            if (!_session.TryFindPlayer(me, out var mine))
             {
                 return;
             }
@@ -906,19 +895,13 @@ namespace CarRacer.Game.Net
             panel.Add(UiKit.Heading("Results"));
             foreach (var r in race.Results.Results)
             {
-                bool stillHere = TryFind(r.PlayerId, out var player);
+                bool stillHere = _session.TryFindPlayer(r.PlayerId, out var player);
 
                 // In an arena the time is how long the player lasted; Monster Jam shows the points instead.
                 string time = EventText.ResultDetail(race.Mode, r);
                 string tag = r.PlayerId == me ? " (you)" : !stillHere ? " (left)" : player.IsBot ? " (bot)" : string.Empty;
-                var line = UiKit.Row();
-                line.Add(Dot(stillHere ? player.ColourIndex : r.PlayerId));
-                line.Add(UiKit.Space(10f));
-                var name = UiKit.Text($"{RaceFormat.Ordinal(r.Position)}  {r.Name}{tag}", 20, Color.white);
-                name.style.flexGrow = 1f;
-                line.Add(name);
-                line.Add(UiKit.Text(time, 20, Color.white));
-                panel.Add(line);
+                var colour = CarColours.ForIndex(stillHere ? player.ColourIndex : r.PlayerId);
+                panel.Add(UiKit.ResultLine(colour, $"{RaceFormat.Ordinal(r.Position)}  {r.Name}{tag}", time));
             }
 
             panel.Add(UiKit.Space(16f));
@@ -929,7 +912,7 @@ namespace CarRacer.Game.Net
             else if (table == null)
             {
                 // On a server the room leader moves things on; on a phone host, the host does.
-                bool leaderIsGuest = TryFind(_session.LeaderId, out var leader) && !leader.IsHost;
+                bool leaderIsGuest = _session.TryFindPlayer(_session.LeaderId, out var leader) && !leader.IsHost;
                 panel.Add(UiKit.Text(leaderIsGuest ? "Waiting for the room leader..." : "Waiting for the host...", 20, UiKit.Muted));
             }
 
@@ -937,27 +920,11 @@ namespace CarRacer.Game.Net
             if (table != null)
             {
                 row.Add(UiKit.Space(40f));
-                string self = TryFind(me, out var mine) ? mine.Name : string.Empty;
+                string self = _session.TryFindPlayer(me, out var mine) ? mine.Name : string.Empty;
                 row.Add(_cup.BuildStandings(table, self, out _cupCountdown));
             }
 
             _view.Add(row);
-        }
-
-        /// <summary>False if the player has left the session since the race began.</summary>
-        private bool TryFind(byte playerId, out RosterEntry player)
-        {
-            foreach (var p in _session.Players)
-            {
-                if (p.PlayerId == playerId)
-                {
-                    player = p;
-                    return true;
-                }
-            }
-
-            player = default;
-            return false;
         }
     }
 }
