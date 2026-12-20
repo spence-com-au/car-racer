@@ -197,15 +197,21 @@ namespace CarRacer.Core.Art
             for (float d = SpacecraftSpacing / 2f; d < spline.Length; d += SpacecraftSpacing)
             {
                 var s = spline.SampleAtDistance(d);
-                int side = random.NextDouble() < 0.5 ? -1 : 1;
+                int first = random.NextDouble() < 0.5 ? -1 : 1;
                 float radius = SpaceModels.SpacecraftRadius;
                 float offset = s.Width / 2f + Clearance + radius + 12f + (float)random.NextDouble() * 25f;
                 float height = 6f + (float)random.NextDouble() * 14f;
-                var spot = s.Position + s.Right.Flattened.Normalized * (side * offset) + Vec3.Up * height;
                 string model = SpaceModels.Spacecraft[craft % SpaceModels.Spacecraft.Length];
-                if (TryFloat(placements, footprints, road, model, spot, Angles.Heading(s.Forward), 1f, radius))
+
+                // The other side when one is taken, as on a road that runs beside or under another.
+                foreach (int side in new[] { first, -first })
                 {
-                    craft++;
+                    var spot = s.Position + s.Right.Flattened.Normalized * (side * offset) + Vec3.Up * height;
+                    if (TryFloat(placements, footprints, road, model, spot, Angles.Heading(s.Forward), 1f, radius))
+                    {
+                        craft++;
+                        break;
+                    }
                 }
             }
         }

@@ -16,7 +16,7 @@ multiplayer for 2–6 phones, with bots filling empty slots:
 
 - **Host game**, **Join game** (games found on the Wi-Fi, by IP or by QR code) and **Practice** (an offline free drive).
   Everyone drives around the lobby, picks a car and votes for the track.
-- **Events:** races on 9 tracks (one in space), Sumo and Battle arenas, Monster Jam, and Grand Prix and Mixed cups with
+- **Events:** races on 10 tracks (two in space), Sumo and Battle arenas, Monster Jam, and Grand Prix and Mixed cups with
   points, standings and resume.
 - Arcade drift-and-boost handling, car-to-car bumping, ten items, damage, and fifteen Kenney Car Kit bodies with their
   own handling. The host turns damage, items and car stats on or off.

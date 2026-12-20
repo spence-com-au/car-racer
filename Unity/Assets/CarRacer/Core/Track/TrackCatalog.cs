@@ -37,6 +37,7 @@ namespace CarRacer.Core.Track
 
             // In space, past SpaceRules.StartX and out of sight of the grass.
             new Vec3(3000f, 0f, 0f),
+            new Vec3(3000f, 0f, 400f),
         };
 
         /// <summary>
