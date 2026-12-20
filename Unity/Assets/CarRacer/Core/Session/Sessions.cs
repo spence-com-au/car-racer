@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using CarRacer.Core.Arena;
 using CarRacer.Core.Bots;
 using CarRacer.Core.Net;
 using CarRacer.Core.Race;
@@ -237,6 +238,12 @@ namespace CarRacer.Core.Session
         public event Action<ItemHitTakenMessage> ItemHitTakenReceived;
 
         /// <summary>
+        /// A joined guest's car bumped another car (its fallback hit, see <c>BumpMonitor</c>), before the hit goes on to
+        /// that car: in Tag the host judges it as a tag (see <c>HostRace</c>).
+        /// </summary>
+        public event Action<HitMessage> BumpReceived;
+
+        /// <summary>
         /// A joined guest left (disconnected) between events, with the name they had. Raised before the roster updates.
         /// Mid-event a bot takes their car over instead, marking them <see cref="LobbyPlayer.IsBot"/> (design doc §12).
         /// </summary>
@@ -260,10 +267,14 @@ namespace CarRacer.Core.Session
 
         public bool IsBot(byte playerId) => Roster.Find(playerId)?.IsBot ?? false;
 
-        /// <summary>Adds bots until there are <see cref="BotFill"/> cars (or the session is full), and tells everyone.</summary>
-        public void AddBotsForEvent()
+        /// <summary>
+        /// Adds bots until there are <see cref="BotFill"/> cars (or the session is full), and tells everyone. Tag needs
+        /// at least two cars, so bots fill one with too few to <see cref="TagRules.LoneBotFill"/>.
+        /// </summary>
+        public void AddBotsForEvent(GameMode mode)
         {
-            int target = Math.Min(BotFill, LobbyRoster.MaxPlayers);
+            int fill = mode == GameMode.Tag ? TagRules.BotFill(BotFill, Roster.Count) : BotFill;
+            int target = Math.Min(fill, LobbyRoster.MaxPlayers);
             bool added = false;
             while (Roster.Count < target && Roster.AddBot() != null)
             {
@@ -441,6 +452,7 @@ namespace CarRacer.Core.Session
                     break;
                 case HitMessage hit when joined && hit.AttackerId == playerId && !hit.IsItemHit:
                     // Item hits come only from the host; a guest may only report bumps by its own car.
+                    BumpReceived?.Invoke(hit);
                     SendHit(hit);
                     break;
                 case ItemBoxClaimMessage claim when joined && claim.PlayerId == playerId:
@@ -780,6 +792,7 @@ namespace CarRacer.Core.Session
                 case RaceResultsMessage _:
                 case ReturnToLobbyMessage _:
                 case CupStandingsMessage _:
+                case TaggedMessage _:
                     if (State == GuestState.Joined)
                     {
                         RaceMessageReceived?.Invoke(message);

@@ -18,6 +18,9 @@ namespace CarRacer.Core.Arena
 
         /// <summary>Monster trucks in a stunt stadium; the most points for air time and crushes wins (design doc §7.0).</summary>
         Monster = 3,
+
+        /// <summary>One car is It and passes it on by touching another; the least time as It wins (design doc §7.0).</summary>
+        Tag = 4,
     }
 
     /// <summary>The Battle rules (design doc §7): lives, and the time limit after which the most lives wins.</summary>
@@ -30,12 +33,17 @@ namespace CarRacer.Core.Arena
         public const float BowlRadius = 35f;
     }
 
-    /// <summary>The clock of the timed events (Battle and Monster Jam).</summary>
+    /// <summary>The clock of the timed events (Battle, Monster Jam and Tag).</summary>
     public static class EventClock
     {
         /// <summary>The event's time limit, or 0 for one that has none.</summary>
-        public static long TimeLimitMs(GameMode mode) =>
-            mode == GameMode.Battle ? BattleRules.TimeLimitMs : mode == GameMode.Monster ? MonsterRules.TimeLimitMs : 0;
+        public static long TimeLimitMs(GameMode mode) => mode switch
+        {
+            GameMode.Battle => BattleRules.TimeLimitMs,
+            GameMode.Monster => MonsterRules.TimeLimitMs,
+            GameMode.Tag => TagRules.TimeLimitMs,
+            _ => 0,
+        };
 
         /// <summary>The time left <paramref name="sinceStartMs"/> after the start of a timed event, never below 0.</summary>
         public static long TimeLeftMs(GameMode mode, long sinceStartMs) => Math.Max(0, TimeLimitMs(mode) - Math.Max(0, sinceStartMs));
@@ -264,20 +272,37 @@ namespace CarRacer.Core.Arena
         /// <summary>The Monster Jam stadium's floor centre, south-east of the track scene.</summary>
         public static readonly Vec3 MonsterCentre = new Vec3(600f, 0f, -380f);
 
-        /// <summary>The arena's centre in <paramref name="mode"/> (Battle or Monster).</summary>
-        public static Vec3 CentreFor(GameMode mode) => mode == GameMode.Monster ? MonsterCentre : BattleCentre;
+        /// <summary>The events held in an arena rather than on a track; Tag's is the city (<see cref="CityLayout"/>).</summary>
+        public static readonly GameMode[] Arenas = { GameMode.Battle, GameMode.Monster, GameMode.Tag };
 
-        /// <summary>The arena's radius, to the inside of its wall, in <paramref name="mode"/> (Battle or Monster).</summary>
-        public static float StartRadiusFor(GameMode mode) => mode == GameMode.Monster ? MonsterRules.StadiumRadius : BattleRules.BowlRadius;
+        /// <summary>The arena's centre in <paramref name="mode"/> (one of <see cref="Arenas"/>).</summary>
+        public static Vec3 CentreFor(GameMode mode) => mode switch
+        {
+            GameMode.Monster => MonsterCentre,
+            GameMode.Tag => CityLayout.Centre,
+            _ => BattleCentre,
+        };
+
+        /// <summary>
+        /// The arena's radius, to the inside of its wall, in <paramref name="mode"/> (one of <see cref="Arenas"/>). The
+        /// city is square, and this is how far its fence is from its centre along X and Z.
+        /// </summary>
+        public static float StartRadiusFor(GameMode mode) => mode switch
+        {
+            GameMode.Monster => MonsterRules.StadiumRadius,
+            GameMode.Tag => CityLayout.FenceReach,
+            _ => BattleRules.BowlRadius,
+        };
 
         /// <summary>An arena's floor reaches this far past its radius, so no gap shows beneath the wall.</summary>
         private const float WalledFloorOverhang = 2f;
 
         /// <summary>
-        /// How far the floor of <paramref name="mode"/>'s arena (Battle or Monster) reaches from its centre along X
-        /// and Z. It stays clear of every track's ground.
+        /// How far the floor of <paramref name="mode"/>'s arena (one of <see cref="Arenas"/>) reaches from its centre
+        /// along X and Z. It stays clear of every track's ground.
         /// </summary>
-        public static float GroundReach(GameMode mode) => StartRadiusFor(mode) + WalledFloorOverhang;
+        public static float GroundReach(GameMode mode) =>
+            mode == GameMode.Tag ? CityLayout.GroundReach : StartRadiusFor(mode) + WalledFloorOverhang;
 
         /// <summary>
         /// The Monster Jam stadium's ramps: four kickers round a ring halfway out, each facing along
@@ -303,11 +328,19 @@ namespace CarRacer.Core.Arena
             return ramps;
         }
 
-        /// <summary>A player's starting spot: one of <see cref="LobbyRoster.MaxPlayers"/> spots round the ring, by player id.</summary>
-        public static ArenaSlot StartSlotFor(GameMode mode, int playerId)
+        /// <summary>
+        /// The starting spot of the car on grid slot <paramref name="slot"/>: in the city's <see
+        /// cref="CityLayout.StartSlot"/> in Tag, else one of <see cref="LobbyRoster.MaxPlayers"/> spots round the ring.
+        /// </summary>
+        public static ArenaSlot StartSlotFor(GameMode mode, int slot)
         {
+            if (mode == GameMode.Tag)
+            {
+                return CityLayout.StartSlot(slot);
+            }
+
             var slots = StartSlots(CentreFor(mode), StartRadiusFor(mode), LobbyRoster.MaxPlayers);
-            return slots[((playerId % slots.Count) + slots.Count) % slots.Count];
+            return slots[((slot % slots.Count) + slots.Count) % slots.Count];
         }
 
         /// <summary>Starting spots are on a circle at this share of the arena's radius.</summary>

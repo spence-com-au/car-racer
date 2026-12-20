@@ -27,6 +27,8 @@ namespace CarRacer.Core.Tests
         public long StartAtLocalMs { get; set; }
         public StandingsMessage Standings { get; set; }
         public RaceResultsMessage Results { get; set; }
+        public byte ItId { get; set; } = HostSession.NoPlayer;
+        public long ItSinceLocalMs { get; set; }
 
         public int GridSlotOf(byte playerId) => 10 - playerId;
 

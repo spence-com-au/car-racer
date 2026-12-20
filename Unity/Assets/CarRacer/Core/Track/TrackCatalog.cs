@@ -95,7 +95,7 @@ namespace CarRacer.Core.Track
         {
             var (minX, maxX, minZ, maxZ) = GroundUnder(TrackSetting.Earth);
 
-            foreach (var mode in new[] { GameMode.Battle, GameMode.Monster })
+            foreach (var mode in ArenaLayout.Arenas)
             {
                 var centre = ArenaLayout.CentreFor(mode);
                 float reach = ArenaLayout.GroundReach(mode);

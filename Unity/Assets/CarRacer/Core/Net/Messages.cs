@@ -37,6 +37,7 @@ namespace CarRacer.Core.Net
         TvStatus = 27,
         CastCommand = 28,
         ItemHitTaken = 29,
+        Tagged = 30,
     }
 
     [Flags]
@@ -506,6 +507,9 @@ namespace CarRacer.Core.Net
                     break;
                 case MessageType.ItemHitTaken:
                     message = new ItemHitTakenMessage { PlayerId = reader.ReadByte() };
+                    break;
+                case MessageType.Tagged:
+                    message = TaggedMessage.Read(reader);
                     break;
                 default:
                     throw new NetFormatException($"Unknown message type {(byte)type}.");

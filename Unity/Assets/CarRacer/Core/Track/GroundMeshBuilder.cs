@@ -20,9 +20,17 @@ namespace CarRacer.Core.Track
         /// </summary>
         public static MeshData Build(float minX, float maxX, float minZ, float maxZ, float height)
         {
+            var mesh = new MeshData();
+            AddGrid(mesh, minX, maxX, minZ, maxZ, height);
+            return mesh;
+        }
+
+        /// <summary>Adds the grid <see cref="Build"/> makes to <paramref name="mesh"/>.</summary>
+        public static void AddGrid(MeshData mesh, float minX, float maxX, float minZ, float maxZ, float height)
+        {
             int cellsX = Math.Max(1, (int)Math.Ceiling((maxX - minX) / CellMetres));
             int cellsZ = Math.Max(1, (int)Math.Ceiling((maxZ - minZ) / CellMetres));
-            var mesh = new MeshData();
+            int first = mesh.Vertices.Count;
             for (int j = 0; j <= cellsZ; j++)
             {
                 float z = Interpolation.Lerp(minZ, maxZ, (float)j / cellsZ);
@@ -40,13 +48,11 @@ namespace CarRacer.Core.Track
             {
                 for (int i = 0; i < cellsX; i++)
                 {
-                    int corner = j * row + i;
+                    int corner = first + j * row + i;
                     int above = corner + row;
                     mesh.Triangles.AddRange(new[] { corner, above, corner + 1, corner + 1, above, above + 1 });
                 }
             }
-
-            return mesh;
         }
     }
 }

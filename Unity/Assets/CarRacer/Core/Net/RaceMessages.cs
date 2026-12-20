@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using CarRacer.Core.Arena;
 
@@ -20,11 +21,17 @@ namespace CarRacer.Core.Net
         /// </summary>
         public byte FinishPosition;
 
-        /// <summary>Monster Jam points so far (design doc §7.0); 0 in other modes.</summary>
+        /// <summary>Monster Jam points so far (design doc §7.0); in Tag, time as It in tenths of a second; else 0.</summary>
         public ushort Points;
 
         /// <summary>Battle lives left, which travel in <see cref="LapsCompleted"/>.</summary>
         public int Lives => LapsCompleted;
+
+        /// <summary>Tag's time as It so far, in ms to the tenth of a second, which travels in <see cref="Points"/>.</summary>
+        public long ItMs => Points * 100L;
+
+        /// <summary>Tag's time as It as <see cref="Points"/> carries it: in tenths of a second, rounded down.</summary>
+        public static ushort ItTenths(long itMs) => (ushort)Math.Min(Math.Max(0L, itMs) / 100, ushort.MaxValue);
 
         /// <summary>Whether this car is out of a Battle; nobody is ever out of a race or Monster Jam.</summary>
         public bool IsOut(GameMode mode) => mode == GameMode.Battle && FinishPosition > 0;
@@ -95,6 +102,27 @@ namespace CarRacer.Core.Net
         }
     }
 
+    /// <summary>Host → all, in Tag (design doc §7.0): <see cref="TaggerId"/> tagged <see cref="ItId"/>, who is It now.</summary>
+    public sealed class TaggedMessage : IGameMessage
+    {
+        public byte ItId;
+        public byte TaggerId;
+
+        /// <summary>When, in the host's clock; the new It can tag from <see cref="TagRules.CooldownMs"/> later.</summary>
+        public long AtHostMs;
+
+        public MessageType Type => MessageType.Tagged;
+
+        public void Write(NetWriter w)
+        {
+            w.WriteByte(ItId);
+            w.WriteByte(TaggerId);
+            w.WriteLong(AtHostMs);
+        }
+
+        public static TaggedMessage Read(NetReader r) => new TaggedMessage { ItId = r.ReadByte(), TaggerId = r.ReadByte(), AtHostMs = r.ReadLong() };
+    }
+
     public struct RaceResultEntry
     {
         public byte PlayerId;
@@ -102,6 +130,8 @@ namespace CarRacer.Core.Net
         /// <summary>The name at the start of the race, so a player who has since left still shows by name.</summary>
         public string Name;
         public byte Position;
+
+        /// <summary>The race time; how long the car lasted in Battle; the time limit in Monster Jam; time as It in Tag.</summary>
         public long RaceTimeMs;
         public bool DidNotFinish;
 

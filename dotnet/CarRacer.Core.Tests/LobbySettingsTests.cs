@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using CarRacer.Core.Arena;
 using CarRacer.Core.Bots;
 using CarRacer.Core.Session;
@@ -11,8 +12,9 @@ namespace CarRacer.Core.Tests
         [Fact]
         public void TheModeButtonStepsThroughEveryModeAndWraps()
         {
+            // Every mode but Tag, which the lobby offers once its city is in the game (design doc §16, M26).
             var mode = GameMode.Race;
-            foreach (GameMode expected in Enum.GetValues(typeof(GameMode)))
+            foreach (GameMode expected in Enum.GetValues(typeof(GameMode)).Cast<GameMode>().Where(m => m != GameMode.Tag))
             {
                 Assert.Equal(expected, mode);
                 mode = LobbySettings.NextMode(mode);
