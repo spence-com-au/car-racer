@@ -25,7 +25,6 @@ namespace CarRacer.Core.Tests
         [InlineData(GameMode.Monster, RacePhase.Results, true)]
         [InlineData(GameMode.Monster, RacePhase.Lobby, false)]
         [InlineData(GameMode.Race, RacePhase.Racing, false)]
-        [InlineData(GameMode.Sumo, RacePhase.Racing, false)]
         [InlineData(GameMode.Battle, RacePhase.Racing, false)]
         public void CarsAreTrucksThroughMonsterJamButNotInItsLobby(GameMode mode, RacePhase phase, bool expected)
         {
@@ -37,10 +36,10 @@ namespace CarRacer.Core.Tests
         [InlineData(GameMode.Race, RacePhase.Racing, true, false, true)]
         [InlineData(GameMode.Race, RacePhase.Results, true, false, true)]
         [InlineData(GameMode.Race, RacePhase.Racing, false, true, false)]
-        [InlineData(GameMode.Sumo, RacePhase.Racing, true, true, false)]
+        [InlineData(GameMode.Battle, RacePhase.Racing, true, true, false)]
         [InlineData(GameMode.Monster, RacePhase.Racing, true, true, false)]
         [InlineData(GameMode.Race, RacePhase.Lobby, true, false, false)]
-        [InlineData(GameMode.Sumo, RacePhase.Lobby, false, true, true)]
+        [InlineData(GameMode.Battle, RacePhase.Lobby, false, true, true)]
         public void RampsGorillasAndPitsAreOutForARaceThatHasThemAndInTheLobbyBeforeOne(
             GameMode mode, RacePhase phase, bool now, bool next, bool expected)
         {
@@ -61,7 +60,6 @@ namespace CarRacer.Core.Tests
         [InlineData(GameMode.Race, RacePhase.Countdown, true, false, true)]
         [InlineData(GameMode.Race, RacePhase.Results, true, false, true)]
         [InlineData(GameMode.Race, RacePhase.Racing, false, true, false)]
-        [InlineData(GameMode.Sumo, RacePhase.Racing, true, false, true)]
         [InlineData(GameMode.Battle, RacePhase.Racing, true, false, true)]
         [InlineData(GameMode.Monster, RacePhase.Racing, true, true, false)]
         [InlineData(GameMode.Race, RacePhase.Lobby, true, false, false)]

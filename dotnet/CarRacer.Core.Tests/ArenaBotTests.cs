@@ -14,9 +14,9 @@ namespace CarRacer.Core.Tests
         private static readonly CarTuning Tuning = new CarTuning();
 
         /// <summary>Drives a bot with the real car model (no walls) and reports how far from the centre it ever got and how close it came to <paramref name="rival"/>.</summary>
-        private static (float Farthest, float Closest) Drive(GameMode mode, BotDifficulty difficulty, float radius, Vec3? rival, float seconds, Vec3 start, float heading)
+        private static (float Farthest, float Closest) Drive(BotDifficulty difficulty, float radius, Vec3? rival, float seconds, Vec3 start, float heading)
         {
-            var driver = new ArenaBotDriver(BotSkill.For(difficulty), Tuning, mode, 1);
+            var driver = new ArenaBotDriver(BotSkill.For(difficulty), Tuning, 1);
             var state = new CarState { Heading = heading };
             var position = start;
             float farthest = 0f;
@@ -40,17 +40,17 @@ namespace CarRacer.Core.Tests
         [Theory]
         [InlineData(BotDifficulty.VeryEasy)]
         [InlineData(BotDifficulty.Hard)]
-        public void ALoneBotStaysOnThePlatform(BotDifficulty difficulty)
+        public void ALoneBotStaysInTheBowl(BotDifficulty difficulty)
         {
-            var (farthest, _) = Drive(GameMode.Sumo, difficulty, SumoRules.StartRadius, null, 30f, new Vec3(0f, 0f, 15f), MathF.PI);
-            Assert.True(farthest < SumoRules.StartRadius, $"got {farthest:0.0} m out on a {SumoRules.StartRadius} m platform");
+            var (farthest, _) = Drive(difficulty, BattleRules.BowlRadius, null, 30f, new Vec3(0f, 0f, 15f), MathF.PI);
+            Assert.True(farthest < BattleRules.BowlRadius, $"got {farthest:0.0} m out in a {BattleRules.BowlRadius} m bowl");
         }
 
         [Fact]
         public void ABotHeadingStraightForTheEdgeTurnsBack()
         {
             // Starting near the edge and pointing straight out at speed is the worst case.
-            var driver = new ArenaBotDriver(BotSkill.For(BotDifficulty.Hard), Tuning, GameMode.Sumo, 1);
+            var driver = new ArenaBotDriver(BotSkill.For(BotDifficulty.Hard), Tuning, 1);
             var state = new CarState { Heading = 0f, Velocity = new Vec3(0f, 0f, 15f) };
             var position = new Vec3(0f, 0f, 12f);
             float farthest = 0f;
@@ -61,38 +61,15 @@ namespace CarRacer.Core.Tests
                 farthest = Math.Max(farthest, position.Flattened.Length);
             }
 
-            Assert.True(farthest < 25f, $"got {farthest:0.0} m out on a 25 m platform");
+            Assert.True(farthest < 25f, $"got {farthest:0.0} m out in a 25 m arena");
         }
 
         [Fact]
         public void ABotHuntsDownARival()
         {
             var rival = new Vec3(-10f, 0f, -8f);
-            var (_, closest) = Drive(GameMode.Battle, BotDifficulty.Normal, BattleRules.BowlRadius, rival, 10f, new Vec3(12f, 0f, 10f), 0f);
+            var (_, closest) = Drive(BotDifficulty.Normal, BattleRules.BowlRadius, rival, 10f, new Vec3(12f, 0f, 10f), 0f);
             Assert.True(closest < 2f, $"closest was {closest:0.0} m");
-        }
-
-        [Fact]
-        public void InSumoItAimsPastTheRivalsOuterSide()
-        {
-            // The rival sits on the line out from the centre and the bot is off to one side, so the aim point's offset changes the bearing.
-            var position = new Vec3(-3f, 0f, 0f);
-            var rival = new Vec3(0f, 0f, 10f);
-            float Steer(GameMode mode)
-            {
-                var driver = new ArenaBotDriver(BotSkill.For(BotDifficulty.Normal), Tuning, mode, 1);
-                return driver.Drive(new CarState { Heading = 0f }, position, Vec3.Zero, 30f, new List<Vec3> { rival }).Steer;
-            }
-
-            Assert.Equal(MathF.Atan2(3f, 10f) / BotDriver.FullLockAngle, Steer(GameMode.Battle), 3);
-            Assert.Equal(MathF.Atan2(3f, 10f + ArenaBotDriver.PushOffset) / BotDriver.FullLockAngle, Steer(GameMode.Sumo), 3);
-        }
-
-        [Fact]
-        public void ABotFollowsTheShrinkingPlatformIn()
-        {
-            var (farthest, _) = Drive(GameMode.Sumo, BotDifficulty.Normal, SumoRules.EndRadius, null, 20f, new Vec3(0f, 0f, 3f), 0f);
-            Assert.True(farthest < SumoRules.EndRadius, $"got {farthest:0.0} m out on a {SumoRules.EndRadius} m platform");
         }
     }
 }

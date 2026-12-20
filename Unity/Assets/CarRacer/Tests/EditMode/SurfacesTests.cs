@@ -39,9 +39,9 @@ namespace CarRacer.Tests
         }
 
         [Test]
-        public void AFloorRepeatsEveryFewMetresAndKeepsItsMiddleAsItShrinks()
+        public void AFloorRepeatsEveryFewMetresAndKeepsItsMiddleWhateverItsSize()
         {
-            var floor = Surfaces.Clay();
+            var floor = Surfaces.Concrete();
             try
             {
                 foreach (float diameter in new[] { 50f, 20f })

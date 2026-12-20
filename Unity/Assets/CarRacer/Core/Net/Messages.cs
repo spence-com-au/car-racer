@@ -275,7 +275,7 @@ namespace CarRacer.Core.Net
         public long StartAtHostMs;
         public byte LapCount;
 
-        /// <summary>Race, Sumo or Battle (design doc §7).</summary>
+        /// <summary>Race, Battle or Monster (design doc §7).</summary>
         public CarRacer.Core.Arena.GameMode Mode;
 
         /// <summary>Which of the built-in tracks a race is on (an index into <c>TrackCatalog</c>); 0 in arenas.</summary>

@@ -201,9 +201,9 @@ or just watching, can follow it.
 - **What it shows** (`ViewerScene`, `ViewerRenderer`, `Core/Viewer`): a 2D broadcast view, drawn on the server in
   software because it runs with `-nographics`. In the lobby: a QR code to join (the same `carracer://join` link a phone
   host shows), who's in and what's next. In an event: a top-down map of the track or arena (bridges drawn over the road
-  they cross, Sumo's platform shrinking, Monster Jam's ramps) with every car as a dot numbered with its place, the
-  standings beside it (laps, lives or points), the race clock or time left, and a big 3-2-1-GO. Then the results. Frames
-  are 1280×720 with a 5×7 pixel font (with descenders) scaled up, in the car colours the phones use (`CarPalette`).
+  they cross, Monster Jam's ramps) with every car as a dot numbered with its place, the standings beside it (laps, lives
+  or points), the race clock or time left, and a big 3-2-1-GO. Then the results. Frames are 1280×720 with a 5×7 pixel
+  font (with descenders) scaled up, in the car colours the phones use (`CarPalette`).
 - **How it gets there:** frames go to `ffmpeg`, which makes a live HLS stream (H.264, 25 fps, 1 s segments, 3–5 s
   behind) served over HTTP on **47780/tcp**. The server finds Chromecasts with mDNS and speaks the Cast v2 protocol to
   them itself, launching Google's **Default Media Receiver** on the stream, so there's no Cast app to register. (A
@@ -405,21 +405,20 @@ rows land on top of each other instead of scrolling.
 
 ## 7. Game modes
 
-| Mode                | Summary                                                                                                     |
-| ------------------- | ----------------------------------------------------------------------------------------------------------- |
-| **Race**            | 3 laps by default. First across the line wins; the rest get a timer, then DNF in current order.             |
-| **Sumo / Knockout** | Floating platform that shrinks over time; last car on it wins.                                              |
-| **Battle**          | Item-based arena mode.                                                                                      |
-| **Monster Jam**     | Everyone drives a monster truck in a stunt stadium; most points for air time and crushes in 2 minutes wins. |
-| **Championship**    | A cup of races and arena events with points (§10).                                                          |
-| **Practice**        | Offline: the host code runs alone with bots. Time trials.                                                   |
-| **Demo**            | Offline: bots race each other with nobody driving, one race after another, to show the game off (§7.3).     |
+| Mode             | Summary                                                                                                     |
+| ---------------- | ----------------------------------------------------------------------------------------------------------- |
+| **Race**         | 3 laps by default. First across the line wins; the rest get a timer, then DNF in current order.             |
+| **Battle**       | Item-based arena mode.                                                                                      |
+| **Monster Jam**  | Everyone drives a monster truck in a stunt stadium; most points for air time and crushes in 2 minutes wins. |
+| **Championship** | A cup of races and arena events with points (§10).                                                          |
+| **Practice**     | Offline: the host code runs alone with bots. Time trials.                                                   |
+| **Demo**         | Offline: bots race each other with nobody driving, one race after another, to show the game off (§7.3).     |
 
-### 7.0 Arena rules (`SumoRules`, `BattleRules`, `MonsterRules`, `EliminationTracker`, `StuntTracker`, host side)
+### 7.0 Arena rules (`BattleRules`, `MonsterRules`, `EliminationTracker`, `StuntTracker`, host side)
 
-- **Sumo:** a circular platform, 30 m in radius at the start, holds its size for 20 s, then shrinks steadily to a 10 m
-  radius over 90 s and stays there. A car is out once its centre is past the edge or it has dropped 3 m below the
-  platform. The last car on it wins.
+Sumo (a floating platform that shrank until one car was left on it) was dropped: the kids didn't enjoy it. Its
+`GameMode` value, 1, stays unused, and a saved or received 1 is read as a race.
+
 - **Battle:** a walled bowl 35 m in radius. Everyone starts with 3 lives; each item hit that lands (a Shield still soaks
   one up) costs a life, and bumps cost nothing. The last car with lives left wins; after 3 minutes the most lives wins.
   Twelve item boxes: eight halfway out and four round the centre.
@@ -440,10 +439,10 @@ rows land on top of each other instead of scrolling.
   - **Standings and results** carry each player's points (`Points`, protocol 25).
   - **Bots** (`MonsterBotDriver`) work round the ramps in turn, lining up behind each and launching off it flat out, ram
     any rival right in front of them, and turn back from the wall.
-  - **In the game:** the lobby offers it as a fourth mode ("Monster Jam"). The stadium sits south-east of the track
-    scene (`ArenaVenues`: dirt floor, a 3 m wall, wedge ramps with colliders). From the countdown to the results every
-    car is drawn as a truck (`CarBodies` builds and shares a truck mesh per body) and goes back to a car in the lobby.
-    The phone's own truck and the host's bots get the truck handling (`CarController.MonsterTruck`), report landings
+  - **In the game:** the lobby offers it as a third mode ("Monster Jam"). The stadium sits south-east of the track scene
+    (`ArenaVenues`: dirt floor, a 3 m wall, wedge ramps with colliders). From the countdown to the results every car is
+    drawn as a truck (`CarBodies` builds and shares a truck mesh per body) and goes back to a car in the lobby. The
+    phone's own truck and the host's bots get the truck handling (`CarController.MonsterTruck`), report landings
     (`Landed`) and, through their bump monitors, the trucks they touch, and the trucks' bumps use the heavier
     exaggeration. The chase camera stays on, to see the jumps; the mini-map and wrong-way warning are hidden. The HUD
     shows place, points and the time left, a scored stunt pops up ("Big air! +12", "Crush! +25"), and the results show
@@ -451,21 +450,18 @@ rows land on top of each other instead of scrolling.
 - **Placings:** survivors first (most lives first), then everyone else in reverse order of going out, each with the time
   they lasted. An event with one player lasts until they are out.
 - **Start:** cars start evenly round a circle at 70% of the arena's radius, facing the centre.
-- **Referee** (`HostRace` in Sumo or Battle mode): the countdown carries the mode. In Sumo the host checks every car it
-  can see against the platform each tick; in Battle the game reports each item hit that lands, a spin-out or a flat tyre
-  (`ReportItemHit`), which costs a life, so a hit the Shield soaks up costs nothing. Standings reuse the race message:
-  `LapsCompleted` carries lives and `FinishPosition` a place once out. Results carry how long each player lasted as the
-  race time.
-- **Venues** (`ArenaLayout`, `ArenaVenues`): the Sumo and Battle arenas sit in the track scene, far enough off either
-  end of it that nothing overlaps: the Sumo platform floats 40 m up, with a catch floor 30 m below it for the cars that
-  fall off, and the Battle bowl sits at ground level. The bowl's and the Monster Jam stadium's walls collide 5 m higher
-  than they are drawn, an invisible fence on each as on the tracks' walls (§13). The Battle item boxes share the track's
-  box list; each event only reaches its own. Every phone sizes the shrinking platform from the shared start time. The
-  host picks the mode in the lobby (remembered). Out players lose their controls. Each item hit that lands goes to the
-  referee from the phone whose car it lands on, as only that phone knows whether its Shield was up: a guest sends
-  `ItemHitTaken` (reliable; the host takes it only for the sender's own car), the host reports its own car's and its
-  bots', which an `ArenaBotDriver` drives in arenas. Every hit counts, so a second Nails hit on a car still on its flat
-  costs another life.
+- **Referee** (`HostRace` in Battle mode): the countdown carries the mode. The game reports each item hit that lands, a
+  spin-out or a flat tyre (`ReportItemHit`), which costs a life, so a hit the Shield soaks up costs nothing. Standings
+  reuse the race message: `LapsCompleted` carries lives and `FinishPosition` a place once out. Results carry how long
+  each player lasted as the race time.
+- **Venues** (`ArenaLayout`, `ArenaVenues`): the Battle bowl sits at ground level in the track scene, far enough off its
+  end that nothing overlaps. The bowl's and the Monster Jam stadium's walls collide 5 m higher than they are drawn, an
+  invisible fence on each as on the tracks' walls (§13). The Battle item boxes share the track's box list; each event
+  only reaches its own. The host picks the mode in the lobby (remembered). Out players lose their controls. Each item
+  hit that lands goes to the referee from the phone whose car it lands on, as only that phone knows whether its Shield
+  was up: a guest sends `ItemHitTaken` (reliable; the host takes it only for the sender's own car), the host reports its
+  own car's and its bots', which an `ArenaBotDriver` drives in arenas. Every hit counts, so a second Nails hit on a car
+  still on its flat costs another life.
 
 ### 7.1 Race rules (`RaceTracker`, host side)
 
@@ -611,10 +607,9 @@ effects look is in §13 Art (**Item effects**).
   fill to 6, with Very easy / Easy / Normal / Hard beside it; both are remembered.
 - Behaviour: follow the racing line generated from track data, avoid walls, ram nearby rivals, use items
   opportunistically. In arenas, chase opponents and avoid edges.
-- **Arena driving** (`ArenaBotDriver`): a bot hunts the nearest rival (in Sumo it aims 1.5 m past them on the side away
-  from the centre, so the hit pushes them out) or, alone, circles the middle. Within 3 m plus 0.5 s of travel of the
-  edge it turns for the centre, lifting off if heading outwards. Its top speed is capped at 0.6 m/s per metre of arena
-  radius, so it slows as the platform shrinks.
+- **Arena driving** (`ArenaBotDriver`): a bot hunts the nearest rival or, alone, circles the middle. Within 3 m plus 0.5
+  s of travel of the edge it turns for the centre, lifting off if heading outwards. Its top speed is capped at 0.6 m/s
+  per metre of arena radius.
 - Difficulty scales top speed, line accuracy and item timing, with optional catch-up.
 - A guest who disconnects mid-race is **taken over by a bot** (shown as "(bot)").
 - **Driving** (`BotDriver`): a bot chases a point on the track 6 m plus 0.45 s of travel ahead, wandering a little
@@ -638,7 +633,7 @@ effects look is in §13 Art (**Item effects**).
 
 ## 10. Championship (`Championship`)
 
-- Cups: **Grand Prix** (a race on every track: 10) and **Mixed Cup** (the same 10 races + Sumo + Battle), or custom.
+- Cups: **Grand Prix** (a race on every track: 10) and **Mixed Cup** (the same 10 races + Battle), or custom.
 - Points for 1st to 6th: **10 / 8 / 6 / 4 / 2 / 1**, the same for races and arenas. Arena order is last car standing
   first, then reverse elimination order.
 - **Reverse grid** (leader starts last) is on by default as a host toggle.
@@ -655,11 +650,11 @@ effects look is in §13 Art (**Item effects**).
 - The host **auto-saves after every event**; a dead session can be **resumed**, and players reclaim their points by name
   (ignoring case and spaces at the ends). Names are unique within a lobby (`LobbyRoster` numbers a taken name, "Sam 2",
   and bots skip names people have); device ids aren't needed on a LAN of friends.
-- **Flow** (`Cups`, `CupRun`, host side): Grand Prix is every track in catalog order; Mixed Cup adds Sumo then Battle.
-  After each event `CupRun` scores the results, sends everyone a `CupStandingsMessage` (the table and when the next
-  event starts) and saves. The next event starts 10 s later straight from the results screen, unless the host pauses;
-  the host can also skip the wait. The countdown carries the grid order (pole first, protocol 11) from the table,
-  reversed with reverse grid, so newcomers start at the front with reverse grid and at the back without.
+- **Flow** (`Cups`, `CupRun`, host side): Grand Prix is every track in catalog order; Mixed Cup adds Battle. After each
+  event `CupRun` scores the results, sends everyone a `CupStandingsMessage` (the table and when the next event starts)
+  and saves. The next event starts 10 s later straight from the results screen, unless the host pauses; the host can
+  also skip the wait. The countdown carries the grid order (pole first, protocol 11) from the table, reversed with
+  reverse grid, so newcomers start at the front with reverse grid and at the back without.
 
 ## 11. Lobby and identity
 
@@ -743,13 +738,13 @@ effects look is in §13 Art (**Item effects**).
 
 ## 12. Disconnects
 
-| Situation                  | Behaviour                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Guest drops mid-race       | A bot takes over the car: the same id, name, colour, race progress and held item, now marked as a bot (`LobbyPlayer.IsBot`). The host's `BotCars` builds a bot for it from the roster and carries on from where the car was last seen, at its speed, with its laps (`CheckpointDetector.Resume`). Other phones just see the car carry on. The bot leaves with the others when the lobby reopens. Leaving in the lobby is still just leaving.                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| Guest rejoins              | Lobby only (no joining mid-race); reclaims their championship slot.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| App goes to the background | 10 s grace with the car coasting, then a bot takes over; control returns if the race is still running. Built: the host's `HostSession` takes over any guest it hasn't heard from for 10 s during an event, marking them a bot as for a drop. The first message from them afterwards gives the car back (`PlayerReturned`): the host's `BotCars` sends a `ControlReturnedMessage` (protocol 12) with where the car got to and its checkpoint count, and the guest carries on from there. The guest echoes the message back once its car is there (protocol 28), and until then the host neither relays nor uses that guest's car states: they come from where the car stood when the app went away, which could snap the car back for everyone or, in Sumo, put it off the shrunken platform. A guest still away when the event ends is back in the lobby as a player. |
-| Host leaves                | Session ends: "Host left". The host gets a confirmation before leaving. The screen is kept awake during sessions.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| Wi-Fi drops                | "Reconnecting…" until the NGO timeout (~5–10 s), then back to the menu. Built: a guest that hasn't heard from the host for 2.5 s (long enough to ride out one lost clock ping or reply, which may be all a lone guest on a dedicated server hears between races) shows "Reconnecting…" (`GuestSession.HostQuiet`). After 10 s it gives up (`HostLost`), shows why, and is back at the main menu 4 s later with the reason under the title. The transport's own timeout stays long so a guest can come back from the background (row above), and time in the background doesn't count as silence. The same 4 s return applies whenever a session ends ("The host left").                                                                                                                                                                                               |
+| Situation                  | Behaviour                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Guest drops mid-race       | A bot takes over the car: the same id, name, colour, race progress and held item, now marked as a bot (`LobbyPlayer.IsBot`). The host's `BotCars` builds a bot for it from the roster and carries on from where the car was last seen, at its speed, with its laps (`CheckpointDetector.Resume`). Other phones just see the car carry on. The bot leaves with the others when the lobby reopens. Leaving in the lobby is still just leaving.                                                                                                                                                                                                                                                                                                                                                                            |
+| Guest rejoins              | Lobby only (no joining mid-race); reclaims their championship slot.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| App goes to the background | 10 s grace with the car coasting, then a bot takes over; control returns if the race is still running. Built: the host's `HostSession` takes over any guest it hasn't heard from for 10 s during an event, marking them a bot as for a drop. The first message from them afterwards gives the car back (`PlayerReturned`): the host's `BotCars` sends a `ControlReturnedMessage` (protocol 12) with where the car got to and its checkpoint count, and the guest carries on from there. The guest echoes the message back once its car is there (protocol 28), and until then the host neither relays nor uses that guest's car states: they come from where the car stood when the app went away, which could snap the car back for everyone. A guest still away when the event ends is back in the lobby as a player. |
+| Host leaves                | Session ends: "Host left". The host gets a confirmation before leaving. The screen is kept awake during sessions.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| Wi-Fi drops                | "Reconnecting…" until the NGO timeout (~5–10 s), then back to the menu. Built: a guest that hasn't heard from the host for 2.5 s (long enough to ride out one lost clock ping or reply, which may be all a lone guest on a dedicated server hears between races) shows "Reconnecting…" (`GuestSession.HostQuiet`). After 10 s it gives up (`HostLost`), shows why, and is back at the main menu 4 s later with the reason under the title. The transport's own timeout stays long so a guest can come back from the background (row above), and time in the background doesn't count as silence. The same 4 s return applies whenever a session ends ("The host left").                                                                                                                                                 |
 
 ## 13. Tracks, arenas and art
 
@@ -763,14 +758,13 @@ effects look is in §13 Art (**Item effects**).
 - **Nothing leaves the track.** An invisible **fence** 5 m tall (`RoadMeshBuilder.FenceHeight`) stands upright on top of
   every wall, the road's, the pit lane's and the closed pit mouths', facing the same way, so no jump, bump or blast
   throws a car over a wall, where it would be stuck. It only collides: each is the wall below it raised onto its top and
-  stretched upright. The walled arenas' walls collide as high, but the Sumo platform has none: falling off it is how a
-  car goes out. Missiles, Seekers and Bombs keep to the road too (§8).
+  stretched upright. The arenas' walls collide as high. Missiles, Seekers and Bombs keep to the road too (§8).
 - **No road is below the ground** (`TrackSpline`), which is at height 0 with the grass just under it, so the grass never
   covers any. The road's height between two points never goes past either's, so it is level between two points at the
   same height, even where it climbs either side of them; and a banked road is raised, where it must be, so its low edge
   stays on the ground and its high one is lifted. Between two points banked opposite ways it eases from one's rise to
   the other's rather than drop to the ground and straight back up where the bank turns over.
-- Content: **10 tracks**, two of them in space, and **3 arenas** (Sumo platform, Battle bowl, Monster Jam stadium):
+- Content: **10 tracks**, two of them in space, and **2 arenas** (Battle bowl, Monster Jam stadium):
   - **Pebble Oval** (`oval`, ~390 m): an easy rounded rectangle.
   - **Canyon Hairpins** (`canyon`, ~590 m): a jump over a crest on the opening straight, two hairpins, a chicane and a
     fast sweeper.
@@ -884,19 +878,17 @@ effects look is in §13 Art (**Item effects**).
     line without a seam. The walls cast shadows from both sides, since their meshes face the road only; the road and
     grass cast none. The pit lane is asphalt and barrier too, mapped the same way, with its service box painted flat
     yellow. In space the asphalt is a bluer grey with a glowing cyan line, and the blocks are violet and ice. The arenas
-    are textured too: the Sumo platform is packed clay over a grass catch floor, the Battle bowl concrete in 5 m slabs
-    and the Monster Jam stadium dirt, each floor's texture repeating every 5 m and centred, so the shrinking Sumo
-    platform's stays put; their walls are padded panels, orange in the bowl and blue in the stadium, scuffed with tyre
-    rubber at bumper height, a panel to each wall segment. Neighbouring segments overlap, so each panel spans only the
-    part of its segment's face that shows, its dark seams where the faces meet. Ramps, scenery and items keep flat
-    colours, lit by the same sky, but for what items throw about (**Item effects**, below).
+    are textured too: the Battle bowl concrete in 5 m slabs and the Monster Jam stadium dirt, each floor's texture
+    repeating every 5 m and centred; their walls are padded panels, orange in the bowl and blue in the stadium, scuffed
+    with tyre rubber at bumper height, a panel to each wall segment. Neighbouring segments overlap, so each panel spans
+    only the part of its segment's face that shows, its dark seams where the faces meet. Ramps, scenery and items keep
+    flat colours, lit by the same sky, but for what items throw about (**Item effects**, below).
   - **The ground** (`TrackCatalog.WorldGround`, `GroundMeshBuilder`): one grass grid under the whole scene, reaching as
     far past every Earth track's ground and every arena's as the cameras see (600 m), with none under space's, so
     wherever the camera is the grass runs into the haze rather than ending where a track's or arena's own ground does.
     Each track's own patch is only a collider, at the grass's height, and arenas draw their own floors on top. Phones
     work the haze out at each vertex, so the grid's cells are at most 30 m across: across a bigger triangle the grass by
-    the camera would take on the haze of its far corners. It is 82 by 87 cells, under 15,000 triangles. The Sumo catch
-    floor still floats 10 m above it.
+    the camera would take on the haze of its far corners. It is 82 by 87 cells, under 15,000 triangles.
   - **Skid marks** (`SkidMarks`, `CarSkids`): a car above 4 m/s that drifts, or slips sideways faster than 1.5 m/s as in
     a spin or after a knock, leaves a strip behind each rear wheel on whatever ground is under it, darker the harder it
     slides. Each strip starts softly, lasts 10 s and fades over the last 4. The multiply particle shader draws them,

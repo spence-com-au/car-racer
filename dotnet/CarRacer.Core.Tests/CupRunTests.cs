@@ -377,8 +377,8 @@ namespace CarRacer.Core.Tests
             Assert.Equal(everyTrack, Cups.GrandPrix.Events.Select(e => e.TrackIndex));
             Assert.All(Cups.GrandPrix.Events, e => Assert.Equal(GameMode.Race, e.Mode));
             Assert.Equal(everyTrack, Cups.MixedCup.Events.Where(e => e.Mode == GameMode.Race).Select(e => e.TrackIndex));
-            Assert.Equal(new[] { GameMode.Sumo, GameMode.Battle }, Cups.MixedCup.Events.Skip(everyTrack.Length).Select(e => e.Mode));
-            Assert.Equal(everyTrack.Length + 2, Cups.MixedCup.Events.Count);
+            Assert.Equal(new[] { GameMode.Battle }, Cups.MixedCup.Events.Skip(everyTrack.Length).Select(e => e.Mode));
+            Assert.Equal(everyTrack.Length + 1, Cups.MixedCup.Events.Count);
             Assert.Same(Cups.MixedCup, Cups.Find("mixed"));
             Assert.Null(Cups.Find("nope"));
         }

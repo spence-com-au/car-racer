@@ -24,7 +24,7 @@ namespace CarRacer.Game.Net
     /// the countdown, and reports the checkpoints it crosses. In a race it also picks up item boxes
     /// and uses the held item (design doc §8), applying Boost and Shield to its own car at once,
     /// and takes item hits from the host (a shield soaks one up; otherwise the car spins out).
-    /// In Sumo and Battle (§7.0) the cars start round the arena instead, a car that is out can't be
+    /// In Battle (§7.0) the cars start round the arena instead, a car that is out can't be
     /// driven any more, and an item hit that lands on this phone's car goes to the host's referee. In
     /// Monster Jam every car is drawn as a monster truck, this phone's truck handles like one, and
     /// its jumps and crushes go to the host for its score.

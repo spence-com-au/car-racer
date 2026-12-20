@@ -5,48 +5,19 @@ using CarRacer.Core.Session;
 
 namespace CarRacer.Core.Arena
 {
-    /// <summary>What the host's event is (design doc §7). The values travel in network messages.</summary>
+    /// <summary>
+    /// What the host's event is (design doc §7). The values travel in network messages and the host's saved lobby
+    /// settings, so they are never renumbered.
+    /// </summary>
     public enum GameMode : byte
     {
         Race = 0,
-
-        /// <summary>A floating platform that shrinks; the last car on it wins.</summary>
-        Sumo = 1,
 
         /// <summary>An item fight in a walled bowl; the last car with lives left wins.</summary>
         Battle = 2,
 
         /// <summary>Monster trucks in a stunt stadium; the most points for air time and crushes wins (design doc §7.0).</summary>
         Monster = 3,
-    }
-
-    /// <summary>
-    /// The Sumo platform (design doc §7): a circle that holds its size for a grace period, then
-    /// shrinks steadily to a small final size and stays there. A car is out once its centre is
-    /// past the edge (it is about to fall) or it has fallen below the platform.
-    /// </summary>
-    public static class SumoRules
-    {
-        public const float StartRadius = 30f;
-        public const float EndRadius = 10f;
-        public const float GraceSeconds = 20f;
-        public const float ShrinkSeconds = 90f;
-
-        /// <summary>How far below the platform a car must drop to count as fallen, whatever its position.</summary>
-        public const float FallDepth = 3f;
-
-        public static float PlatformRadius(float secondsSinceStart)
-        {
-            float shrinking = (secondsSinceStart - GraceSeconds) / ShrinkSeconds;
-            float t = Math.Max(0f, Math.Min(1f, shrinking));
-            return StartRadius + (EndRadius - StartRadius) * t;
-        }
-
-        /// <summary>Whether a car at <paramref name="carPosition"/> is out, for a platform centred on <paramref name="centre"/>.</summary>
-        public static bool IsOut(Vec3 carPosition, Vec3 centre, float radius)
-        {
-            return carPosition.Y < centre.Y - FallDepth || (carPosition - centre).Flattened.Length > radius;
-        }
     }
 
     /// <summary>The Battle rules (design doc §7): lives, and the time limit after which the most lives wins.</summary>
@@ -176,7 +147,7 @@ namespace CarRacer.Core.Arena
         /// <summary>How long the player lasted, in ms from the start; the event's length for survivors.</summary>
         public long SurvivedMs;
 
-        /// <summary>Lives left (Battle; 0 in Sumo once out, 1 for a Sumo survivor).</summary>
+        /// <summary>Lives left; 0 once out.</summary>
         public int Lives;
     }
 
@@ -245,18 +216,6 @@ namespace CarRacer.Core.Arena
             return true;
         }
 
-        /// <summary>Puts a player straight out, whatever lives they have (fell off the arena).</summary>
-        public bool Eliminate(int playerId, long atMs)
-        {
-            if (!_lives.TryGetValue(playerId, out int lives) || lives <= 0)
-            {
-                return false;
-            }
-
-            _lives[playerId] = 1;
-            return LoseLife(playerId, atMs);
-        }
-
         /// <summary>Final placings at <paramref name="endMs"/>: survivors by lives, then the eliminated, last out first.</summary>
         public List<ArenaPlacing> Placings(long endMs)
         {
@@ -299,38 +258,26 @@ namespace CarRacer.Core.Arena
     /// <summary>Where cars start in an arena and, in Battle, where the item boxes sit (design doc §13: generated, not hand-placed).</summary>
     public static class ArenaLayout
     {
-        /// <summary>
-        /// The Sumo platform's top centre: floating off the end of the track scene, clear of its
-        /// ground, so a car that falls off has nothing to land on until the catch floor below.
-        /// </summary>
-        public static readonly Vec3 SumoCentre = new Vec3(45f, 40f, -260f);
-
-        /// <summary>The Battle bowl's floor centre, off the other end of the track scene.</summary>
+        /// <summary>The Battle bowl's floor centre, off the end of the track scene.</summary>
         public static readonly Vec3 BattleCentre = new Vec3(45f, 0f, 300f);
 
         /// <summary>The Monster Jam stadium's floor centre, south-east of the track scene.</summary>
         public static readonly Vec3 MonsterCentre = new Vec3(600f, 0f, -380f);
 
-        /// <summary>The arena's centre in <paramref name="mode"/> (Sumo, Battle or Monster).</summary>
-        public static Vec3 CentreFor(GameMode mode) => mode == GameMode.Battle ? BattleCentre : mode == GameMode.Monster ? MonsterCentre : SumoCentre;
+        /// <summary>The arena's centre in <paramref name="mode"/> (Battle or Monster).</summary>
+        public static Vec3 CentreFor(GameMode mode) => mode == GameMode.Monster ? MonsterCentre : BattleCentre;
 
-        /// <summary>The arena's radius at the start in <paramref name="mode"/> (Sumo, Battle or Monster).</summary>
-        public static float StartRadiusFor(GameMode mode) =>
-            mode == GameMode.Battle ? BattleRules.BowlRadius : mode == GameMode.Monster ? MonsterRules.StadiumRadius : SumoRules.StartRadius;
+        /// <summary>The arena's radius, to the inside of its wall, in <paramref name="mode"/> (Battle or Monster).</summary>
+        public static float StartRadiusFor(GameMode mode) => mode == GameMode.Monster ? MonsterRules.StadiumRadius : BattleRules.BowlRadius;
 
-        /// <summary>The Sumo catch floor reaches this far from below the platform's centre, to catch cars flung off it.</summary>
-        private const float SumoCatchFloorReach = 100f;
-
-        /// <summary>A walled arena's floor reaches this far past its radius, so no gap shows beneath the wall.</summary>
+        /// <summary>An arena's floor reaches this far past its radius, so no gap shows beneath the wall.</summary>
         private const float WalledFloorOverhang = 2f;
 
         /// <summary>
-        /// How far the ground under <paramref name="mode"/>'s arena (Sumo, Battle or Monster) reaches
-        /// from its centre along X and Z: the Sumo catch floor, or a walled arena's floor. It stays
-        /// clear of every track's ground.
+        /// How far the floor of <paramref name="mode"/>'s arena (Battle or Monster) reaches from its centre along X
+        /// and Z. It stays clear of every track's ground.
         /// </summary>
-        public static float GroundReach(GameMode mode) =>
-            mode == GameMode.Battle || mode == GameMode.Monster ? StartRadiusFor(mode) + WalledFloorOverhang : SumoCatchFloorReach;
+        public static float GroundReach(GameMode mode) => StartRadiusFor(mode) + WalledFloorOverhang;
 
         /// <summary>
         /// The Monster Jam stadium's ramps: four kickers round a ring halfway out, each facing along

@@ -1,23 +1,17 @@
 using CarRacer.Core.Arena;
-using CarRacer.Core.Race;
 using CarRacer.Core.Track;
-using CarRacer.Game.Net;
 using UnityEngine;
 
 namespace CarRacer.Game.Arenas
 {
     /// <summary>
-    /// The arenas (design doc §7.0), built from code next to the track scene: the floating Sumo
-    /// platform, which shrinks with <see cref="SumoRules.PlatformRadius"/> once a Sumo event is under
-    /// way, with a catch floor far below for the cars that fall off, the walled Battle bowl, and the
-    /// Monster Jam stadium with its ramps. Every phone works out the platform's size from the shared
-    /// start time, so it shrinks in step everywhere. The floors and walls are textured (<see cref="Surfaces"/>):
-    /// a clay ring over a grass catch floor, a concrete bowl and a dirt stadium, walled with padding.
+    /// The arenas (design doc §7.0), built from code next to the track scene: the walled Battle bowl
+    /// and the Monster Jam stadium with its ramps. The floors and walls are textured
+    /// (<see cref="Surfaces"/>): a concrete bowl and a dirt stadium, walled with padding.
     /// </summary>
     public sealed class ArenaVenues : MonoBehaviour
     {
-        private const float PlatformThickness = 1f;
-        private const float CatchFloorDepth = 30f;
+        private const float FloorThickness = 1f;
         private const int BowlWallSegments = 40;
         private const float BowlWallHeight = 1.6f;
         private const float StadiumWallHeight = 3f;
@@ -25,45 +19,17 @@ namespace CarRacer.Game.Arenas
         /// <summary>How much wider a wall segment is than its share of the ring, so it leaves no gaps.</summary>
         private const float WallOverlap = 1.08f;
 
-        private static readonly Color PlatformEdgeColour = new Color(0.9f, 0.3f, 0.25f);
         private static readonly Color RampColour = new Color(0.78f, 0.6f, 0.38f);
 
         private readonly System.Collections.Generic.List<Object> _owned = new System.Collections.Generic.List<Object>();
 
-        private NetworkSession _session;
-        private Transform _platform;
-        private Material _clay;
-        private float _platformRadius = -1f;
-
-        public static ArenaVenues Build(Transform parent, NetworkSession session)
+        public static ArenaVenues Build(Transform parent)
         {
             var venues = new GameObject("Arenas").AddComponent<ArenaVenues>();
             venues.transform.SetParent(parent, false);
-            venues._session = session;
-            venues.BuildSumo();
             venues.BuildBattle();
             venues.BuildMonster();
             return venues;
-        }
-
-        private void BuildSumo()
-        {
-            var centre = ArenaLayout.SumoCentre.ToUnity();
-            _clay = Own(Surfaces.Clay());
-            _platform = Solid(PrimitiveType.Cylinder, "Sumo platform", centre, Vector3.one, _clay);
-
-            // A thin red rim just under the top, so the edge reads from the overhead camera.
-            var rim = SimpleMaterials.Part(PrimitiveType.Cylinder, _platform, new Vector3(0f, -0.05f, 0f), new Vector3(1.04f, 0.92f, 1.04f), SimpleMaterials.Get(PlatformEdgeColour));
-            rim.name = "Rim";
-            SetPlatformRadius(SumoRules.StartRadius);
-
-            // Unity's plane is 10 m square.
-            float floorSize = 2f * ArenaLayout.GroundReach(GameMode.Sumo);
-            var grass = Own(Surfaces.Grass(floorSize, floorSize));
-            var floorScale = new Vector3(floorSize / 10f, 1f, floorSize / 10f);
-            var floorCentre = centre + Vector3.down * CatchFloorDepth;
-            var floor = Solid(PrimitiveType.Plane, "Sumo catch floor", floorCentre, floorScale, grass);
-            floor.gameObject.isStatic = true;
         }
 
         private void BuildBattle()
@@ -83,8 +49,8 @@ namespace CarRacer.Game.Arenas
             float radius = ArenaLayout.StartRadiusFor(mode);
             float floorDiameter = 2f * ArenaLayout.GroundReach(mode);
             Surfaces.FitDisc(floor, floorDiameter);
-            var floorCentre = centre + Vector3.down * (PlatformThickness / 2f);
-            var floorScale = new Vector3(floorDiameter, PlatformThickness / 2f, floorDiameter);
+            var floorCentre = centre + Vector3.down * (FloorThickness / 2f);
+            var floorScale = new Vector3(floorDiameter, FloorThickness / 2f, floorDiameter);
             Solid(PrimitiveType.Cylinder, $"{name} floor", floorCentre, floorScale, floor);
 
             float segment = 2f * Mathf.PI * radius / BowlWallSegments * WallOverlap;
@@ -162,31 +128,6 @@ namespace CarRacer.Game.Arenas
             part.transform.localScale = scale;
             part.GetComponent<Renderer>().sharedMaterial = material;
             return part.transform;
-        }
-
-        private void SetPlatformRadius(float radius)
-        {
-            _platformRadius = radius;
-
-            // Unity's cylinder is 1 m across and 2 m tall, centred on its middle; keep the top at the centre's height.
-            _platform.localScale = new Vector3(2f * radius, PlatformThickness / 2f, 2f * radius);
-            _platform.position = ArenaLayout.SumoCentre.ToUnity() + Vector3.down * (PlatformThickness / 2f);
-            Surfaces.FitDisc(_clay, 2f * radius);
-        }
-
-        private void Update()
-        {
-            var race = _session != null ? _session.Race : null;
-            float radius = SumoRules.StartRadius;
-            if (race != null && race.Mode == GameMode.Sumo && (race.Phase == RacePhase.Racing || race.Phase == RacePhase.Results))
-            {
-                radius = SumoRules.PlatformRadius(Mathf.Max(0f, NetworkSession.NowMs - race.StartAtLocalMs) / 1000f);
-            }
-
-            if (Mathf.Abs(radius - _platformRadius) > 0.05f)
-            {
-                SetPlatformRadius(radius);
-            }
         }
     }
 }

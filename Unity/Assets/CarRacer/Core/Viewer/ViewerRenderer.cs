@@ -44,8 +44,6 @@ namespace CarRacer.Core.Viewer
         private static readonly Rgb Grass = new Rgb(47, 90, 44);
         private static readonly Rgb Road = new Rgb(92, 94, 101);
         private static readonly Rgb RoadEdge = new Rgb(34, 35, 40);
-        private static readonly Rgb Void = new Rgb(14, 26, 51);
-        private static readonly Rgb Platform = new Rgb(107, 114, 128);
         private static readonly Rgb BowlFloor = new Rgb(74, 79, 92);
         private static readonly Rgb BowlWall = new Rgb(192, 57, 43);
         private static readonly Rgb Dirt = new Rgb(122, 90, 58);
@@ -180,13 +178,6 @@ namespace CarRacer.Core.Viewer
             }
 
             var view = ViewFor(scene.Mode, scene.TrackIndex);
-            if (scene.Mode == GameMode.Sumo)
-            {
-                var (cx, cy) = view.ToPixel(ArenaLayout.SumoCentre);
-                float r = scene.PlatformRadius * view.Scale;
-                frame.FillCircle(MapX + cx, MapY + cy, r + 4f, Accent);
-                frame.FillCircle(MapX + cx, MapY + cy, r, Platform);
-            }
 
             // Back markers first, so the leader's dot is on top.
             var cars = new List<ViewerCar>(scene.Cars);
@@ -213,7 +204,7 @@ namespace CarRacer.Core.Viewer
             }
         }
 
-        /// <summary>The map of a track or arena, without cars (and without Sumo's platform, which shrinks).</summary>
+        /// <summary>The map of a track or arena, without cars.</summary>
         private RgbImage MapFor(GameMode mode, int trackIndex)
         {
             int key = mode == GameMode.Race ? trackIndex : -1 - (int)mode;
@@ -226,9 +217,6 @@ namespace CarRacer.Core.Viewer
             var view = ViewFor(mode, trackIndex);
             switch (mode)
             {
-                case GameMode.Sumo:
-                    map.Fill(Void);
-                    break;
                 case GameMode.Battle:
                     DrawArenaFloor(map, view, ArenaLayout.BattleCentre, BattleRules.BowlRadius, BowlFloor, BowlWall);
                     break;

@@ -33,7 +33,7 @@ namespace CarRacer.Core.Scoring
         public IReadOnlyList<CupEvent> Events { get; }
     }
 
-    /// <summary>The built-in cups: Grand Prix (every track) and Mixed Cup (every track, then Sumo and Battle).</summary>
+    /// <summary>The built-in cups: Grand Prix (every track) and Mixed Cup (every track, then Battle).</summary>
     public static class Cups
     {
         public static readonly Cup GrandPrix = new Cup("grand-prix", "Grand Prix", new[]
@@ -62,7 +62,6 @@ namespace CarRacer.Core.Scoring
             CupEvent.Race(7),
             CupEvent.Race(8),
             CupEvent.Race(9),
-            CupEvent.ArenaEvent(GameMode.Sumo),
             CupEvent.ArenaEvent(GameMode.Battle),
         });
 

@@ -7,30 +7,6 @@ using Xunit;
 
 namespace CarRacer.Core.Tests
 {
-    public class SumoRulesTests
-    {
-        [Fact]
-        public void ThePlatformHoldsItsSizeThenShrinksAndStops()
-        {
-            Assert.Equal(SumoRules.StartRadius, SumoRules.PlatformRadius(0f));
-            Assert.Equal(SumoRules.StartRadius, SumoRules.PlatformRadius(SumoRules.GraceSeconds));
-            float halfway = SumoRules.GraceSeconds + SumoRules.ShrinkSeconds / 2f;
-            Assert.Equal((SumoRules.StartRadius + SumoRules.EndRadius) / 2f, SumoRules.PlatformRadius(halfway), 3);
-            Assert.Equal(SumoRules.EndRadius, SumoRules.PlatformRadius(SumoRules.GraceSeconds + SumoRules.ShrinkSeconds));
-            Assert.Equal(SumoRules.EndRadius, SumoRules.PlatformRadius(1000f));
-        }
-
-        [Fact]
-        public void ACarIsOutPastTheEdgeOrWhenItHasFallen()
-        {
-            var centre = new Vec3(0f, 10f, 0f);
-            Assert.False(SumoRules.IsOut(new Vec3(19f, 10.6f, 0f), centre, 20f));
-            Assert.True(SumoRules.IsOut(new Vec3(21f, 10.6f, 0f), centre, 20f));
-            Assert.True(SumoRules.IsOut(new Vec3(0f, 10f - SumoRules.FallDepth - 0.1f, 0f), centre, 20f));
-            Assert.False(SumoRules.IsOut(new Vec3(0f, 15f, 0f), centre, 20f)); // airborne over the platform
-        }
-    }
-
     public class EliminationTrackerTests
     {
         [Fact]
@@ -38,10 +14,10 @@ namespace CarRacer.Core.Tests
         {
             var tracker = new EliminationTracker(new[] { 0, 1, 2, 3 });
             Assert.False(tracker.IsOver);
-            Assert.True(tracker.Eliminate(2, 5000));
-            Assert.True(tracker.Eliminate(0, 9000));
+            Assert.True(tracker.LoseLife(2, 5000));
+            Assert.True(tracker.LoseLife(0, 9000));
             Assert.False(tracker.IsOver);
-            Assert.True(tracker.Eliminate(3, 12000));
+            Assert.True(tracker.LoseLife(3, 12000));
             Assert.True(tracker.IsOver);
 
             var placings = tracker.Placings(12000);
@@ -77,13 +53,11 @@ namespace CarRacer.Core.Tests
         }
 
         [Fact]
-        public void EliminatingIgnoresLivesAndUnknownPlayers()
+        public void AnUnknownPlayerHasNoLivesToLose()
         {
             var tracker = new EliminationTracker(new[] { 0, 1 }, 3);
-            Assert.True(tracker.Eliminate(0, 50));
-            Assert.False(tracker.Eliminate(0, 60));
-            Assert.False(tracker.Eliminate(7, 60));
-            Assert.Equal(1, tracker.Remaining);
+            Assert.False(tracker.LoseLife(7, 60));
+            Assert.Equal(2, tracker.Remaining);
         }
 
         [Fact]
@@ -91,7 +65,7 @@ namespace CarRacer.Core.Tests
         {
             var tracker = new EliminationTracker(new[] { 0 });
             Assert.False(tracker.IsOver);
-            tracker.Eliminate(0, 1000);
+            tracker.LoseLife(0, 1000);
             Assert.True(tracker.IsOver);
         }
     }
@@ -125,7 +99,7 @@ namespace CarRacer.Core.Tests
         [Fact]
         public void EachPlayerHasTheirOwnStartSlot()
         {
-            foreach (var mode in new[] { GameMode.Sumo, GameMode.Battle })
+            foreach (var mode in new[] { GameMode.Battle, GameMode.Monster })
             {
                 var centre = ArenaLayout.CentreFor(mode);
                 for (int a = 0; a < LobbyRoster.MaxPlayers; a++)
@@ -145,10 +119,9 @@ namespace CarRacer.Core.Tests
     public class ArenaStandingsTests
     {
         [Fact]
-        public void OnlySumoAndBattleCarsWithAPlaceAreOut()
+        public void OnlyBattleCarsWithAPlaceAreOut()
         {
             var placed = new StandingsEntry { FinishPosition = 2 };
-            Assert.True(placed.IsOut(GameMode.Sumo));
             Assert.True(placed.IsOut(GameMode.Battle));
             Assert.False(placed.IsOut(GameMode.Race)); // finished, not out
             Assert.False(placed.IsOut(GameMode.Monster)); // a place there must never lock a truck's controls
@@ -168,7 +141,6 @@ namespace CarRacer.Core.Tests
             Assert.Equal(MonsterRules.TimeLimitMs - 30_000, EventClock.TimeLeftMs(GameMode.Monster, 30_000));
             Assert.Equal(0, EventClock.TimeLeftMs(GameMode.Battle, BattleRules.TimeLimitMs + 1));
             Assert.Equal(0, EventClock.TimeLimitMs(GameMode.Race));
-            Assert.Equal(0, EventClock.TimeLimitMs(GameMode.Sumo));
         }
     }
 }

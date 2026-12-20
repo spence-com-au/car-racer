@@ -34,8 +34,7 @@ namespace CarRacer.Core.Tests
         [Fact]
         public void ArenasShareATune()
         {
-            Assert.Equal(MusicChoice.Arena, MusicChoice.For(true, GameMode.Sumo, 2));
-            Assert.Equal(MusicChoice.Arena, MusicChoice.For(true, GameMode.Battle, 0));
+            Assert.Equal(MusicChoice.Arena, MusicChoice.For(true, GameMode.Battle, 2));
             Assert.Equal(MusicChoice.Arena, MusicChoice.For(true, GameMode.Monster, 1));
         }
 

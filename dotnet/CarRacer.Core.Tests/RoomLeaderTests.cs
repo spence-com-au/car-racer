@@ -104,8 +104,8 @@ namespace CarRacer.Core.Tests
             Command(2, LobbyCommand.ChangeSettings, Settings(laps: 7));
             Assert.Equal(3, _server.Settings.Laps);
 
-            Command(1, LobbyCommand.ChangeSettings, Settings(GameMode.Sumo, laps: 5, track: 2));
-            Assert.Equal(GameMode.Sumo, _server.Settings.Mode);
+            Command(1, LobbyCommand.ChangeSettings, Settings(GameMode.Monster, laps: 5, track: 2));
+            Assert.Equal(GameMode.Monster, _server.Settings.Mode);
             Assert.Equal(5, _server.Settings.Laps);
             Assert.Equal(2, _server.Settings.Track);
             Assert.Equal(5, _transport.To<LobbySettingsMessage>(2).Last().Settings.Laps);

@@ -15,7 +15,7 @@ namespace CarRacer.Core.Tests
         [Fact]
         public void NamesModesEventsAndRules()
         {
-            Assert.Equal(new[] { "Race", "Sumo", "Battle", "Monster Jam" }, new[] { GameMode.Race, GameMode.Sumo, GameMode.Battle, GameMode.Monster }.Select(EventText.ModeName));
+            Assert.Equal(new[] { "Race", "Battle", "Monster Jam" }, new[] { GameMode.Race, GameMode.Battle, GameMode.Monster }.Select(EventText.ModeName));
             Assert.Equal(new[] { "Very easy", "Easy", "Normal", "Hard" }, LobbySettings.BotDifficulties.Select(EventText.DifficultyName));
             Assert.Equal(TrackCatalog.Layouts[0].Definition.DisplayName, EventText.EventName(GameMode.Race, 99));
             Assert.Equal("Battle", EventText.EventName(GameMode.Battle, 3));
@@ -73,9 +73,9 @@ namespace CarRacer.Core.Tests
         public void SummarisesTheNextEventFromCleanSettings()
         {
             var settings = LobbySettings.Default;
-            settings.Mode = GameMode.Sumo;
+            settings.Mode = GameMode.Monster;
             settings.Rules = new EventRules(false, true, true);
-            Assert.Equal("Sumo. Rules: no damage", EventText.SettingsSummary(settings));
+            Assert.Equal("Monster Jam. Rules: no damage", EventText.SettingsSummary(settings));
             settings.Cup = 1;
             string cup = Scoring.Cups.All[0].Name;
             Assert.Equal(cup + ", 3 laps a race. Rules: no damage", EventText.SettingsSummary(settings));
@@ -169,12 +169,9 @@ namespace CarRacer.Core.Tests
             Assert.Equal(("Lives 2", "2 / 3 left", "2:00.00"), EventText.PhoneStatus(battle, 1, lapsCompleted: 0, sinceStartMs: 60_000));
             Assert.Equal(("Out: 3rd", "2 / 3 left", "2:00.00"), EventText.PhoneStatus(battle, 2, lapsCompleted: 0, sinceStartMs: 60_000));
 
-            // Sumo has neither lives nor a clock, and nothing is listed before the first standings.
-            var sumo = new FakeRaceView { Mode = GameMode.Sumo, Standings = standings };
-            Assert.Equal(("Still on", "2 / 3 left", string.Empty), EventText.PhoneStatus(sumo, 1, lapsCompleted: 0, sinceStartMs: 60_000));
-            Assert.Equal(("Out: 3rd", "2 / 3 left", string.Empty), EventText.PhoneStatus(sumo, 2, lapsCompleted: 0, sinceStartMs: 60_000));
-            sumo.Standings = null;
-            Assert.Equal((string.Empty, string.Empty, string.Empty), EventText.PhoneStatus(sumo, 1, lapsCompleted: 0, sinceStartMs: 60_000));
+            // Nothing but the clock is shown before the first standings.
+            battle.Standings = null;
+            Assert.Equal((string.Empty, string.Empty, "2:00.00"), EventText.PhoneStatus(battle, 1, lapsCompleted: 0, sinceStartMs: 60_000));
         }
     }
 

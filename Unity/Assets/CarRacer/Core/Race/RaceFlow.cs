@@ -22,7 +22,7 @@ namespace CarRacer.Core.Race
         RacePhase Phase { get; }
         int LapCount { get; }
 
-        /// <summary>Race, Sumo, Battle or Monster; set by each countdown.</summary>
+        /// <summary>Race, Battle or Monster; set by each countdown.</summary>
         GameMode Mode { get; }
 
         /// <summary>Which track a race is on (an index into the game's track list); set by each countdown.</summary>
@@ -66,12 +66,11 @@ namespace CarRacer.Core.Race
     /// The host's race referee (design doc §2, §7.1): starts a synced countdown, validates every
     /// player's checkpoints with a <see cref="RaceTracker"/>, announces finishers, broadcasts
     /// standings, ends the race when everyone is home or 30 s after the winner, and reopens the lobby.
-    /// In Sumo and Battle (§7.0) it referees with an <see cref="EliminationTracker"/> instead: in
-    /// Sumo it puts out any car off the shrinking platform, in Battle each spin-out costs a life,
-    /// and the event ends when at most one car is left (or Battle's time runs out). Arena standings
-    /// carry each player's lives in <see cref="StandingsEntry.LapsCompleted"/> and, once they are
-    /// out, their place in <see cref="StandingsEntry.FinishPosition"/>; results carry how long each
-    /// lasted as the race time. In Monster Jam it keeps score with a <see cref="StuntTracker"/>
+    /// In Battle (§7.0) it referees with an <see cref="EliminationTracker"/> instead: each spin-out
+    /// costs a life, and the event ends when at most one car is left or the time runs out. Battle
+    /// standings carry each player's lives in <see cref="StandingsEntry.LapsCompleted"/> and, once
+    /// they are out, their place in <see cref="StandingsEntry.FinishPosition"/>; results carry how
+    /// long each lasted as the race time. In Monster Jam it keeps score with a <see cref="StuntTracker"/>
     /// from the stunts each phone reports, standings and results carry the points, and the event
     /// ends when the time runs out.
     /// </summary>
@@ -100,7 +99,7 @@ namespace CarRacer.Core.Race
 
         /// <param name="checkpointCounts">Each track's checkpoint count, by track index.</param>
         /// <param name="fractionToNextCheckpoint">How far (0..1) a player's car is towards its next checkpoint, from track geometry.</param>
-        /// <param name="carPositions">Where the host sees each car, for Sumo's platform edge; not needed for races.</param>
+        /// <param name="carPositions">Where the host sees each car, for Monster Jam's crushes; not needed for races.</param>
         public HostRace(HostSession session, IReadOnlyList<int> checkpointCounts, Func<long> clockMs, Func<int, float> fractionToNextCheckpoint, CarPositionLookup carPositions = null)
         {
             _session = session;
@@ -131,7 +130,7 @@ namespace CarRacer.Core.Race
         /// <summary>The race referee; null in arena modes.</summary>
         public RaceTracker Tracker { get; private set; }
 
-        /// <summary>The arena referee in Sumo and Battle; null otherwise.</summary>
+        /// <summary>The arena referee in Battle; null otherwise.</summary>
         public EliminationTracker Arena { get; private set; }
 
         /// <summary>The Monster Jam scorer; null otherwise.</summary>
@@ -185,7 +184,7 @@ namespace CarRacer.Core.Race
             }
 
             Tracker = mode == GameMode.Race ? new RaceTracker(_checkpointCounts[trackIndex], laps, ids) : null;
-            Arena = mode == GameMode.Sumo || mode == GameMode.Battle ? new EliminationTracker(ids, mode == GameMode.Battle ? BattleRules.StartingLives : 1) : null;
+            Arena = mode == GameMode.Battle ? new EliminationTracker(ids, BattleRules.StartingLives) : null;
             Stunts = mode == GameMode.Monster ? new StuntTracker(ids) : null;
             LapCount = laps;
             StartAtLocalMs = _clockMs() + StartLeadMs + CountdownMs;
@@ -267,9 +266,6 @@ namespace CarRacer.Core.Race
                 Score(botId, kind, airMs, victimId);
             }
         }
-
-        /// <summary>Sumo's platform radius now (design doc §7.0).</summary>
-        public float PlatformRadius => SumoRules.PlatformRadius(Math.Max(0, _clockMs() - StartAtLocalMs) / 1000f);
 
         /// <summary>A bot's car (which the host drives) crossed checkpoint <paramref name="index"/>.</summary>
         public void ReportBotCheckpoint(byte botId, int index)
@@ -370,25 +366,12 @@ namespace CarRacer.Core.Race
         private void TickArena(long now)
         {
             long elapsed = now - StartAtLocalMs;
-            if (Mode == GameMode.Sumo && _carPositions != null)
-            {
-                float radius = PlatformRadius;
-                foreach (int id in Arena.PlayerIds)
-                {
-                    if (!Arena.IsOut(id) && _carPositions((byte)id, out Vec3 position) && SumoRules.IsOut(position, ArenaLayout.SumoCentre, radius))
-                    {
-                        Arena.Eliminate(id, elapsed);
-                        SendStandingsNow();
-                    }
-                }
-            }
-
             if (now >= _nextStandingsMs)
             {
                 SendStandingsNow();
             }
 
-            if (Arena.IsOver || (Mode == GameMode.Battle && elapsed >= BattleRules.TimeLimitMs))
+            if (Arena.IsOver || elapsed >= BattleRules.TimeLimitMs)
             {
                 EndArena(elapsed);
             }
@@ -648,7 +631,7 @@ namespace CarRacer.Core.Race
         }
     }
 
-    /// <summary>Who is out of an arena event (Sumo or Battle, design doc §7.0), as every phone sees it.</summary>
+    /// <summary>Who is out of a Battle (design doc §7.0), as every phone sees it.</summary>
     public static class ArenaStandings
     {
         /// <summary>Whether <paramref name="playerId"/> is out of the arena event, from the latest standings.</summary>

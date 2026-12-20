@@ -72,7 +72,7 @@ namespace CarRacer.Core.Tests
             var noItems = EventRules.Default.WithItems(false);
             Assert.True(noItems.For(GameMode.Battle).Items);
             Assert.False(noItems.For(GameMode.Race).Items);
-            Assert.False(noItems.For(GameMode.Sumo).Items);
+            Assert.False(noItems.For(GameMode.Monster).Items);
             Assert.False(noItems.WithDamage(false).For(GameMode.Battle).Damage, "only items are forced");
         }
 
@@ -82,7 +82,6 @@ namespace CarRacer.Core.Tests
         [InlineData(GameMode.Race, RacePhase.Lobby, true, false)]
         [InlineData(GameMode.Race, RacePhase.Countdown, true, false)]
         [InlineData(GameMode.Race, RacePhase.Results, true, false)]
-        [InlineData(GameMode.Sumo, RacePhase.Racing, true, false)]
         [InlineData(GameMode.Battle, RacePhase.Racing, true, false)]
         [InlineData(GameMode.Monster, RacePhase.Racing, true, false)]
         public void DamageCountsOnlyWhileRacingARace(GameMode mode, RacePhase phase, bool damage, bool expected)

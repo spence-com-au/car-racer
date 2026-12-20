@@ -30,7 +30,7 @@ namespace CarRacer.Core.Track
             new Vec3(-20f, 0f, 520f),
             new Vec3(-450f, 0f, 520f),
 
-            // South of the Sumo platform, and east of the bowl.
+            // South of the first track, and east of the bowl.
             new Vec3(-450f, 0f, -520f),
             new Vec3(-30f, 0f, -560f),
             new Vec3(550f, 0f, 520f),
@@ -100,7 +100,7 @@ namespace CarRacer.Core.Track
                 maxZ = Math.Max(maxZ, ground.MaxZ);
             }
 
-            foreach (var mode in new[] { GameMode.Sumo, GameMode.Battle, GameMode.Monster })
+            foreach (var mode in new[] { GameMode.Battle, GameMode.Monster })
             {
                 var centre = ArenaLayout.CentreFor(mode);
                 float reach = ArenaLayout.GroundReach(mode);

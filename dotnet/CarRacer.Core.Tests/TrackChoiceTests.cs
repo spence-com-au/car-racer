@@ -68,7 +68,7 @@ namespace CarRacer.Core.Tests
                 areas.Add((layout.Definition.Id, minX, maxX, minZ, maxZ));
             }
 
-            foreach (var mode in new[] { GameMode.Sumo, GameMode.Battle, GameMode.Monster })
+            foreach (var mode in new[] { GameMode.Battle, GameMode.Monster })
             {
                 var centre = ArenaLayout.CentreFor(mode);
                 float reach = ArenaLayout.GroundReach(mode);
@@ -92,7 +92,7 @@ namespace CarRacer.Core.Tests
             var world = TrackCatalog.WorldGround();
             var areas = TrackCatalog.Layouts.Where(l => l.Definition.Setting == TrackSetting.Earth)
                 .Select(TrackCatalog.Ground).ToList();
-            foreach (var mode in new[] { GameMode.Sumo, GameMode.Battle, GameMode.Monster })
+            foreach (var mode in new[] { GameMode.Battle, GameMode.Monster })
             {
                 var centre = ArenaLayout.CentreFor(mode);
                 float reach = ArenaLayout.GroundReach(mode);
@@ -164,7 +164,7 @@ namespace CarRacer.Core.Tests
         [Fact]
         public void ArenasIgnoreTheTrack()
         {
-            Assert.True(_race.Start(1, GameMode.Sumo, 2));
+            Assert.True(_race.Start(1, GameMode.Battle, 2));
             Assert.Equal(0, _race.TrackIndex);
             Assert.Equal(0, _guestRace.TrackIndex);
         }

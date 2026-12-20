@@ -25,7 +25,6 @@ namespace CarRacer.Core.Tests
         private static readonly byte[] Asphalt = SurfaceTextures.Asphalt();
         private static readonly byte[] Grass = SurfaceTextures.Grass();
         private static readonly byte[] Barrier = SurfaceTextures.Barrier();
-        private static readonly byte[] Clay = SurfaceTextures.Clay();
         private static readonly byte[] Concrete = SurfaceTextures.Concrete();
         private static readonly byte[] Dirt = SurfaceTextures.Dirt();
         private static readonly byte[] BowlWall = SurfaceTextures.BowlWall();
@@ -45,7 +44,7 @@ namespace CarRacer.Core.Tests
             Assert.Equal(AsphaltSize * AsphaltSize * 4, Asphalt.Length);
             Assert.Equal(GrassSize * GrassSize * 4, Grass.Length);
             Assert.Equal(BarrierWidth * BarrierHeight * 4, Barrier.Length);
-            foreach (var floor in new[] { Clay, Concrete, Dirt })
+            foreach (var floor in new[] { Concrete, Dirt })
             {
                 Assert.Equal(FloorSize * FloorSize * 4, floor.Length);
             }
@@ -55,7 +54,7 @@ namespace CarRacer.Core.Tests
                 Assert.Equal(PanelWidth * PanelHeight * 4, panel.Length);
             }
 
-            foreach (var texture in new[] { Asphalt, Grass, Barrier, Clay, Concrete, Dirt, BowlWall, StadiumWall })
+            foreach (var texture in new[] { Asphalt, Grass, Barrier, Concrete, Dirt, BowlWall, StadiumWall })
             {
                 Assert.True(Enumerable.Range(0, texture.Length / 4).All(i => texture[i * 4 + 3] == 255));
             }
@@ -67,7 +66,6 @@ namespace CarRacer.Core.Tests
             Assert.Equal(Asphalt, SurfaceTextures.Asphalt());
             Assert.Equal(Grass, SurfaceTextures.Grass());
             Assert.Equal(Barrier, SurfaceTextures.Barrier());
-            Assert.Equal(Clay, SurfaceTextures.Clay());
             Assert.Equal(Concrete, SurfaceTextures.Concrete());
             Assert.Equal(Dirt, SurfaceTextures.Dirt());
             Assert.Equal(BowlWall, SurfaceTextures.BowlWall());
@@ -88,7 +86,7 @@ namespace CarRacer.Core.Tests
         {
             AssertSeamless(Asphalt, AsphaltSize, AsphaltSize);
             AssertSeamless(SpaceRoad, AsphaltSize, AsphaltSize);
-            var tiling = new[] { (Grass, GrassSize), (Clay, FloorSize), (Concrete, FloorSize), (Dirt, FloorSize) };
+            var tiling = new[] { (Grass, GrassSize), (Concrete, FloorSize), (Dirt, FloorSize) };
             foreach (var (texture, size) in tiling)
             {
                 AssertSeamless(texture, size, size);
@@ -155,14 +153,10 @@ namespace CarRacer.Core.Tests
         }
 
         [Fact]
-        public void TheArenaFloorsAreTanClayGreyConcreteInSlabsAndDarkerDirt()
+        public void TheArenaFloorsAreGreyConcreteInSlabsAndBrownDirt()
         {
-            var clay = MeanColour(Clay, FloorSize, 0, FloorSize, 0, FloorSize);
-            Assert.True(clay.R > clay.G && clay.G > clay.B, $"clay {clay}");
             var dirt = MeanColour(Dirt, FloorSize, 0, FloorSize, 0, FloorSize);
             Assert.True(dirt.R > dirt.G && dirt.G > dirt.B, $"dirt {dirt}");
-            double dirtLuma = MeanLuma(Dirt, FloorSize, 0, FloorSize, 0, FloorSize);
-            Assert.True(dirtLuma < 0.8 * MeanLuma(Clay, FloorSize, 0, FloorSize, 0, FloorSize));
 
             var concrete = MeanColour(Concrete, FloorSize, 1, FloorSize - 1, 1, FloorSize - 1);
             bool grey = Math.Abs(concrete.R - concrete.G) < 0.03 && Math.Abs(concrete.G - concrete.B) < 0.03;
