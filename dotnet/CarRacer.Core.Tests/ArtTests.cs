@@ -27,13 +27,15 @@ f -4/-4/-1 -3/-3/-1 -2/-2/-1
 ";
 
         [Fact]
-        public void ReadsGroupsAndSplitsQuadsIntoTriangles()
+        public void ReadsGroupsAndSplitsQuadsIntoTrianglesSharingCorners()
         {
             var model = ObjModel.Parse(Quad);
             Assert.Equal(new[] { "floor", "extra" }, model.Parts.Select(p => p.Name));
             Assert.Equal(6, model.Parts[0].Triangles.Count);
-            Assert.Equal(6, model.Parts[0].Positions.Count);
             Assert.Equal(3, model.TriangleCount);
+
+            // The two triangles share the corners of the quad's diagonal.
+            Assert.Equal(4, model.Parts[0].Positions.Count);
         }
 
         [Fact]

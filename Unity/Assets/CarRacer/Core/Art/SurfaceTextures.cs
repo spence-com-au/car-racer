@@ -47,7 +47,9 @@ namespace CarRacer.Core.Art
         private const int SmokeSeed = 173;
         private const int ScorchSeed = 191;
         private const int OilSeed = 211;
+        private const int StreetSeed = 227;
         private const int WaterSeed = 229;
+        private const int PavingSeed = 239;
 
         private static readonly Vec3 Lush = new Vec3(0.23f, 0.39f, 0.13f);
         private static readonly Vec3 Meadow = new Vec3(0.32f, 0.48f, 0.17f);
@@ -271,6 +273,36 @@ namespace CarRacer.Core.Art
                 }
 
                 return new Vec3(grey, grey, grey * 1.02f);
+            });
+        }
+
+        /// <summary>The city's streets (design doc §7.0): the road's asphalt, without its edge lines, as a floor's tile.</summary>
+        public static byte[] StreetAsphalt()
+        {
+            return Floor(StreetSeed, (u, v, grain) =>
+            {
+                float grey = 0.27f + 0.07f * (Fractal(u, v, 8, 8, 4, StreetSeed) - 0.5f) + 0.04f * (grain - 0.5f);
+                return new Vec3(grey, grey, grey * 1.03f);
+            });
+        }
+
+        /// <summary>The city's pavements: pale, warm slabs, two by two to a tile, with a dark joint round each.</summary>
+        public static byte[] Paving()
+        {
+            const float half = FloorSize / 2f;
+            return Floor(PavingSeed, (u, v, grain) =>
+            {
+                float grey = 0.66f + 0.05f * (Fractal(u, v, 4, 4, 3, PavingSeed) - 0.5f) + 0.04f * (grain - 0.5f);
+
+                // As the concrete's: a pixel either side of each slab's edge.
+                float x = u * FloorSize % half;
+                float y = v * FloorSize % half;
+                if (Math.Min(Math.Min(x, half - x), Math.Min(y, half - y)) < 1f)
+                {
+                    grey *= 0.6f;
+                }
+
+                return new Vec3(grey * 1.02f, grey, grey * 0.95f);
             });
         }
 

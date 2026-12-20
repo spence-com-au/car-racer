@@ -1,0 +1,185 @@
+using System;
+using System.Collections.Generic;
+using CarRacer.Core.Arena;
+using CarRacer.Core.Numerics;
+
+namespace CarRacer.Core.Art
+{
+    /// <summary>
+    /// Tag's city's buildings (design doc §7.0, §13), from Kenney's City Kit (Commercial): rows of shops and offices,
+    /// with a tower here and there, their shopfronts to the street. On a block's lot a row runs along each side, each
+    /// taking the corner ahead of it, so the four leave a hidden courtyard in the middle; on a lot beside an alley one
+    /// row faces the street, its back to the alley; and the fronts round the outer street face in. A row's buildings
+    /// stand front to the lot's edge and side by side, any length left over shared out as gaps between them. The
+    /// placement is the same every time, and comes in <see cref="Chunks"/> to bake one mesh each, so a camera in one
+    /// street doesn't draw the far side of the city.
+    /// </summary>
+    public static class CityScenery
+    {
+        /// <summary>The kit's models and their shared texture, in <c>Resources/Models/City</c>.</summary>
+        public const string Folder = "City";
+
+        public const string Texture = "colormap";
+
+        /// <summary>Shops and offices of two to four storeys.</summary>
+        public static readonly string[] Houses =
+        {
+            "building-a", "building-b", "building-c", "building-d", "building-e",
+            "building-f", "building-g", "building-h", "building-i", "building-k",
+        };
+
+        /// <summary>Towers of seven to thirteen storeys.</summary>
+        public static readonly string[] Towers =
+        {
+            "building-skyscraper-a", "building-skyscraper-b", "building-skyscraper-c", "building-skyscraper-d",
+            "building-skyscraper-e",
+        };
+
+        /// <summary>The kit's storey is about 0.4 of its units; this makes it 3.2 m.</summary>
+        public const float Scale = 8f;
+
+        /// <summary>How deep each row on a block's lot is: a building deeper than this is scaled down to fit.</summary>
+        public const float BlockRowDepth = 9f;
+
+        /// <summary>The share of buildings that are towers.</summary>
+        public const float TowerShare = 0.2f;
+
+        /// <summary>The fronts round the outer street come in chunks this long, one street's pitch.</summary>
+        public const float FrontsChunkLength = CityLayout.StreetPitch;
+
+        /// <summary>
+        /// The buildings, in chunks: one for each lot in <see cref="CityLayout.Buildings"/>, then the fronts a stretch
+        /// at a time. <paramref name="size"/> gives a model's extent before scaling, or zero for one that isn't loaded,
+        /// which is left out.
+        /// </summary>
+        public static List<List<PropPlacement>> Chunks(Func<string, Vec3> size)
+        {
+            // A fixed seed, so the placement is the same every time.
+            var random = new Random(1);
+            var chunks = new List<List<PropPlacement>>();
+            foreach (var lot in CityLayout.Buildings)
+            {
+                var chunk = new List<PropPlacement>();
+                chunks.Add(chunk);
+                if (lot.Depth >= 2f * BlockRowDepth)
+                {
+                    AddPinwheel(chunk, lot, size, random);
+                    continue;
+                }
+
+                // Beside an alley: one row, facing the street rather than the alley.
+                bool south = lot.Middle.Z < CityLayout.Centre.Z;
+                var edge = south ? lot.MinZ : lot.MaxZ;
+                var outward = new Vec3(0f, 0f, south ? -1f : 1f);
+                AddRow(chunk, new Vec3(lot.MinX, 0f, edge), new Vec3(lot.MaxX, 0f, edge), outward, lot.Depth, size, random);
+            }
+
+            foreach (var strip in CityLayout.Fronts)
+            {
+                // Facing in, across the outer street, from the strip's side nearest the city.
+                var towards = CityLayout.Centre - strip.Middle;
+                bool alongX = strip.Width > strip.Depth;
+                var inward = alongX ? new Vec3(0f, 0f, Math.Sign(towards.Z)) : new Vec3(Math.Sign(towards.X), 0f, 0f);
+                float depth = alongX ? strip.Depth : strip.Width;
+                var start = alongX
+                    ? new Vec3(strip.MinX, 0f, inward.Z > 0f ? strip.MaxZ : strip.MinZ)
+                    : new Vec3(inward.X > 0f ? strip.MaxX : strip.MinX, 0f, strip.MinZ);
+                var along = alongX ? new Vec3(1f, 0f, 0f) : new Vec3(0f, 0f, 1f);
+                float length = alongX ? strip.Width : strip.Depth;
+                int pieces = (int)MathF.Ceiling(length / FrontsChunkLength - 0.01f);
+                for (int i = 0; i < pieces; i++)
+                {
+                    var chunk = new List<PropPlacement>();
+                    chunks.Add(chunk);
+                    var from = start + along * (length * i / pieces);
+                    var to = start + along * (length * (i + 1) / pieces);
+                    AddRow(chunk, from, to, inward, depth, size, random);
+                }
+            }
+
+            return chunks;
+        }
+
+        /// <summary>
+        /// A row along each side of <paramref name="lot"/>, each starting at a corner and stopping a row's depth short
+        /// of the next, so the four meet without overlapping round a courtyard.
+        /// </summary>
+        private static void AddPinwheel(List<PropPlacement> chunk, GroundRect lot, Func<string, Vec3> size, Random random)
+        {
+            const float d = BlockRowDepth;
+            var south = new Vec3(0f, 0f, -1f);
+            var east = new Vec3(1f, 0f, 0f);
+            AddRow(chunk, new Vec3(lot.MinX, 0f, lot.MinZ), new Vec3(lot.MaxX - d, 0f, lot.MinZ), south, d, size, random);
+            AddRow(chunk, new Vec3(lot.MaxX, 0f, lot.MinZ), new Vec3(lot.MaxX, 0f, lot.MaxZ - d), east, d, size, random);
+            AddRow(chunk, new Vec3(lot.MaxX, 0f, lot.MaxZ), new Vec3(lot.MinX + d, 0f, lot.MaxZ), -south, d, size, random);
+            AddRow(chunk, new Vec3(lot.MinX, 0f, lot.MaxZ), new Vec3(lot.MinX, 0f, lot.MinZ + d), -east, d, size, random);
+        }
+
+        /// <summary>
+        /// Buildings side by side from <paramref name="from"/> to <paramref name="to"/>, along the edge of a lot, their
+        /// fronts on it facing <paramref name="facing"/> and none deeper than <paramref name="depth"/>. Each is picked
+        /// at random from those that still fit, until none does; what is left of the edge is shared out between them.
+        /// </summary>
+        private static void AddRow(
+            List<PropPlacement> chunk, Vec3 from, Vec3 to, Vec3 facing, float depth, Func<string, Vec3> size, Random random)
+        {
+            float length = (to - from).Length;
+            var along = (to - from) / length;
+            var picked = new List<(string Model, float Scale, float Width, float Depth)>();
+            var fits = new List<(string Model, float Scale, float Width, float Depth)>();
+            float used = 0f;
+            while (true)
+            {
+                // A tower where one fits, or else a house.
+                bool tower = random.NextDouble() < TowerShare;
+                Fitting(tower ? Towers : Houses, length - used, depth, size, fits);
+                if (fits.Count == 0 && tower)
+                {
+                    Fitting(Houses, length - used, depth, size, fits);
+                }
+
+                if (fits.Count == 0)
+                {
+                    break;
+                }
+
+                var pick = fits[random.Next(fits.Count)];
+                picked.Add(pick);
+                used += pick.Width;
+            }
+
+            float gap = picked.Count > 1 ? (length - used) / (picked.Count - 1) : 0f;
+            float at = 0f;
+
+            // The kit's shopfronts face its -z, so a building's +z goes away from the street.
+            float yaw = Angles.Heading(-facing);
+            foreach (var (model, scale, width, deep) in picked)
+            {
+                var middle = from + along * (at + width / 2f) - facing * (deep / 2f);
+                chunk.Add(new PropPlacement { Model = model, Position = middle, Yaw = yaw, Scale = scale });
+                at += width + gap;
+            }
+        }
+
+        /// <summary>Fills <paramref name="fits"/> with those of <paramref name="models"/> that fit in a <paramref name="length"/> of row.</summary>
+        private static void Fitting(
+            string[] models, float length, float depth, Func<string, Vec3> size, List<(string, float, float, float)> fits)
+        {
+            fits.Clear();
+            foreach (string model in models)
+            {
+                var extent = size(model);
+                if (extent.X <= 0f || extent.Z <= 0f)
+                {
+                    continue;
+                }
+
+                float scale = Math.Min(Scale, depth / extent.Z);
+                if (extent.X * scale <= length)
+                {
+                    fits.Add((model, scale, extent.X * scale, extent.Z * scale));
+                }
+            }
+        }
+    }
+}

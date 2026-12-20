@@ -5,8 +5,8 @@ using UnityEngine;
 namespace CarRacer.Game.Arenas
 {
     /// <summary>
-    /// The arenas (design doc §7.0), built from code next to the track scene: the walled Battle bowl
-    /// and the Monster Jam stadium with its ramps. The floors and walls are textured
+    /// The arenas (design doc §7.0), built from code next to the track scene: the walled Battle bowl,
+    /// the Monster Jam stadium with its ramps and Tag's <see cref="City"/>. The floors and walls are textured
     /// (<see cref="Surfaces"/>): a concrete bowl and a dirt stadium, walled with padding.
     /// </summary>
     public sealed class ArenaVenues : MonoBehaviour
@@ -23,12 +23,16 @@ namespace CarRacer.Game.Arenas
 
         private readonly System.Collections.Generic.List<Object> _owned = new System.Collections.Generic.List<Object>();
 
+        /// <summary>Tag's city, hidden until shown.</summary>
+        public CityVenue City { get; private set; }
+
         public static ArenaVenues Build(Transform parent)
         {
             var venues = new GameObject("Arenas").AddComponent<ArenaVenues>();
             venues.transform.SetParent(parent, false);
             venues.BuildBattle();
             venues.BuildMonster();
+            venues.City = CityVenue.Build(venues.transform);
             return venues;
         }
 

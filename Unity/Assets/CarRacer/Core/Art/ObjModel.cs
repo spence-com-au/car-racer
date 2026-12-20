@@ -58,6 +58,9 @@ namespace CarRacer.Core.Art
             // Kenney's Racing Kit models repeat a group with an identical copy of its faces; drawing both doubles the cost.
             var seenFaces = new HashSet<string>();
 
+            // Each of a part's corners becomes one vertex however many triangles share it, a fifth as many as one each.
+            var vertices = new Dictionary<(ObjPart, (int, int, int)), int>();
+
             foreach (string raw in text.Split('\n'))
             {
                 string line = raw.Trim();
@@ -117,9 +120,9 @@ namespace CarRacer.Core.Art
                         // A fan of triangles, each wound the other way for the mirrored x.
                         for (int i = 1; i + 1 < corners.Count; i++)
                         {
-                            AddCorner(part, corners[0], positions, uvs, normals);
-                            AddCorner(part, corners[i + 1], positions, uvs, normals);
-                            AddCorner(part, corners[i], positions, uvs, normals);
+                            AddCorner(part, corners[0], positions, uvs, normals, vertices);
+                            AddCorner(part, corners[i + 1], positions, uvs, normals, vertices);
+                            AddCorner(part, corners[i], positions, uvs, normals, vertices);
                         }
 
                         break;
@@ -147,8 +150,21 @@ namespace CarRacer.Core.Art
             return any ? (min, max) : (Vec3.Zero, Vec3.Zero);
         }
 
-        private static void AddCorner(ObjPart part, (int V, int T, int N) c, List<Vec3> positions, List<Vec2> uvs, List<Vec3> normals)
+        private static void AddCorner(
+            ObjPart part,
+            (int V, int T, int N) c,
+            List<Vec3> positions,
+            List<Vec2> uvs,
+            List<Vec3> normals,
+            Dictionary<(ObjPart, (int, int, int)), int> vertices)
         {
+            if (vertices.TryGetValue((part, c), out int shared))
+            {
+                part.Triangles.Add(shared);
+                return;
+            }
+
+            vertices[(part, c)] = part.Positions.Count;
             part.Triangles.Add(part.Positions.Count);
             part.Positions.Add(positions[c.V]);
             part.Uvs.Add(c.T >= 0 ? uvs[c.T] : new Vec2(0f, 0f));
