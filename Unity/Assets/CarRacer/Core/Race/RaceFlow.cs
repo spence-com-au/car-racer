@@ -809,12 +809,15 @@ namespace CarRacer.Core.Race
         /// <summary>Whether the cars are monster trucks in <paramref name="phase"/> of a <paramref name="mode"/> event: through Monster Jam, and cars again in the lobby.</summary>
         public static bool AreTrucks(GameMode mode, RacePhase phase) => mode == GameMode.Monster && phase != RacePhase.Lobby;
 
-        /// <summary>Whether the cars are in Tag's city in <paramref name="phase"/> of a <paramref name="mode"/> event: through Tag, and back on the track in the lobby.</summary>
+        /// <summary>
+        /// Whether the cars are in Tag's city in <paramref name="phase"/> of a <paramref name="mode"/> event: through
+        /// Tag, and back on the track in the lobby.
+        /// </summary>
         public static bool InCity(GameMode mode, RacePhase phase) => mode == GameMode.Tag && phase != RacePhase.Lobby;
 
         /// <summary>
-        /// Whether <paramref name="playerId"/>'s car is held still at <paramref name="nowMs"/>, in this phone's clock: in
-        /// Tag, It is for <see cref="TagRules.StartHoldMs"/> after GO, while the runners scatter (design doc §7.0).
+        /// Whether <paramref name="playerId"/>'s car is held still at <paramref name="nowMs"/>, in this phone's clock:
+        /// in Tag, It is for <see cref="TagRules.StartHoldMs"/> after GO, while the runners scatter (design doc §7.0).
         /// </summary>
         public static bool HeldAtStart(IRaceView race, byte playerId, long nowMs) =>
             IsIt(race, playerId) && nowMs < race.StartAtLocalMs + TagRules.StartHoldMs;
@@ -823,21 +826,26 @@ namespace CarRacer.Core.Race
         /// How many times its own top speed and acceleration <paramref name="playerId"/>'s car has: Tag's It has
         /// <see cref="TagRules.ItSpeedFactor"/>, so a chase can end (design doc §7.0).
         /// </summary>
-        public static float SpeedEdge(IRaceView race, byte playerId) => IsIt(race, playerId) ? TagRules.ItSpeedFactor : 1f;
+        public static float SpeedEdge(IRaceView race, byte playerId) =>
+            IsIt(race, playerId) ? TagRules.ItSpeedFactor : 1f;
 
         /// <summary>
         /// Tag's It from the countdown to the end of the event, for the beacon, the HUD and the map to mark (design doc
         /// §7.0); <see cref="HostSession.NoPlayer"/> otherwise.
         /// </summary>
         public static byte MarkedIt(IRaceView race) =>
-            race.Mode == GameMode.Tag && (race.Phase == RacePhase.Countdown || race.Phase == RacePhase.Racing) ? race.ItId : HostSession.NoPlayer;
+            race.Mode == GameMode.Tag && (race.Phase == RacePhase.Countdown || race.Phase == RacePhase.Racing)
+                ? race.ItId
+                : HostSession.NoPlayer;
 
         /// <summary>
-        /// When Tag's It can tag, in this phone's clock: as it is let go at the start, or <see cref="TagRules.CooldownMs"/>
-        /// after the tag that made it It.
+        /// When Tag's It can tag, in this phone's clock: as it is let go at the start, or
+        /// <see cref="TagRules.CooldownMs"/> after the tag that made it It.
         /// </summary>
         public static long ItCanTagFromMs(IRaceView race) =>
-            race.ItSinceLocalMs > race.StartAtLocalMs + TagRules.StartHoldMs ? race.ItSinceLocalMs + TagRules.CooldownMs : race.ItSinceLocalMs;
+            race.ItSinceLocalMs > race.StartAtLocalMs + TagRules.StartHoldMs
+                ? race.ItSinceLocalMs + TagRules.CooldownMs
+                : race.ItSinceLocalMs;
 
         private static bool IsIt(IRaceView race, byte playerId) =>
             race.Mode == GameMode.Tag && race.Phase == RacePhase.Racing && race.ItId == playerId;

@@ -234,11 +234,14 @@ namespace CarRacer.Game.Bots
         /// </summary>
         private static void FollowArenaState(Bot bot, HostRace race)
         {
-            bot.Car.InputLocked = ArenaStandings.IsOut(race, bot.PlayerId) || EventCars.HeldAtStart(race, bot.PlayerId, NetworkSession.NowMs);
+            bot.Car.InputLocked = ArenaStandings.IsOut(race, bot.PlayerId)
+                || EventCars.HeldAtStart(race, bot.PlayerId, NetworkSession.NowMs);
             bot.Car.SpeedEdge = EventCars.SpeedEdge(race, bot.PlayerId);
         }
 
-        /// <summary>Tag: as It, after the nearest runner by road; as a runner, away from It once it comes close.</summary>
+        /// <summary>
+        /// Tag: as It, after the nearest runner by road; as a runner, away from It once it comes close.
+        /// </summary>
         private CarInput DriveTag(Bot bot)
         {
             var car = bot.Car;
@@ -432,7 +435,9 @@ namespace CarRacer.Game.Bots
         /// <summary>The mode of the event under way, or Race in the lobby.</summary>
         private GameMode CurrentMode => _session.Race.Phase == RacePhase.Lobby ? GameMode.Race : _session.Race.Mode;
 
-        /// <summary>Gives a bot the arena, stadium or city driver for the event under way, or none for a race.</summary>
+        /// <summary>
+        /// Gives a bot the arena, stadium or city driver for the event under way, or none for a race.
+        /// </summary>
         private void GiveDrivers(Bot bot)
         {
             var mode = CurrentMode;

@@ -92,8 +92,8 @@ namespace CarRacer.Core.Race
 
         /// <summary>
         /// What pops up on <paramref name="me"/>'s phone when It goes from <paramref name="previousIt"/> to
-        /// <paramref name="it"/> in Tag (design doc §7.0): "You're It!", "Tagged Sam!" when it was theirs to pass on, or
-        /// "Sam is It", and null if It is still the same or nobody.
+        /// <paramref name="it"/> in Tag (design doc §7.0): "You're It!", "Tagged Sam!" when it was theirs to pass on,
+        /// or "Sam is It", and null if It is still the same or nobody.
         /// </summary>
         public static string TagBanner(byte previousIt, byte it, byte me, Func<byte, string> nameOf)
         {

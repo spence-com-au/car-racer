@@ -3,9 +3,9 @@ using System;
 namespace CarRacer.Core.Audio
 {
     /// <summary>
-    /// Tag's siren on It's car (design doc §7.0), made in code as the menu ticks are: a hi-lo two-tone, half a second on
-    /// each note, as a one-second loop. Each note's tones fit a whole number of cycles into its half second, so the loop
-    /// never clicks where the notes change or where it wraps. Odd harmonics give it a horn's edge.
+    /// Tag's siren on It's car (design doc §7.0), made in code as the menu ticks are: a hi-lo two-tone, half a second
+    /// on each note, as a one-second loop. Each note's tones fit a whole number of cycles into its half second, so the
+    /// loop never clicks where the notes change or where it wraps. Odd harmonics give it a horn's edge.
     /// </summary>
     public static class SirenTone
     {

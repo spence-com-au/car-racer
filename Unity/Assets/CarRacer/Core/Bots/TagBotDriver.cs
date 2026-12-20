@@ -130,8 +130,8 @@ namespace CarRacer.Core.Bots
         public int NextNode => _to;
 
         /// <summary>
-        /// Drives as It after the nearest by road of <paramref name="runners"/>, every other car. The car's tuning carries
-        /// It's speed edge (<see cref="TagRules.ItSpeedFactor"/>).
+        /// Drives as It after the nearest by road of <paramref name="runners"/>, every other car. The car's tuning
+        /// carries It's speed edge (<see cref="TagRules.ItSpeedFactor"/>).
         /// </summary>
         public CarInput Chase(CarState state, Vec3 position, float deltaSeconds, IReadOnlyList<Vec3> runners)
         {

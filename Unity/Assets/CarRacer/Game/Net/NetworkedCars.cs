@@ -229,7 +229,8 @@ namespace CarRacer.Game.Net
             car.SpeedEdge = EventCars.SpeedEdge(race, _me);
             if (_phase == RacePhase.Racing)
             {
-                car.InputLocked = ArenaStandings.IsOut(race, _me) || EventCars.HeldAtStart(race, _me, NetworkSession.NowMs);
+                car.InputLocked = ArenaStandings.IsOut(race, _me)
+                    || EventCars.HeldAtStart(race, _me, NetworkSession.NowMs);
             }
         }
 

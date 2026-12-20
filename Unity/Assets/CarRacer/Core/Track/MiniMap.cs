@@ -44,7 +44,9 @@ namespace CarRacer.Core.Track
             Outline = outline;
         }
 
-        /// <summary>A map of <paramref name="area"/> with no outline, for Tag's city, which is drawn from its lots.</summary>
+        /// <summary>
+        /// A map of <paramref name="area"/> with no outline, for Tag's city, which is drawn from its lots.
+        /// </summary>
         public MiniMap(GroundRect area)
         {
             (_minX, _minZ, _scale, _offsetX, _offsetZ) = Fit(area.MinX, area.MaxX, area.MinZ, area.MaxZ);
@@ -58,11 +60,14 @@ namespace CarRacer.Core.Track
             _offsetX + (world.X - _minX) * _scale,
             _offsetZ + (world.Z - _minZ) * _scale);
 
-        private static (float MinX, float MinZ, float Scale, float OffsetX, float OffsetZ) Fit(float minX, float maxX, float minZ, float maxZ)
+        private static (float MinX, float MinZ, float Scale, float OffsetX, float OffsetZ) Fit(
+            float minX, float maxX, float minZ, float maxZ)
         {
             float span = Math.Max(Math.Max(maxX - minX, maxZ - minZ), 1e-3f);
             float scale = (1f - 2f * Margin) / span;
-            return (minX, minZ, scale, Margin + (span - (maxX - minX)) * scale / 2f, Margin + (span - (maxZ - minZ)) * scale / 2f);
+            float offsetX = Margin + (span - (maxX - minX)) * scale / 2f;
+            float offsetZ = Margin + (span - (maxZ - minZ)) * scale / 2f;
+            return (minX, minZ, scale, offsetX, offsetZ);
         }
     }
 }

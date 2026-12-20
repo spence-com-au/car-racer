@@ -181,9 +181,17 @@ namespace CarRacer.Core.Tests
         [InlineData(RacePhase.Racing, 1, 0, "Runner")]
         [InlineData(RacePhase.Results, 2, 60_000, null)]
         [InlineData(RacePhase.Lobby, 2, 60_000, null)]
-        public void ATagHudSaysWhoIsItAndWhenItCanTagFromTheCountdownToTheEnd(RacePhase phase, byte me, long sinceStartMs, string expected)
+        public void ATagHudSaysWhoIsItAndWhenItCanTagFromTheCountdownToTheEnd(
+            RacePhase phase, byte me, long sinceStartMs, string expected)
         {
-            var race = new FakeRaceView { Mode = GameMode.Tag, Phase = phase, ItId = 2, StartAtLocalMs = 10_000, ItSinceLocalMs = 13_000 };
+            var race = new FakeRaceView
+            {
+                Mode = GameMode.Tag,
+                Phase = phase,
+                ItId = 2,
+                StartAtLocalMs = 10_000,
+                ItSinceLocalMs = 13_000,
+            };
             Assert.Equal(expected, EventText.TagRole(race, me, 10_000 + sinceStartMs));
             race.Mode = GameMode.Monster;
             Assert.Null(EventText.TagRole(race, me, 10_000 + sinceStartMs));
@@ -192,7 +200,13 @@ namespace CarRacer.Core.Tests
         [Fact]
         public void ANewItWaitsOutTheCooldownAfterATag()
         {
-            var race = new FakeRaceView { Mode = GameMode.Tag, ItId = 2, StartAtLocalMs = 10_000, ItSinceLocalMs = 50_000 };
+            var race = new FakeRaceView
+            {
+                Mode = GameMode.Tag,
+                ItId = 2,
+                StartAtLocalMs = 10_000,
+                ItSinceLocalMs = 50_000,
+            };
             Assert.Equal("Tag in 2", EventText.TagRole(race, 2, 50_000));
             Assert.Equal("Tag in 1", EventText.TagRole(race, 2, 51_000));
             Assert.Equal("You're It", EventText.TagRole(race, 2, 52_000));

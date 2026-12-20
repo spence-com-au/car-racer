@@ -18,12 +18,12 @@ using UnityEngine.UIElements;
 namespace CarRacer.Game.Net
 {
     /// <summary>
-    /// The session screens drawn over the track (design doc §6, §11), on a UI Toolkit layer: the
-    /// lobby (tabs for the players, the event and its rules, with Start or Ready under them, and the
-    /// car picker; the room leader's settings go to the host as commands, design doc §2.3), the
-    /// countdown, the race HUD (position and lap, or lives and who is left in an arena, and the
-    /// item slot, or in Tag who is It there and a pop-up for each tag) and the results with a rematch or the cup table. The lobby and results are
-    /// rebuilt only when what they show changes; the race HUD's text is updated every frame.
+    /// The session screens drawn over the track (design doc §6, §11), on a UI Toolkit layer: the lobby (tabs for the
+    /// players, the event and its rules, with Start or Ready under them, and the car picker; the room leader's settings
+    /// go to the host as commands, design doc §2.3), the countdown, the race HUD (position and lap, or lives and who is
+    /// left in an arena, and the item slot, or in Tag who is It there and a pop-up for each tag) and the results with a
+    /// rematch or the cup table. The lobby and results are rebuilt only when what they show changes; the race HUD's
+    /// text is updated every frame.
     /// </summary>
     public sealed class SessionOverlay : MonoBehaviour
     {
@@ -884,13 +884,14 @@ namespace CarRacer.Game.Net
         }
 
         /// <summary>
-        /// Pops up each change of It in Tag (design doc §7.0) where Monster Jam's scores pop up, and thumps the phone of
-        /// the player tagged.
+        /// Pops up each change of It in Tag (design doc §7.0) where Monster Jam's scores pop up, and thumps the phone
+        /// of the player tagged.
         /// </summary>
         private void PopUpTags(IRaceView race, byte me)
         {
             byte it = EventCars.MarkedIt(race);
-            string tag = EventText.TagBanner(_shownIt, it, me, id => _session.TryFindPlayer(id, out var player) ? player.Name : "Someone");
+            string tag = EventText.TagBanner(
+                _shownIt, it, me, id => _session.TryFindPlayer(id, out var player) ? player.Name : "Someone");
             if (tag != null)
             {
                 _stuntText = tag;

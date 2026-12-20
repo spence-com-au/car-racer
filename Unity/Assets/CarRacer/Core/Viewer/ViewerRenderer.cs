@@ -43,7 +43,9 @@ namespace CarRacer.Core.Viewer
         public static readonly Rgb Text = new Rgb(240, 240, 240);
         public static readonly Rgb DimText = new Rgb(138, 144, 166);
 
-        /// <summary>Tag's city: its streets and alleys, its pavements and plaza, the buildings and the fountain.</summary>
+        /// <summary>
+        /// Tag's city: its streets and alleys, its pavements and plaza, the buildings and the fountain.
+        /// </summary>
         public static readonly Rgb CityStreet = new Rgb(84, 86, 92);
 
         public static readonly Rgb CityPavement = new Rgb(168, 162, 150);

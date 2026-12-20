@@ -181,7 +181,10 @@ namespace CarRacer.Core.Tests
             {
                 Mode = GameMode.Tag,
                 ItId = 2,
-                Standings = new StandingsMessage { Order = { new StandingsEntry { PlayerId = 1, Points = StandingsEntry.ItTenths(4_250) } } },
+                Standings = new StandingsMessage
+                {
+                    Order = { new StandingsEntry { PlayerId = 1, Points = StandingsEntry.ItTenths(4_250) } },
+                },
             };
             var scene = ViewerScene.Build(Racing(tag, 30_000));
             Assert.Equal("Tag", scene.Title);
@@ -325,7 +328,8 @@ namespace CarRacer.Core.Tests
             var renderer = new ViewerRenderer();
             renderer.Render(scene, frame);
 
-            // The streets, the buildings and the pavements each fill a good part of the map, and the fountain about its area.
+            // The streets, the buildings and the pavements each fill a good part of the map, and the fountain about its
+            // area.
             Assert.True(Count(frame, ViewerRenderer.CityStreet) > 50_000);
             Assert.True(Count(frame, ViewerRenderer.CityBuilding) > 50_000);
             Assert.True(Count(frame, ViewerRenderer.CityPavement) > 10_000);
@@ -378,7 +382,9 @@ namespace CarRacer.Core.Tests
 
             foreach (var mode in new[] { GameMode.Battle, GameMode.Monster, GameMode.Tag })
             {
-                yield return (mode.ToString().ToLowerInvariant(), ViewerScene.Build(ViewerSceneTests.Racing(new FakeRaceView { Mode = mode, Standings = standings, ItId = 2 }, 40_000)));
+                var race = new FakeRaceView { Mode = mode, Standings = standings, ItId = 2 };
+                var scene = ViewerScene.Build(ViewerSceneTests.Racing(race, 40_000));
+                yield return (mode.ToString().ToLowerInvariant(), scene);
             }
 
             yield return ("results", ViewerScene.Build(ViewerSceneTests.Racing(new FakeRaceView

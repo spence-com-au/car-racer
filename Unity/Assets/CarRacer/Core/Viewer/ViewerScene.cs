@@ -187,7 +187,14 @@ namespace CarRacer.Core.Viewer
                     if (inputs.Positions(p.PlayerId, out var position))
                     {
                         places.TryGetValue(p.PlayerId, out int place);
-                        scene.Cars.Add(new ViewerCar { PlayerId = p.PlayerId, Colour = CarPalette.ForIndex(p.ColourIndex), Position = position, Place = place, It = p.PlayerId == it });
+                        scene.Cars.Add(new ViewerCar
+                        {
+                            PlayerId = p.PlayerId,
+                            Colour = CarPalette.ForIndex(p.ColourIndex),
+                            Position = position,
+                            Place = place,
+                            It = p.PlayerId == it,
+                        });
                     }
                 }
             }

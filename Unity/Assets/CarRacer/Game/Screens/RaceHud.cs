@@ -17,12 +17,11 @@ using UnityEngine.UIElements;
 namespace CarRacer.Game.Screens
 {
     /// <summary>
-    /// The driving HUD (design doc §5, §6), on a UI Toolkit layer under the session screens: the
-    /// touch controls and the steering thumb's gauge, a drift charge meter, the "Wrong way!"
-    /// warning, a mini-map with a dot for every car (in Tag, of the city, with a ring round It), arrows at the screen's edge for cars behind or
-    /// beside you, a warning when a Missile is chasing you and a top bar with the speed, Back and
-    /// quick toggles. Shapes are drawn with the vector painter on one full-screen canvas, repainted
-    /// every frame; text is labels. Works alone and in a session.
+    /// The driving HUD (design doc §5, §6), on a UI Toolkit layer under the session screens: the touch controls and the
+    /// steering thumb's gauge, a drift charge meter, the "Wrong way!" warning, a mini-map with a dot for every car (in
+    /// Tag, of the city, with a ring round It), arrows at the screen's edge for cars behind or beside you, a warning
+    /// when a Missile is chasing you and a top bar with the speed, Back and quick toggles. Shapes are drawn with the
+    /// vector painter on one full-screen canvas, repainted every frame; text is labels. Works alone and in a session.
     /// </summary>
     public sealed class RaceHud : MonoBehaviour
     {
@@ -176,7 +175,8 @@ namespace CarRacer.Game.Screens
             get
             {
                 var race = _screen.Session != null ? _screen.Session.Race : null;
-                bool away = race != null && (EventCars.AreTrucks(race.Mode, race.Phase) || EventCars.InCity(race.Mode, race.Phase));
+                bool away = race != null
+                    && (EventCars.AreTrucks(race.Mode, race.Phase) || EventCars.InCity(race.Mode, race.Phase));
                 return !away && !_screen.CameraRig.ArenaCentre.HasValue;
             }
         }
@@ -472,11 +472,13 @@ namespace CarRacer.Game.Screens
 
             float width = UiMetrics.Width(Screen.width, Screen.height);
 
-            // The track's map means nothing in an arena, which has the overhead camera instead, the Monster Jam stadium or
-            // Tag's city, which has its own.
+            // The track's map means nothing in an arena, which has the overhead camera instead, the Monster Jam stadium
+            // or Tag's city, which has its own.
             // Opposite Look back, which moves top-right with left-handed controls (design doc §5).
             bool left = Accessibility.LeftHanded;
-            var mapArea = new Rect(left ? 24f : width - MapSize - 24f, left ? 184f + SessionOverlay.LeftCornerDrop : 184f, MapSize, MapSize);
+            float mapX = left ? 24f : width - MapSize - 24f;
+            float mapY = left ? 184f + SessionOverlay.LeftCornerDrop : 184f;
+            var mapArea = new Rect(mapX, mapY, MapSize, MapSize);
             var race = _screen.Session != null ? _screen.Session.Race : null;
             if (OnTrack)
             {
@@ -598,7 +600,9 @@ namespace CarRacer.Game.Screens
             }
         }
 
-        /// <summary>Where <paramref name="rect"/> on the ground is drawn on the city's map in <paramref name="area"/>.</summary>
+        /// <summary>
+        /// Where <paramref name="rect"/> on the ground is drawn on the city's map in <paramref name="area"/>.
+        /// </summary>
         private Rect OnMap(Rect area, GroundRect rect)
         {
             var southWest = InArea(area, _cityMap.ToMap(new Vec3(rect.MinX, 0f, rect.MinZ)));
@@ -607,7 +611,8 @@ namespace CarRacer.Game.Screens
         }
 
         /// <summary>A map point (0..1 from the bottom-left) in HUD pixels in <paramref name="area"/>.</summary>
-        private static Vector2 InArea(Rect area, Vec2 point) => new Vector2(area.x + point.X * area.width, area.y + (1f - point.Y) * area.height);
+        private static Vector2 InArea(Rect area, Vec2 point) =>
+            new Vector2(area.x + point.X * area.width, area.y + (1f - point.Y) * area.height);
 
         /// <summary>A triangle pointing at <paramref name="bearing"/> (0 is up the screen), centred on <paramref name="at"/>.</summary>
         private static void DrawArrow(Painter2D paint, Vector2 at, float size, float bearing, Color colour)

@@ -6,9 +6,9 @@ using UnityEngine;
 namespace CarRacer.Game.Arenas
 {
     /// <summary>
-    /// Marks Tag's It on every phone (design doc §7.0): a light bar on its roof flashing red and blue, each light with a
-    /// glow round it, dark until It can tag, a red beam of light straight up from it that shows over the buildings, and
-    /// a siren. There is one, which moves to whichever car is It, riding on its body so it leans and turns with it.
+    /// Marks Tag's It on every phone (design doc §7.0): a light bar on its roof flashing red and blue, each light with
+    /// a glow round it, dark until It can tag, a red beam of light straight up from it that shows over the buildings,
+    /// and a siren. There is one, which moves to whichever car is It, riding on its body so it leans and turns with it.
     /// </summary>
     public sealed class TagBeacon : MonoBehaviour
     {
@@ -20,13 +20,17 @@ namespace CarRacer.Game.Arenas
         private const float LightHeight = 0.12f;
         private const float FlareSize = 1.6f;
 
-        /// <summary>The beam's width, and the heights it fades from bright at the roof, through half, to nothing.</summary>
+        /// <summary>
+        /// The beam's width, and the heights it fades from bright at the roof, through half, to nothing.
+        /// </summary>
         private const float BeamWidth = 2.4f;
 
         private const float BeamMiddle = 18f;
         private const float BeamTop = 70f;
 
-        /// <summary>The siren's volume, as a share of the sound-effects volume, for this phone's own car and the others.</summary>
+        /// <summary>
+        /// The siren's volume, as a share of the sound-effects volume, for this phone's own car and the others.
+        /// </summary>
         private const float OwnSirenVolume = 0.25f;
 
         private const float SirenVolume = 0.6f;
@@ -48,26 +52,51 @@ namespace CarRacer.Game.Arenas
         /// <summary>Whether It can tag yet: the light bar stays dark until it can.</summary>
         public bool Ready { get; set; }
 
-        /// <summary>Builds the beacon under <paramref name="parent"/>, on nobody's car until <see cref="Follow"/> puts it on one.</summary>
+        /// <summary>
+        /// Builds the beacon under <paramref name="parent"/>, on nobody's car until <see cref="Follow"/> puts it on
+        /// one.
+        /// </summary>
         public static TagBeacon Build(Transform parent)
         {
             var root = new GameObject("Tag beacon");
             root.transform.SetParent(parent, false);
             var beacon = root.AddComponent<TagBeacon>();
             var bar = root.transform;
-            SimpleMaterials.Part(PrimitiveType.Cube, bar, new Vector3(0f, 0.03f, 0f), new Vector3(BarLength, 0.06f, BarDepth), SimpleMaterials.Get(Dark));
+            SimpleMaterials.Part(
+                PrimitiveType.Cube,
+                bar,
+                new Vector3(0f, 0.03f, 0f),
+                new Vector3(BarLength, 0.06f, BarDepth),
+                SimpleMaterials.Get(Dark));
             var lightSize = new Vector3(BarLength / 2f - 0.04f, LightHeight, BarDepth - 0.04f);
             float lightX = BarLength / 4f;
-            beacon._redLight = SimpleMaterials.Part(PrimitiveType.Cube, bar, new Vector3(-lightX, 0.06f + LightHeight / 2f, 0f), lightSize, SimpleMaterials.Get(Red)).GetComponent<Renderer>();
-            beacon._blueLight = SimpleMaterials.Part(PrimitiveType.Cube, bar, new Vector3(lightX, 0.06f + LightHeight / 2f, 0f), lightSize, SimpleMaterials.Get(Blue)).GetComponent<Renderer>();
+            float lightY = 0.06f + LightHeight / 2f;
+            beacon._redLight = SimpleMaterials
+                .Part(PrimitiveType.Cube, bar, new Vector3(-lightX, lightY, 0f), lightSize, SimpleMaterials.Get(Red))
+                .GetComponent<Renderer>();
+            beacon._blueLight = SimpleMaterials
+                .Part(PrimitiveType.Cube, bar, new Vector3(lightX, lightY, 0f), lightSize, SimpleMaterials.Get(Blue))
+                .GetComponent<Renderer>();
 
-            float flareY = 0.06f + LightHeight / 2f;
-            beacon._redFlare = beacon.Glow("Red flare", new Vector3(-lightX, flareY, 0f), Crossed(FlareSize, new[] { -FlareSize / 2f, FlareSize / 2f }, new[] { 0f, 1f }, new[] { Red, Red }));
-            beacon._blueFlare = beacon.Glow("Blue flare", new Vector3(lightX, flareY, 0f), Crossed(FlareSize, new[] { -FlareSize / 2f, FlareSize / 2f }, new[] { 0f, 1f }, new[] { Blue, Blue }));
+            beacon._redFlare = beacon.Glow(
+                "Red flare",
+                new Vector3(-lightX, lightY, 0f),
+                Crossed(FlareSize, new[] { -FlareSize / 2f, FlareSize / 2f }, new[] { 0f, 1f }, new[] { Red, Red }));
+            beacon._blueFlare = beacon.Glow(
+                "Blue flare",
+                new Vector3(lightX, lightY, 0f),
+                Crossed(FlareSize, new[] { -FlareSize / 2f, FlareSize / 2f }, new[] { 0f, 1f }, new[] { Blue, Blue }));
             var bright = new Color(Red.r, Red.g, Red.b, 0.8f);
             var half = new Color(Red.r, Red.g, Red.b, 0.4f);
             var none = new Color(Red.r, Red.g, Red.b, 0f);
-            beacon.Glow("Beam", Vector3.zero, Crossed(BeamWidth, new[] { 0f, BeamMiddle, BeamTop }, new[] { 0.5f, 0.5f, 0.5f }, new[] { bright, half, none }));
+            beacon.Glow(
+                "Beam",
+                Vector3.zero,
+                Crossed(
+                    BeamWidth,
+                    new[] { 0f, BeamMiddle, BeamTop },
+                    new[] { 0.5f, 0.5f, 0.5f },
+                    new[] { bright, half, none }));
 
             foreach (var renderer in root.GetComponentsInChildren<Renderer>())
             {
@@ -89,7 +118,8 @@ namespace CarRacer.Game.Arenas
 
         /// <summary>
         /// Puts the beacon on <paramref name="body"/>, the body of It's car, or takes it away with null.
-        /// <paramref name="own"/>: it is this phone's own car, whose siren plays close rather than from out in the city.
+        /// <paramref name="own"/>: it is this phone's own car, whose siren plays close rather than from out in the
+        /// city.
         /// </summary>
         public void Follow(Transform body, bool own)
         {
