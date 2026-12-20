@@ -28,6 +28,7 @@ namespace CarRacer.Game.Arenas
         private static readonly Color HandleColour = new Color(0.45f, 0.3f, 0.18f);
         private static readonly Color HammerColour = new Color(0.42f, 0.44f, 0.5f);
         private static readonly Color WarningColour = new Color(1f, 0.25f, 0.15f);
+        private static readonly Color RockColour = new Color(0.36f, 0.33f, 0.31f);
 
         private readonly List<GameObject> _tracks = new List<GameObject>();
         private readonly List<List<Rig>> _rigs = new List<List<Rig>>();
@@ -47,9 +48,10 @@ namespace CarRacer.Game.Arenas
                 root.transform.SetParent(view.transform, false);
                 root.SetActive(false);
                 var rigs = new List<Rig>();
+                bool space = layout.Definition.Setting == TrackSetting.Space;
                 foreach (var gorilla in layout.Gorillas.All)
                 {
-                    rigs.Add(BuildRig(root.transform, gorilla));
+                    rigs.Add(BuildRig(root.transform, gorilla, space));
                 }
 
                 view._tracks.Add(root);
@@ -113,10 +115,11 @@ namespace CarRacer.Game.Arenas
         }
 
         /// <summary>
-        /// A gorilla standing at <see cref="Gorilla.Stand"/> facing the road, its hammer swinging from its shoulders so
-        /// that, pitched down, the hammer's head rests on <see cref="Gorilla.Strike"/>; and the warning disc there.
+        /// A gorilla standing at <see cref="Gorilla.Stand"/> facing the road, on an asteroid in space where there is no
+        /// ground, its hammer swinging from its shoulders so that, pitched down, the hammer's head rests on
+        /// <see cref="Gorilla.Strike"/>; and the warning disc there.
         /// </summary>
-        private static Rig BuildRig(Transform parent, Gorilla gorilla)
+        private static Rig BuildRig(Transform parent, Gorilla gorilla, bool space)
         {
             var fur = SimpleMaterials.Get(FurColour);
             var face = SimpleMaterials.Get(FaceColour);
@@ -135,6 +138,11 @@ namespace CarRacer.Game.Arenas
             Ball(PrimitiveType.Sphere, 0f, 2.1f, 0.55f, new Vector3(1.3f, 1.4f, 0.8f), face);
             Ball(PrimitiveType.Sphere, 0f, 3.55f, 0.15f, new Vector3(1.1f, 1.05f, 1.05f), fur);
             Ball(PrimitiveType.Sphere, 0f, 3.45f, 0.55f, new Vector3(0.75f, 0.55f, 0.4f), face);
+            if (space)
+            {
+                var rock = SimpleMaterials.Get(RockColour);
+                Ball(PrimitiveType.Sphere, 0f, -1.1f, -0.4f, new Vector3(3.2f, 2.2f, 3.2f), rock);
+            }
 
             // The hammer swings about the shoulders. Modelled pointing along +z, so its pitch down to the strike point
             // is the angle below the flat from the shoulders to where the head's middle sits on the road.

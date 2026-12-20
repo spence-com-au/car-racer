@@ -8,7 +8,7 @@ namespace CarRacer.Core.Track
     public static class SampleTracks
     {
         /// <summary>Every built-in track, in the order the lobby offers them.</summary>
-        public static TrackDefinition[] All() => new[] { Oval(), Canyon(), FigureEight(), Sweepers(), Switchbacks(), Dunes(), Carousel(), Ridge() };
+        public static TrackDefinition[] All() => new[] { Oval(), Canyon(), FigureEight(), Sweepers(), Switchbacks(), Dunes(), Carousel(), Ridge(), Corkscrew() };
 
         /// <summary>A gentle rounded-rectangle circuit (about 386 m), driven clockwise when viewed from above.</summary>
         public static TrackDefinition Oval() => new TrackDefinition
@@ -269,6 +269,61 @@ namespace CarRacer.Core.Track
                 new TrackPoint(50f, 0f, -62f, 14f, 6f),
                 new TrackPoint(25f, 0f, -48f, 14f, 6f),
                 new TrackPoint(6f, 0f, -26f, 14f, 6f),
+            },
+        };
+
+        /// <summary>
+        /// A corkscrew in space (about 715 m): a turn and a quarter of a climbing helix that passes over its own way
+        /// in, then off the top along a skybridge that crests 22 m up and dives over a second crest to the start, each
+        /// crest throwing cars into a long, floating jump.
+        /// </summary>
+        public static TrackDefinition Corkscrew() => new TrackDefinition
+        {
+            Id = "corkscrew",
+            DisplayName = "Comet Corkscrew",
+            Setting = TrackSetting.Space,
+            CheckpointCount = 12,
+            WallHeight = 1.4f,
+            ItemBoxRows = new[] { 0.3f, 0.75f },
+            PitEntry = -26f,
+            PitExit = 44f,
+            Points = new[]
+            {
+                new TrackPoint(0f, 0f, 0f, 14f),
+                new TrackPoint(0f, 0f, 50f, 14f),
+                new TrackPoint(6f, 0f, 85f, 14f, 6f),
+                new TrackPoint(28f, 0f, 108f, 14f, 6f),
+                new TrackPoint(50f, 0.5f, 110f, 13f, 6f),
+                new TrackPoint(69.8f, 2.3f, 101.8f, 13f, 8f),
+                new TrackPoint(78f, 4.1f, 82f, 13f, 8f),
+                new TrackPoint(69.8f, 5.9f, 62.2f, 13f, 8f),
+                new TrackPoint(50f, 7.7f, 54f, 13f, 8f),
+                new TrackPoint(30.2f, 9.5f, 62.2f, 13f, 8f),
+                new TrackPoint(22f, 11.3f, 82f, 13f, 8f),
+                new TrackPoint(30.2f, 13.1f, 101.8f, 13f, 8f),
+                new TrackPoint(50f, 14.9f, 110f, 13f, 8f),
+                new TrackPoint(69.8f, 16.7f, 101.8f, 13f, 8f),
+                new TrackPoint(78f, 18.5f, 82f, 13f, 4f),
+                new TrackPoint(78f, 20.4f, 66f, 13f),
+                new TrackPoint(78f, 21.3f, 57f, 13f),
+                new TrackPoint(78f, 21.75f, 52f, 13f),
+                new TrackPoint(78f, 21.3f, 47f, 13f),
+                new TrackPoint(78f, 19f, 31f, 13f),
+                new TrackPoint(78f, 16.2f, 12f, 13f),
+                new TrackPoint(78f, 14.4f, -2f, 13f),
+                new TrackPoint(78f, 13.8f, -10f, 13f),
+                new TrackPoint(78f, 14.4f, -18f, 13f),
+                new TrackPoint(78f, 14.7f, -22.5f, 13f),
+                new TrackPoint(78f, 14.45f, -27f, 13f),
+                new TrackPoint(78f, 12f, -44f, 13f),
+                new TrackPoint(78f, 9f, -64f, 13f),
+                new TrackPoint(78f, 6.2f, -83f, 13f),
+                new TrackPoint(73f, 3.4f, -100f, 14f, 6f),
+                new TrackPoint(60f, 1.2f, -112f, 14f, 6f),
+                new TrackPoint(42f, 0f, -114f, 14f, 6f),
+                new TrackPoint(22f, 0f, -108f, 14f, 6f),
+                new TrackPoint(4f, 0f, -85f, 14f, 6f),
+                new TrackPoint(0f, 0f, -50f, 14f),
             },
         };
     }

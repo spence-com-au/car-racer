@@ -1,3 +1,5 @@
+using CarRacer.Core.Art;
+using CarRacer.Core.Track;
 using CarRacer.Game.Platform;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -8,13 +10,17 @@ namespace CarRacer.Game.Screens
     /// A clear afternoon over the tracks and arenas (design doc §13): a procedural sky with the sun in it, a warm sun
     /// that casts shadows as far as the quality level allows (<see cref="Platform.GraphicsQuality"/>), light from the
     /// sky above and the grass below, and a haze that thickens with distance, so the far grass fades into the horizon
-    /// rather than ending at an edge. Unity's lighting settings are global, so this sets them for the whole app; the
-    /// menus draw nothing far enough away for the haze to show.
+    /// rather than ending at an edge. Out at the space tracks (<see cref="SpaceRules"/>) the sky is
+    /// <see cref="SpaceSky"/>'s, the light the same sun's but whiter, with only a dim glow from all round and no haze.
+    /// Unity's lighting settings are global, so this sets them for the whole app; the menus draw nothing far enough
+    /// away for the haze to show.
     /// </summary>
     public static class Daylight
     {
-        /// <summary>Only code asks for it, so <c>ProjectConfigurator</c> adds it to the always-included shaders.</summary>
+        /// <summary>Only code asks for the skies' shaders, so <c>ProjectConfigurator</c> includes them.</summary>
         public const string SkyShaderName = "Skybox/Procedural";
+
+        public const string SpaceSkyShaderName = "Skybox/Panoramic";
 
         /// <summary>
         /// How the haze thickens. A build keeps this mode's fog variants and no others (<c>ProjectConfigurator</c>):
@@ -37,38 +43,69 @@ namespace CarRacer.Game.Screens
         /// <summary>Above one half a channel scatters more, so this tints the sky a deeper blue than Unity's default grey.</summary>
         private static readonly Color SkyTint = new Color(0.45f, 0.5f, 0.62f);
 
+        private static readonly Color SpaceSunColour = new Color(1f, 0.98f, 0.94f);
+        private static readonly Color SpaceSkyLight = new Color(0.32f, 0.32f, 0.46f);
+        private static readonly Color SpaceHorizonLight = new Color(0.26f, 0.24f, 0.36f);
+        private static readonly Color SpaceGroundLight = new Color(0.18f, 0.15f, 0.26f);
+
         private static Material _sky;
+        private static Material _spaceSky;
+        private static bool _inSpace;
 
         /// <summary>Puts the sun under <paramref name="parent"/>, and sets the sky, the ambient light and the haze.</summary>
         public static void Set(Transform parent)
         {
             var sun = new GameObject("Sun").AddComponent<Light>();
             sun.type = LightType.Directional;
-            sun.color = SunColour;
             sun.intensity = 1.1f;
 
             sun.shadows = GraphicsQuality.SunShadows;
             sun.shadowStrength = 0.8f;
             sun.transform.SetParent(parent, false);
-            sun.transform.rotation = Quaternion.Euler(40f, -30f, 0f);
+
+            // Where SpaceSky draws the sun.
+            sun.transform.rotation = Quaternion.Euler(SpaceSky.SunPitch, SpaceSky.SunYaw, 0f);
 
             RenderSettings.sun = sun;
-            RenderSettings.skybox = Sky();
             RenderSettings.ambientMode = AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = SkyLight;
-            RenderSettings.ambientEquatorColor = HorizonLight;
-            RenderSettings.ambientGroundColor = GroundLight;
-            RenderSettings.fog = true;
             RenderSettings.fogMode = Haze;
             RenderSettings.fogColor = HazeColour;
             RenderSettings.fogDensity = HazeDensity;
+            _inSpace = false;
+            Apply(false);
         }
 
-        /// <summary>Draws the sky behind everything <paramref name="camera"/> sees, or the haze's colour if the sky's shader is missing.</summary>
+        /// <summary>
+        /// Draws the sky behind everything <paramref name="camera"/> sees, or the haze's colour if the sky's shader is
+        /// missing; and draws space's sky now, so going out there later doesn't stall.
+        /// </summary>
         public static void Show(Camera camera)
         {
             camera.clearFlags = RenderSettings.skybox != null ? CameraClearFlags.Skybox : CameraClearFlags.SolidColor;
             camera.backgroundColor = HazeColour;
+            SpaceSkyMaterial();
+        }
+
+        /// <summary>Lights the world as space while the camera at <paramref name="cameraPosition"/> is there.</summary>
+        public static void Follow(Vector3 cameraPosition)
+        {
+            bool space = SpaceRules.Contains(cameraPosition.ToCore());
+            if (space != _inSpace)
+            {
+                _inSpace = space;
+                Apply(space);
+            }
+        }
+
+        private static void Apply(bool space)
+        {
+            var spaceSky = space ? SpaceSkyMaterial() : null;
+            RenderSettings.skybox = spaceSky != null ? spaceSky : Sky();
+            RenderSettings.sun.color = space ? SpaceSunColour : SunColour;
+            RenderSettings.ambientSkyColor = space ? SpaceSkyLight : SkyLight;
+            RenderSettings.ambientEquatorColor = space ? SpaceHorizonLight : HorizonLight;
+            RenderSettings.ambientGroundColor = space ? SpaceGroundLight : GroundLight;
+            RenderSettings.fog = !space;
         }
 
         private static Material Sky()
@@ -95,6 +132,36 @@ namespace CarRacer.Game.Screens
             }
 
             return _sky;
+        }
+
+        /// <summary>
+        /// <see cref="SpaceSky"/>'s panorama on Unity's panoramic skybox, which maps one the way it is drawn. It has no
+        /// mipmaps: the skybox reads it at a jump in u where it wraps, which would pick the smallest and draw a seam.
+        /// </summary>
+        private static Material SpaceSkyMaterial()
+        {
+            if (_spaceSky == null)
+            {
+                var shader = Shader.Find(SpaceSkyShaderName);
+                if (shader == null)
+                {
+                    Debug.LogError($"Shader '{SpaceSkyShaderName}' is missing from the build; space has Earth's sky.");
+                    return null;
+                }
+
+                var panorama = new Texture2D(SpaceSky.Width, SpaceSky.Height, TextureFormat.RGBA32, mipChain: false)
+                {
+                    name = "Space",
+                    wrapModeU = TextureWrapMode.Repeat,
+                    wrapModeV = TextureWrapMode.Clamp,
+                    filterMode = FilterMode.Bilinear,
+                };
+                panorama.SetPixelData(SpaceSky.Draw(), 0);
+                panorama.Apply(updateMipmaps: false, makeNoLongerReadable: true);
+                _spaceSky = new Material(shader) { name = "Space sky", mainTexture = panorama };
+            }
+
+            return _spaceSky;
         }
     }
 }

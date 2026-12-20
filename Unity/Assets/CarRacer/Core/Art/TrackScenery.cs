@@ -5,10 +5,13 @@ using CarRacer.Core.Track;
 
 namespace CarRacer.Core.Art
 {
-    /// <summary>One Racing Kit piece placed in the world.</summary>
+    /// <summary>One Racing Kit or <see cref="SpaceModels"/> piece placed in the world.</summary>
     public struct PropPlacement
     {
-        /// <summary>The model's file in <c>Resources/Models</c>, without <c>.obj.bytes</c>.</summary>
+        /// <summary>
+        /// The model's file in <c>Resources/Models</c>, without <c>.obj.bytes</c>, or one of
+        /// <see cref="SpaceModels.All"/>.
+        /// </summary>
         public string Model;
 
         /// <summary>Where the middle of the model's footprint, at its base, goes.</summary>
@@ -23,8 +26,10 @@ namespace CarRacer.Core.Art
     /// <summary>
     /// Dresses a track with Kenney Racing Kit pieces (design doc §13): a gantry over the start line and the pit lane
     /// beside it, banner towers either side of the gantry, grandstands facing the start straight and trees scattered
-    /// outside the walls. Nothing goes near any part of the road (a figure-eight's crossing, an oval's infield, the pit
-    /// lane) and nothing overlaps. Scenery is for show only, behind the walls.
+    /// outside the walls. A track in space has no ground for stands and trees: asteroids float beside it instead
+    /// (<see cref="SpaceModels"/>), above and below the road, and spacecraft further out fly the way it runs. Nothing
+    /// goes near any part of the road (a figure-eight's crossing, an oval's infield, the pit lane) and nothing
+    /// overlaps. Scenery is for show only, behind the walls.
     /// </summary>
     public static class TrackScenery
     {
@@ -35,6 +40,7 @@ namespace CarRacer.Core.Art
         public const string TowerRed = "bannerTowerRed";
         public const string TowerGreen = "bannerTowerGreen";
 
+        /// <summary>The Racing Kit models, read from <c>Resources/Models</c>; space's are made in code.</summary>
         public static readonly string[] Models = { Gantry, StandModel, TreeLarge, TreeSmall, TowerRed, TowerGreen };
 
         /// <summary>The Racing Kit is built on 1 m tiles; a stand and a tree are scaled up to these sizes.</summary>
@@ -61,12 +67,26 @@ namespace CarRacer.Core.Art
         /// <summary>Scenery stays on the flat: none where the road is more than this far above or below the ground.</summary>
         public const float MaxRoadHeight = 1.5f;
 
+        /// <summary>The asteroids' sizes, from a boulder to a rock 11 m across.</summary>
+        public const float AsteroidMinScale = 0.25f;
+
+        public const float AsteroidMaxScale = 1.1f;
+
+        /// <summary>How far apart spacecraft are tried, along the lap.</summary>
+        public const float SpacecraftSpacing = 90f;
+
         /// <param name="modelWidth">A model's width (x extent) before scaling, to fit the gantry across the road.</param>
         /// <param name="treeShare">The share of the trees to keep, from 0 to 1 (fewer on Low quality, design doc §14).</param>
         /// <param name="pit">The track's pit lane, kept clear like the road, if it has one.</param>
+        /// <param name="setting">Where the track is: on the grass, or in space, which gets space's pieces.</param>
         public static List<PropPlacement> Place(
-            TrackSpline spline, Func<string, float> modelWidth, float treeShare = 1f, PitLane pit = null)
+            TrackSpline spline,
+            Func<string, float> modelWidth,
+            float treeShare = 1f,
+            PitLane pit = null,
+            TrackSetting setting = TrackSetting.Earth)
         {
+            bool space = setting == TrackSetting.Space;
             var placements = new List<PropPlacement>();
             var footprints = new List<(Vec3 Centre, float Radius)>();
             var road = spline.SampleEvenly(4f);
@@ -101,7 +121,7 @@ namespace CarRacer.Core.Art
                 TryAdd(placements, footprints, road, side < 0 ? TowerRed : TowerGreen, spot, heading, TowerScale, TowerRadius);
             }
 
-            for (int i = -1; i <= 1; i++)
+            for (int i = -1; i <= 1 && !space; i++)
             {
                 var s = spline.SampleAtDistance(spline.WrapDistance(i * (StandScale + 1f)));
 
@@ -112,7 +132,7 @@ namespace CarRacer.Core.Art
                 TryAdd(placements, footprints, road, StandModel, spot, Angles.Heading(s.Forward) - MathF.PI / 2f, StandScale, StandRadius);
             }
 
-            for (float d = TreeSpacing / 2f; d < spline.Length; d += TreeSpacing)
+            for (float d = TreeSpacing / 2f; d < spline.Length && !space; d += TreeSpacing)
             {
                 foreach (int side in new[] { -1, 1 })
                 {
@@ -130,17 +150,77 @@ namespace CarRacer.Core.Art
                 }
             }
 
+            if (space)
+            {
+                FloatSpaceScenery(spline, placements, footprints, road, random);
+            }
+
             return treeShare >= 1f ? placements : KeepShareOfTrees(placements, treeShare);
         }
 
-        /// <summary>Keeps an even <paramref name="share"/> of the trees, so a lower quality's trees are some of the higher one's, in the same spots.</summary>
+        /// <summary>
+        /// Asteroids tried every <see cref="TreeSpacing"/> along each side, each floating with its lowest point from
+        /// 22 m below the road to 16 m above it, the bigger ones further out; and a spacecraft every
+        /// <see cref="SpacecraftSpacing"/> or so, further out still and above the road, its nose pointing the way the
+        /// road runs.
+        /// </summary>
+        private static void FloatSpaceScenery(
+            TrackSpline spline,
+            List<PropPlacement> placements,
+            List<(Vec3 Centre, float Radius)> footprints,
+            List<TrackSample> road,
+            Random random)
+        {
+            for (float d = TreeSpacing / 2f; d < spline.Length; d += TreeSpacing)
+            {
+                foreach (int side in new[] { -1, 1 })
+                {
+                    if (random.NextDouble() > 0.6)
+                    {
+                        continue;
+                    }
+
+                    var s = spline.SampleAtDistance(spline.WrapDistance(d + ((float)random.NextDouble() - 0.5f) * 8f));
+                    float far = (float)random.NextDouble();
+                    float scale = AsteroidMinScale + far * (AsteroidMaxScale - AsteroidMinScale);
+                    float radius = scale * SpaceModels.AsteroidRadius;
+                    float offset = s.Width / 2f + Clearance + radius + 2f + far * 30f;
+                    float height = -22f + (float)random.NextDouble() * 38f;
+                    string model = random.NextDouble() < 0.6 ? SpaceModels.Asteroid : SpaceModels.RoundAsteroid;
+                    float yaw = (float)random.NextDouble() * 2f * MathF.PI;
+                    var spot = s.Position + s.Right.Flattened.Normalized * (side * offset) + Vec3.Up * height;
+                    TryFloat(placements, footprints, road, model, spot, yaw, scale, radius);
+                }
+            }
+
+            int craft = 0;
+            for (float d = SpacecraftSpacing / 2f; d < spline.Length; d += SpacecraftSpacing)
+            {
+                var s = spline.SampleAtDistance(d);
+                int side = random.NextDouble() < 0.5 ? -1 : 1;
+                float radius = SpaceModels.SpacecraftRadius;
+                float offset = s.Width / 2f + Clearance + radius + 12f + (float)random.NextDouble() * 25f;
+                float height = 6f + (float)random.NextDouble() * 14f;
+                var spot = s.Position + s.Right.Flattened.Normalized * (side * offset) + Vec3.Up * height;
+                string model = SpaceModels.Spacecraft[craft % SpaceModels.Spacecraft.Length];
+                if (TryFloat(placements, footprints, road, model, spot, Angles.Heading(s.Forward), 1f, radius))
+                {
+                    craft++;
+                }
+            }
+        }
+
+        /// <summary>
+        /// Keeps an even <paramref name="share"/> of the trees, or of the asteroids in space, so a lower quality's are
+        /// some of the higher one's, in the same spots.
+        /// </summary>
         private static List<PropPlacement> KeepShareOfTrees(List<PropPlacement> placements, float share)
         {
             var kept = new List<PropPlacement>();
             int tree = 0;
             foreach (var p in placements)
             {
-                if (p.Model == TreeLarge || p.Model == TreeSmall)
+                if (p.Model is TreeLarge or TreeSmall or SpaceModels.Asteroid or SpaceModels.RoundAsteroid)
                 {
                     // Keeps tree k when the running total of the share passes a whole number.
                     bool keep = (int)MathF.Floor((tree + 1) * share) > (int)MathF.Floor(tree * share);
@@ -158,32 +238,28 @@ namespace CarRacer.Core.Art
         }
 
         /// <summary>Adds a piece on the ground at <paramref name="spot"/> unless it would be near the road, on a slope, or on another piece.</summary>
-        private static void TryAdd(List<PropPlacement> placements, List<(Vec3 Centre, float Radius)> footprints, List<TrackSample> road, string model, Vec3 spot, float yaw, float scale, float radius)
+        private static void TryAdd(
+            List<PropPlacement> placements,
+            List<(Vec3 Centre, float Radius)> footprints,
+            List<TrackSample> road,
+            string model,
+            Vec3 spot,
+            float yaw,
+            float scale,
+            float radius)
         {
             var ground = new Vec3(spot.X, 0f, spot.Z);
-            foreach (var s in road)
+            if (!IsClear(footprints, road, ground, radius))
             {
-                float dx = s.Position.X - ground.X;
-                float dz = s.Position.Z - ground.Z;
-                float reach = s.Width / 2f + Clearance + radius;
-                if (dx * dx + dz * dz < reach * reach)
-                {
-                    return;
-                }
-
-                // Near a raised or sunken stretch the flat ground would look wrong.
-                float near = reach + 10f;
-                if (Math.Abs(s.Position.Y) > MaxRoadHeight && dx * dx + dz * dz < near * near)
-                {
-                    return;
-                }
+                return;
             }
 
-            foreach (var (centre, r) in footprints)
+            foreach (var s in road)
             {
-                float dx = centre.X - ground.X;
-                float dz = centre.Z - ground.Z;
-                if (dx * dx + dz * dz < (r + radius) * (r + radius))
+                // Near a raised or sunken stretch the flat ground would look wrong.
+                float near = s.Width / 2f + Clearance + radius + 10f;
+                bool raised = Math.Abs(s.Position.Y) > MaxRoadHeight;
+                if (raised && (s.Position - ground).Flattened.LengthSquared < near * near)
                 {
                     return;
                 }
@@ -191,6 +267,57 @@ namespace CarRacer.Core.Art
 
             footprints.Add((ground, radius));
             placements.Add(new PropPlacement { Model = model, Position = ground, Yaw = yaw, Scale = scale });
+        }
+
+        /// <summary>
+        /// Adds a floating piece at <paramref name="spot"/> unless it would be over or near the road, or on another
+        /// piece, seen from above; returns whether it went in.
+        /// </summary>
+        private static bool TryFloat(
+            List<PropPlacement> placements,
+            List<(Vec3 Centre, float Radius)> footprints,
+            List<TrackSample> road,
+            string model,
+            Vec3 spot,
+            float yaw,
+            float scale,
+            float radius)
+        {
+            if (!IsClear(footprints, road, spot, radius))
+            {
+                return false;
+            }
+
+            footprints.Add((spot, radius));
+            placements.Add(new PropPlacement { Model = model, Position = spot, Yaw = yaw, Scale = scale });
+            return true;
+        }
+
+        /// <summary>
+        /// Whether a piece of <paramref name="radius"/> at <paramref name="spot"/>, seen from above, is
+        /// <see cref="Clearance"/> clear of the road's edge and clear of every other piece.
+        /// </summary>
+        private static bool IsClear(
+            List<(Vec3 Centre, float Radius)> footprints, List<TrackSample> road, Vec3 spot, float radius)
+        {
+            foreach (var s in road)
+            {
+                float reach = s.Width / 2f + Clearance + radius;
+                if ((s.Position - spot).Flattened.LengthSquared < reach * reach)
+                {
+                    return false;
+                }
+            }
+
+            foreach (var (centre, r) in footprints)
+            {
+                if ((centre - spot).Flattened.LengthSquared < (r + radius) * (r + radius))
+                {
+                    return false;
+                }
+            }
+
+            return true;
         }
     }
 

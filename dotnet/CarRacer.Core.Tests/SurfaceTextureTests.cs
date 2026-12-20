@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using CarRacer.Core.Art;
+using CarRacer.Core.Track;
 using Xunit;
 
 namespace CarRacer.Core.Tests
@@ -31,6 +32,8 @@ namespace CarRacer.Core.Tests
         private static readonly byte[] StadiumWall = SurfaceTextures.StadiumWall();
         private static readonly byte[] SkidMark = SurfaceTextures.SkidMark();
         private static readonly byte[] SmokePuff = SurfaceTextures.SmokePuff();
+        private static readonly byte[] SpaceRoad = SurfaceTextures.Asphalt(TrackSetting.Space);
+        private static readonly byte[] SpaceBarrier = SurfaceTextures.Barrier(TrackSetting.Space);
         private static readonly byte[] Glow = SurfaceTextures.Glow();
         private static readonly byte[] Scorch = SurfaceTextures.Scorch();
         private static readonly byte[] OilSlick = SurfaceTextures.OilSlick();
@@ -84,6 +87,7 @@ namespace CarRacer.Core.Tests
         public void TheRoadGrassAndArenaFloorsTileWithoutASeam()
         {
             AssertSeamless(Asphalt, AsphaltSize, AsphaltSize);
+            AssertSeamless(SpaceRoad, AsphaltSize, AsphaltSize);
             var tiling = new[] { (Grass, GrassSize), (Clay, FloorSize), (Concrete, FloorSize), (Dirt, FloorSize) };
             foreach (var (texture, size) in tiling)
             {
@@ -100,6 +104,26 @@ namespace CarRacer.Core.Tests
             Assert.InRange(MeanLuma(Asphalt, AsphaltSize, from, to, 0, AsphaltSize), 0.7, 1.0);
             Assert.InRange(MeanLuma(Asphalt, AsphaltSize, AsphaltSize - to, AsphaltSize - from, 0, AsphaltSize), 0.7, 1.0);
             Assert.InRange(MeanLuma(Asphalt, AsphaltSize, AsphaltSize / 4, AsphaltSize * 3 / 4, 0, AsphaltSize), 0.2, 0.35);
+        }
+
+        [Fact]
+        public void SpacesRoadIsBlueGreyWithACyanLineAndItsWallsVioletAndIce()
+        {
+            Assert.Equal(SpaceRoad, SurfaceTextures.Asphalt(TrackSetting.Space));
+            Assert.Equal(SpaceBarrier, SurfaceTextures.Barrier(TrackSetting.Space));
+            int from = (int)Math.Ceiling(SurfaceTextures.EdgeLineFrom * AsphaltSize);
+            int to = (int)Math.Floor(SurfaceTextures.EdgeLineTo * AsphaltSize);
+            var line = MeanColour(SpaceRoad, AsphaltSize, from, to, 0, AsphaltSize);
+            Assert.True(line.G > 0.7 && line.B > 0.7 && line.R < 0.6, $"line {line}");
+            var deck = MeanColour(SpaceRoad, AsphaltSize, AsphaltSize / 4, AsphaltSize * 3 / 4, 0, AsphaltSize);
+            Assert.True(deck.B > 1.3 * deck.R && deck.B < 0.4, $"deck {deck}");
+
+            int half = BarrierWidth / 2;
+            int top = BarrierHeight / 2;
+            var violet = MeanColour(SpaceBarrier, BarrierWidth, 0, half, top, BarrierHeight);
+            Assert.True(violet.B > violet.R && violet.R > 1.5 * violet.G, $"violet block {violet}");
+            var ice = MeanColour(SpaceBarrier, BarrierWidth, half, BarrierWidth, top, BarrierHeight);
+            Assert.True(ice.B > ice.G && ice.G > ice.R && ice.R > 0.4, $"ice block {ice}");
         }
 
         [Fact]

@@ -26,6 +26,7 @@ namespace CarRacer.Core.Tests
             Assert.Equal("dunes", MusicChoice.For(true, GameMode.Race, 5));
             Assert.Equal("carousel", MusicChoice.For(true, GameMode.Race, 6));
             Assert.Equal("ridge", MusicChoice.For(true, GameMode.Race, 7));
+            Assert.Equal("corkscrew", MusicChoice.For(true, GameMode.Race, 8));
             Assert.Equal(TrackCatalog.Layouts.Count, MusicChoice.TrackTunes.Length);
         }
 
@@ -41,7 +42,7 @@ namespace CarRacer.Core.Tests
         public void ExtraTracksReuseTheTunes()
         {
             Assert.Equal("oval", MusicChoice.For(true, GameMode.Race, MusicChoice.TrackTunes.Length));
-            Assert.Equal("ridge", MusicChoice.For(true, GameMode.Race, -1));
+            Assert.Equal(MusicChoice.TrackTunes[^1], MusicChoice.For(true, GameMode.Race, -1));
         }
 
         [Fact]

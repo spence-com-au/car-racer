@@ -9,10 +9,11 @@ using UnityEngine;
 namespace CarRacer.Game.Arenas
 {
     /// <summary>
-    /// Puts Kenney Racing Kit scenery round a track (design doc §13): <see cref="TrackScenery"/>
-    /// places it and <see cref="SceneryMesh"/> bakes it into one mesh per colour. The models are read
-    /// from <c>Resources/Models</c> once. Scenery has no colliders; it sits behind the walls. Unity
-    /// doesn't free meshes made in code with their objects, so the caller destroys the ones it gets back.
+    /// Puts Kenney Racing Kit scenery round a track, or asteroids and spacecraft (<see cref="SpaceModels"/>) round one
+    /// in space (design doc §13): <see cref="TrackScenery"/> places it and <see cref="SceneryMesh"/> bakes it into one
+    /// mesh per colour. The models are read from <c>Resources/Models</c>, or made, once. Scenery has no colliders; it
+    /// sits behind the walls. Unity doesn't free meshes made in code with their objects, so the caller destroys the
+    /// ones it gets back.
     /// </summary>
     public static class TrackDressing
     {
@@ -32,7 +33,8 @@ namespace CarRacer.Game.Arenas
                 layout.Spline,
                 model => _models.TryGetValue(model, out var m) ? m.Max.X - m.Min.X : 0f,
                 trees,
-                layout.PitLane);
+                layout.PitLane,
+                layout.Definition.Setting);
             foreach (var (colour, mesh) in SceneryMesh.Build(placements, _models, _colours))
             {
                 var piece = new GameObject($"{name} scenery {ColorUtility.ToHtmlStringRGB(ToColour(colour))}");
@@ -65,6 +67,16 @@ namespace CarRacer.Game.Arenas
 
                 _models[model] = ObjModel.Parse(obj.text);
                 ObjMaterials.Parse(mtl.text, _colours);
+            }
+
+            foreach (string model in SpaceModels.All)
+            {
+                _models[model] = SpaceModels.Build(model);
+            }
+
+            foreach (var pair in SpaceModels.Colours)
+            {
+                _colours[pair.Key] = pair.Value;
             }
 
             return _models.Count > 0;

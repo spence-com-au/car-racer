@@ -16,6 +16,9 @@ namespace CarRacer.Core.Tests
     {
         private const float Dt = 0.02f;
 
+        /// <summary>Gravity on a car on Earth: the physics engine's and <see cref="CarTuning.ExtraGravity"/>.</summary>
+        private const float CarGravity = 9.81f + CarTuning.ExtraGravity;
+
         /// <summary>Roads that pass over each other need at least this much vertical clearance.</summary>
         private const float Clearance = 6f;
 
@@ -32,6 +35,7 @@ namespace CarRacer.Core.Tests
         [InlineData("dunes", 500f)]
         [InlineData("carousel", 440f)]
         [InlineData("ridge", 565f)]
+        [InlineData("corkscrew", 715f)]
         public void EachTrackIsAboutAsLongAsItsDescriptionSays(string id, float metres)
         {
             // The lengths quoted in SampleTracks and the design doc, to within 10 m.
@@ -75,7 +79,7 @@ namespace CarRacer.Core.Tests
                 }
             }
 
-            Assert.Equal(id == "figure-eight", under);
+            Assert.Equal(id is "figure-eight" or "corkscrew", under);
         }
 
         [Theory]
@@ -175,6 +179,56 @@ namespace CarRacer.Core.Tests
             }
         }
 
+        /// <summary>
+        /// Wherever the road curves down faster than gravity can hold a car to it, at top speed or boosting, the car
+        /// flies on, pulled down by the track's gravity in the air, until it comes down on the road or meets a wall;
+        /// and it is never higher above the road than the fences on its walls reach, so nothing is thrown off the
+        /// track, however far a jump floats in space.
+        /// </summary>
+        [Theory]
+        [MemberData(nameof(Tracks))]
+        public void ACarThrownOffACrestStaysInsideTheFences(string id)
+        {
+            var layout = Layout(id);
+            var spline = layout.Spline;
+            float fenceTop = layout.Definition.WallHeight + RoadMeshBuilder.FenceHeight;
+
+            // CarController lifts a car in the air in space.
+            bool space = layout.Definition.Setting == TrackSetting.Space;
+            float airGravity = CarGravity - (space ? SpaceRules.AirLift(CarGravity) : 0f);
+
+            foreach (float speed in new[] { 26f, 38f })
+            {
+                for (float d = 0f; d < spline.Length; d += 1f)
+                {
+                    if (speed * speed * DownwardCurvature(spline, d) <= CarGravity)
+                    {
+                        continue;
+                    }
+
+                    var position = spline.SampleAtDistance(d).Position;
+                    var velocity = spline.SampleAtDistance(d).Forward * speed;
+                    float along = d;
+                    for (float t = 0f; t < 10f; t += Dt)
+                    {
+                        velocity -= Vec3.Up * (airGravity * Dt);
+                        position += velocity * Dt;
+                        along = spline.FindNearestDistance(position, along);
+                        var road = spline.SampleAtDistance(along);
+                        float across = Vec3.Dot((position - road.Position).Flattened, road.Right.Flattened.Normalized);
+                        var edge = road.Position + road.Right * (Math.Clamp(across, -road.Width / 2f, road.Width / 2f));
+                        float above = position.Y - edge.Y;
+                        string where = $"{id}: a car leaving {d:0} m at {speed} m/s is {above:0.0} m up at {along:0} m";
+                        Assert.True(above < fenceTop, where);
+                        if (above <= 0f || Math.Abs(across) >= road.Width / 2f)
+                        {
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+
         [Fact]
         public void TheCanyonHasACrestACarJumpsOff()
         {
@@ -184,10 +238,7 @@ namespace CarRacer.Core.Tests
             bool airborne = false;
             for (float d = 0f; d < spline.Length; d += 1f)
             {
-                float y0 = spline.SampleAtDistance(d - 4f).Position.Y;
-                float y1 = spline.SampleAtDistance(d).Position.Y;
-                float y2 = spline.SampleAtDistance(d + 4f).Position.Y;
-                float curvature = -(y0 - 2f * y1 + y2) / 16f;
+                float curvature = DownwardCurvature(spline, d);
                 airborne |= speed * speed * curvature > 9.81f;
             }
 
@@ -203,10 +254,7 @@ namespace CarRacer.Core.Tests
             var takeOffs = new List<float>();
             for (float d = 0f; d < spline.Length; d += 1f)
             {
-                float y0 = spline.SampleAtDistance(d - 4f).Position.Y;
-                float y1 = spline.SampleAtDistance(d).Position.Y;
-                float y2 = spline.SampleAtDistance(d + 4f).Position.Y;
-                float curvature = -(y0 - 2f * y1 + y2) / 16f;
+                float curvature = DownwardCurvature(spline, d);
                 if (speed * speed * curvature > 9.81f && (takeOffs.Count == 0 || d - takeOffs[takeOffs.Count - 1] > 100f))
                 {
                     takeOffs.Add(d);
@@ -286,6 +334,15 @@ namespace CarRacer.Core.Tests
             }
 
             return (float.PositiveInfinity, margin);
+        }
+
+        /// <summary>How fast the road's line bends downward at <paramref name="distance"/>, per metre.</summary>
+        private static float DownwardCurvature(TrackSpline spline, float distance)
+        {
+            float y0 = spline.SampleAtDistance(distance - 4f).Position.Y;
+            float y1 = spline.SampleAtDistance(distance).Position.Y;
+            float y2 = spline.SampleAtDistance(distance + 4f).Position.Y;
+            return -(y0 - 2f * y1 + y2) / 16f;
         }
 
         private static float CircumRadius(Vec3 a, Vec3 b, Vec3 c)

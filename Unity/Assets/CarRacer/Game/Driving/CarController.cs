@@ -39,9 +39,6 @@ namespace CarRacer.Game.Driving
         /// </summary>
         public const int Layer = 8;
 
-        /// <summary>Extra downward pull on top of normal gravity, so the car feels planted and lands quickly.</summary>
-        public const float ExtraGravity = 12f;
-
         /// <summary>How far below the sphere the ground can be and still count as touching it.</summary>
         public const float GroundProbe = 0.25f;
 
@@ -466,10 +463,16 @@ namespace CarRacer.Game.Driving
             }
 
             _body.linearVelocity = new Vector3(_state.Velocity.X, velocity.y, _state.Velocity.Z);
-            _body.AddForce(Vector3.down * ExtraGravity, ForceMode.Acceleration);
+            _body.AddForce(Vector3.down * CarTuning.ExtraGravity, ForceMode.Acceleration);
             if (MonsterTruck && !Grounded)
             {
                 _body.AddForce(Vector3.up * MonsterRules.AirLift, ForceMode.Acceleration);
+            }
+
+            if (!Grounded && SpaceRules.Contains(_body.position.ToCore()))
+            {
+                float pull = -Physics.gravity.y + CarTuning.ExtraGravity;
+                _body.AddForce(Vector3.up * SpaceRules.AirLift(pull), ForceMode.Acceleration);
             }
 
             if (_body.position.y < FallLimit)
