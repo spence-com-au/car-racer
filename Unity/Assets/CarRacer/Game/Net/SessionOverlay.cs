@@ -744,7 +744,8 @@ namespace CarRacer.Game.Net
         /// <summary>
         /// The rules for the next event (design doc §11, host controls): damage, pit stops, items and car stats, then
         /// the silly ones under them, remembered on the host between sessions. Each is a toggle for the room leader
-        /// and the same words for a guest. Battle always has items, so its rule says so and can't be changed.
+        /// and the same words for a guest. Battle always has items, so its rule says so and can't be changed, and
+        /// Monster Jam has none, so its lobby leaves the rule out.
         /// </summary>
         private void AddRules(VisualElement panel)
         {
@@ -792,7 +793,8 @@ namespace CarRacer.Game.Net
                 () => Choose(rules.WithSillyVehicles(!rules.SillyVehicles)));
 
             panel.Add(UiKit.EvenRow(damage, pits));
-            panel.Add(UiKit.EvenRow(items, stats));
+            bool noItems = !settings.CupChosen && !EventRules.ModeHasItems(settings.Mode);
+            panel.Add(noItems ? UiKit.EvenRow(stats) : UiKit.EvenRow(items, stats));
             panel.Add(UiKit.Hint(
                 "Damage only counts in races. With pit stops on, it only mends in the pit lane, by the start line. "
                 + "Car stats off makes every car drive the same."));

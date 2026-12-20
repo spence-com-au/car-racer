@@ -84,6 +84,15 @@ namespace CarRacer.Core.Race
         /// <summary>The rules as they apply in <paramref name="mode"/>: Battle always has items.</summary>
         public EventRules For(GameMode mode) => mode == GameMode.Battle ? WithItems(true) : this;
 
+        /// <summary>
+        /// Whether <paramref name="mode"/> has items at all: races and Battle do, and Monster Jam has none whatever the
+        /// Items rule says, so its lobby leaves the rule out.
+        /// </summary>
+        public static bool ModeHasItems(GameMode mode) => mode == GameMode.Race || mode == GameMode.Battle;
+
+        /// <summary>Whether a <paramref name="mode"/> event under these rules has items, and so an Item button.</summary>
+        public bool ItemsIn(GameMode mode) => ModeHasItems(mode) && For(mode).Items;
+
         public EventRules WithDamage(bool on) =>
             new EventRules(on, Items, CarStats, RampsAndBoosts, Gorillas, SillyVehicles, Pits);
 
