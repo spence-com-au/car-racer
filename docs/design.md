@@ -469,10 +469,17 @@ Sumo (a floating platform that shrank until one car was left on it) was dropped:
     `RaceTimeMs`). Protocol 41.
   - **Too few cars:** with fewer than two cars Tag has nobody to chase, so a host alone with bots off gets bots to 4
     (`TagRules.BotFill`).
-  - **The city:** a daytime downtown south of the track scene: 3×3 blocks about 30 m square with 14 m streets, about 150
-    m across, the middle block a plaza with a fountain to circle, two 6 m alleys cutting through blocks, buildings of 3
-    to 10 storeys from Kenney's City Kit (Commercial), each block colliding as one box, and the outer street lined with
-    building fronts and an invisible fence as on the tracks.
+  - **The city** (`CityLayout`, generated like the arenas): a daytime downtown south of the track scene: 3×3 blocks 30 m
+    square with 14 m streets between and round them, 146 m across, the middle block a plaza with a fountain to circle,
+    and a 6 m alley through each block either side of the plaza, on the fountain's line. Buildings of 3 to 10 storeys
+    from Kenney's City Kit (Commercial) stand inside a 3 m pavement round each block, and each block's buildings collide
+    as one box, or one each side of an alley. The outer street is lined with building fronts and fenced as the tracks
+    are. The ground (`CityMeshBuilder`) is flat: asphalt, paving and kerbs meet edge to edge, so a car mounts a pavement
+    without a bump, and every street between junctions has a dashed centre line and a zebra crossing at each end. It
+    starts south of the fountain facing the street, and the runners at the junctions round the edge, the corners first,
+    each facing clockwise along the outer street. Bots drive by a map of the city (`CityLayout.Nodes` and `Roads`): the
+    junctions, the alleys' mouths and the middles of the plaza's sides, joined by the streets, the alleys and a way
+    across each of the plaza's corners.
   - **In the game:** the chase camera, with Look back. It carries a flashing red-and-blue light bar on its roof and a
     tall beam that shows over the rooftops, with a siren that fades with distance; with reduced motion they glow
     steadily. The HUD shows place, time as It and the time left, a city mini-map with It's dot ringed, the edge arrows,
@@ -482,8 +489,8 @@ Sumo (a floating platform that shrank until one car was left on it) was dropped:
     is driven by a bot as in any event, still It if it was, and its time as It counts for that player. Tag stays out of
     the cups, and Car stats and Vehicles apply as in any event. The TV shows the city from above with It ringed, and Tag
     has its own tune.
-  - **Built so far:** the rules and the referee. The city, the bots, the game, the TV view and the tune are to come
-    (M26); until the city is in the game the lobby doesn't offer Tag.
+  - **Built so far:** the rules and the referee, and the city's layout and ground. The city in the scene, the bots, the
+    game, the TV view and the tune are to come (M26); until the city is in the game the lobby doesn't offer Tag.
 - **Placings:** survivors first (most lives first), then everyone else in reverse order of going out, each with the time
   they lasted. An event with one player lasts until they are out.
 - **Start:** cars start evenly round a circle at 70% of the arena's radius, facing the centre.
