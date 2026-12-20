@@ -385,13 +385,7 @@ namespace CarRacer.Core.Race
             else
             {
                 // Only a crush the host can see: both trucks where it has them, close together.
-                float distance = float.MaxValue;
-                if (_carPositions != null && _carPositions(playerId, out Vec3 attacker) && _carPositions(victimId, out Vec3 victim))
-                {
-                    distance = (attacker - victim).Length;
-                }
-
-                points = Stunts.AddCrush(playerId, victimId, elapsed, distance);
+                points = Stunts.AddCrush(playerId, victimId, elapsed, HostSeenDistance(playerId, victimId));
             }
 
             if (points > 0)
@@ -399,6 +393,15 @@ namespace CarRacer.Core.Race
                 SendStandingsNow();
             }
         }
+
+        /// <summary>
+        /// How far apart the host sees the cars of <paramref name="a"/> and <paramref name="b"/>, to check a touch one
+        /// of them reports; out of any reach unless it has both where they are.
+        /// </summary>
+        private float HostSeenDistance(byte a, byte b) =>
+            _carPositions != null && _carPositions(a, out Vec3 first) && _carPositions(b, out Vec3 second)
+                ? (first - second).Length
+                : float.MaxValue;
 
         private void TickMonster(long now)
         {
@@ -440,15 +443,9 @@ namespace CarRacer.Core.Race
                 return;
             }
 
-            float distance = float.MaxValue;
-            if (_carPositions != null && _carPositions(reporterId, out Vec3 reporter) && _carPositions(otherId, out Vec3 other))
-            {
-                distance = (reporter - other).Length;
-            }
-
             long now = _clockMs();
             byte tagger = (byte)Tags.ItId;
-            if (!Tags.Touch(reporterId, otherId, now - StartAtLocalMs, distance))
+            if (!Tags.Touch(reporterId, otherId, now - StartAtLocalMs, HostSeenDistance(reporterId, otherId)))
             {
                 return;
             }
