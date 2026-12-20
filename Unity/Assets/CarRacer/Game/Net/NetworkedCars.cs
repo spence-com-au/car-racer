@@ -189,7 +189,7 @@ namespace CarRacer.Game.Net
             FollowOwnEventState();
             byte it = EventCars.MarkedIt(_session.Race);
             _beacon.Follow(BodyOf(it), it == _me);
-            _beacon.Ready = now >= EventCars.ItCanTagFromMs(_session.Race);
+            _beacon.Ready = now >= _session.Race.ItCanTagFromLocalMs;
             SendOwnState(now);
         }
 

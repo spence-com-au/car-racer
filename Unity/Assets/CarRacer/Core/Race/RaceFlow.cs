@@ -52,10 +52,10 @@ namespace CarRacer.Core.Race
         byte ItId { get; }
 
         /// <summary>
-        /// Tag: when <see cref="ItId"/> became It, or is let go at the start, in this phone's clock. It can tag from
-        /// then at the start, and <see cref="TagRules.CooldownMs"/> after a tag.
+        /// Tag: when <see cref="ItId"/> can tag, in this phone's clock: as it is let go at the start, and
+        /// <see cref="TagRules.CooldownMs"/> after each tag.
         /// </summary>
-        long ItSinceLocalMs { get; }
+        long ItCanTagFromLocalMs { get; }
 
         /// <summary>Call every frame.</summary>
         void Tick();
@@ -167,7 +167,8 @@ namespace CarRacer.Core.Race
 
         public byte ItId => Tags != null ? (byte)Tags.ItId : HostSession.NoPlayer;
 
-        public long ItSinceLocalMs { get; private set; }
+        /// <summary>The referee's own <see cref="TagTracker.CanTagFromMs"/>, so the two never disagree.</summary>
+        public long ItCanTagFromLocalMs => StartAtLocalMs + (Tags?.CanTagFromMs ?? TagRules.StartHoldMs);
 
         /// <summary>Raised by <see cref="Start"/> as each event's countdown begins.</summary>
         public event Action CountdownStarted;
@@ -231,7 +232,6 @@ namespace CarRacer.Core.Race
 
             LapCount = laps;
             StartAtLocalMs = _clockMs() + StartLeadMs + CountdownMs;
-            ItSinceLocalMs = StartAtLocalMs + TagRules.StartHoldMs;
             Standings = null;
             Results = null;
             _firstFinishMs = -1;
@@ -450,7 +450,6 @@ namespace CarRacer.Core.Race
                 return;
             }
 
-            ItSinceLocalMs = now;
             _session.Broadcast(new TaggedMessage { ItId = (byte)Tags.ItId, TaggerId = tagger, AtHostMs = now }, reliable: true);
             SendStandingsNow();
         }
@@ -648,7 +647,7 @@ namespace CarRacer.Core.Race
         public StandingsMessage Standings { get; private set; }
         public RaceResultsMessage Results { get; private set; }
         public byte ItId { get; private set; } = HostSession.NoPlayer;
-        public long ItSinceLocalMs { get; private set; }
+        public long ItCanTagFromLocalMs { get; private set; }
 
         public int GridSlotOf(byte playerId) => RaceGrid.SlotOf(_gridOrder, playerId);
 
@@ -719,14 +718,14 @@ namespace CarRacer.Core.Race
                     CupStandings = null;
                     StartAtLocalMs = _session.Clock.ToLocalTime(countdown.StartAtHostMs);
                     ItId = countdown.Mode == GameMode.Tag && _gridOrder.Count > 0 ? _gridOrder[0] : HostSession.NoPlayer;
-                    ItSinceLocalMs = StartAtLocalMs + TagRules.StartHoldMs;
+                    ItCanTagFromLocalMs = StartAtLocalMs + TagRules.StartHoldMs;
                     Standings = null;
                     Results = null;
                     Tick();
                     break;
                 case TaggedMessage tagged when Phase == RacePhase.Racing || Phase == RacePhase.Countdown:
                     ItId = tagged.ItId;
-                    ItSinceLocalMs = _session.Clock.ToLocalTime(tagged.AtHostMs);
+                    ItCanTagFromLocalMs = _session.Clock.ToLocalTime(tagged.AtHostMs) + TagRules.CooldownMs;
                     break;
                 case StandingsMessage standings when Phase == RacePhase.Racing || Phase == RacePhase.Countdown:
                     Standings = standings;
@@ -837,15 +836,6 @@ namespace CarRacer.Core.Race
             race.Mode == GameMode.Tag && (race.Phase == RacePhase.Countdown || race.Phase == RacePhase.Racing)
                 ? race.ItId
                 : HostSession.NoPlayer;
-
-        /// <summary>
-        /// When Tag's It can tag, in this phone's clock: as it is let go at the start, or
-        /// <see cref="TagRules.CooldownMs"/> after the tag that made it It.
-        /// </summary>
-        public static long ItCanTagFromMs(IRaceView race) =>
-            race.ItSinceLocalMs > race.StartAtLocalMs + TagRules.StartHoldMs
-                ? race.ItSinceLocalMs + TagRules.CooldownMs
-                : race.ItSinceLocalMs;
 
         private static bool IsIt(IRaceView race, byte playerId) =>
             race.Mode == GameMode.Tag && race.Phase == RacePhase.Racing && race.ItId == playerId;

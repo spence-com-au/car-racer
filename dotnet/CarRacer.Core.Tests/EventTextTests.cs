@@ -190,7 +190,7 @@ namespace CarRacer.Core.Tests
                 Phase = phase,
                 ItId = 2,
                 StartAtLocalMs = 10_000,
-                ItSinceLocalMs = 13_000,
+                ItCanTagFromLocalMs = 13_000,
             };
             Assert.Equal(expected, EventText.TagRole(race, me, 10_000 + sinceStartMs));
             race.Mode = GameMode.Monster;
@@ -205,7 +205,7 @@ namespace CarRacer.Core.Tests
                 Mode = GameMode.Tag,
                 ItId = 2,
                 StartAtLocalMs = 10_000,
-                ItSinceLocalMs = 50_000,
+                ItCanTagFromLocalMs = 50_000 + TagRules.CooldownMs,
             };
             Assert.Equal("Tag in 2", EventText.TagRole(race, 2, 50_000));
             Assert.Equal("Tag in 1", EventText.TagRole(race, 2, 51_000));

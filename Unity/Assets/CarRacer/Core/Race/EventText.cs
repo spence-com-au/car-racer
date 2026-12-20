@@ -86,7 +86,7 @@ namespace CarRacer.Core.Race
                 return null;
             }
 
-            long waitMs = EventCars.ItCanTagFromMs(race) - nowMs;
+            long waitMs = race.ItCanTagFromLocalMs - nowMs;
             return it != playerId ? "Runner" : waitMs > 0 ? $"Tag in {(waitMs + 999) / 1000}" : "You're It";
         }
 
