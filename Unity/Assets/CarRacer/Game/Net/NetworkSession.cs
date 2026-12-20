@@ -113,6 +113,24 @@ namespace CarRacer.Game.Net
         /// </summary>
         public IReadOnlyList<RosterEntry> Players => IsHost ? HostSide.RosterMessage().Players : GuestSide.Roster.Players;
 
+        /// <summary>
+        /// Finds <paramref name="playerId"/> in <see cref="Players"/>; false if they aren't (or are no longer) in it.
+        /// </summary>
+        public bool TryFindPlayer(byte playerId, out RosterEntry player)
+        {
+            foreach (var p in Players)
+            {
+                if (p.PlayerId == playerId)
+                {
+                    player = p;
+                    return true;
+                }
+            }
+
+            player = default;
+            return false;
+        }
+
         /// <summary>True when this phone runs the room (design doc §2.3): it hosts, or a dedicated host made it the leader.</summary>
         public bool LeadsRoom => IsHost ? !HostSide.IsDedicated : GuestSide.IsLeader;
 

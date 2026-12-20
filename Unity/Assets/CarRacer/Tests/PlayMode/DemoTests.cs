@@ -102,12 +102,15 @@ namespace CarRacer.Tests
             var screen = Object.FindAnyObjectByType<TrackScreen>();
             Assert.IsNotNull(screen);
 
-            var leave = screen.transform.Find("Demo").GetComponent<UiRoot>().Full.Q("leave");
-            Assert.AreEqual(PickingMode.Position, leave.pickingMode, "the whole screen takes the tap");
+            // A tap on the race's results, which are a panel of their own over the backdrop, leaves too.
+            var layer = screen.transform.Find("Demo").GetComponent<UiRoot>();
+            Assert.AreEqual(PickingMode.Position, layer.Full.Q("backdrop").pickingMode, "the whole screen takes a tap");
+            var panel = UiKit.Panel();
+            layer.Safe.Add(panel);
             using (var tap = PointerDownEvent.GetPooled())
             {
-                tap.target = leave;
-                leave.SendEvent(tap);
+                tap.target = panel;
+                panel.SendEvent(tap);
             }
 
             yield return null;

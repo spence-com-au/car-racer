@@ -35,6 +35,9 @@ namespace CarRacer.Game.Screens
             _reel = reel;
             _layer = UiRoot.Create(transform, "Demo", order: 10);
             _layer.Restyle += Build;
+
+            // A tap on anything in the layer, the results panel included, bubbles up to here.
+            _layer.Full.RegisterCallback<PointerDownEvent>(_ => Leave());
             Build();
         }
 
@@ -43,11 +46,10 @@ namespace CarRacer.Game.Screens
             _layer.Safe.Clear();
             _layer.Full.Clear();
 
-            // Under everything else, the whole screen takes the tap that leaves.
-            var leave = UiKit.Fill(new VisualElement { name = "leave" });
-            leave.pickingMode = PickingMode.Position;
-            leave.RegisterCallback<PointerDownEvent>(_ => Leave());
-            _layer.Full.Add(leave);
+            // Under everything else, so a tap on empty screen lands somewhere and leaves too.
+            var backdrop = UiKit.Fill(new VisualElement { name = "backdrop" });
+            backdrop.pickingMode = PickingMode.Position;
+            _layer.Full.Add(backdrop);
             _layer.Full.Add(_layer.Safe);
 
             var title = UiKit.Text("Demo", 34, UiKit.Accent, bold: true);
@@ -56,10 +58,7 @@ namespace CarRacer.Game.Screens
             Place(_race, top: 68f, left: true);
 
             var watching = UiKit.Row();
-            _dot = new VisualElement();
-            _dot.style.width = _dot.style.height = 22f;
-            _dot.pickingMode = PickingMode.Ignore;
-            UiKit.Round(_dot, 5f);
+            _dot = UiKit.Dot(Color.clear, 22f);
             watching.Add(_dot);
             watching.Add(UiKit.Space(12f));
             _watching = UiKit.Text(string.Empty, 34, Color.white, bold: true);
@@ -129,7 +128,7 @@ namespace CarRacer.Game.Screens
             Set(_countdown, countdown ?? string.Empty);
 
             var car = default(RosterEntry);
-            bool watching = racing && TryFind(_reel.Watched, out car);
+            bool watching = racing && _screen.Session.TryFindPlayer(_reel.Watched, out car);
             _dot.style.display = watching ? DisplayStyle.Flex : DisplayStyle.None;
             if (watching)
             {
@@ -185,39 +184,13 @@ namespace CarRacer.Game.Screens
             panel.Add(UiKit.Heading("Results"));
             foreach (var result in results.Results)
             {
-                var line = UiKit.Row();
-                var dot = new VisualElement();
-                dot.style.width = dot.style.height = 18f;
-                dot.style.flexShrink = 0f;
-                int colour = TryFind(result.PlayerId, out var car) ? car.ColourIndex : result.PlayerId;
-                dot.style.backgroundColor = CarColours.ForIndex(colour);
-                dot.pickingMode = PickingMode.Ignore;
-                UiKit.Round(dot, 4f);
-                line.Add(dot);
-                line.Add(UiKit.Space(10f));
-                var name = UiKit.Text($"{RaceFormat.Ordinal(result.Position)}  {result.Name}", 20, Color.white);
-                name.style.flexGrow = 1f;
-                line.Add(name);
-                line.Add(UiKit.Text(EventText.ResultDetail(race.Mode, result), 20, Color.white));
-                panel.Add(line);
+                bool stillHere = _screen.Session.TryFindPlayer(result.PlayerId, out var car);
+                var colour = CarColours.ForIndex(stillHere ? car.ColourIndex : result.PlayerId);
+                string text = $"{RaceFormat.Ordinal(result.Position)}  {result.Name}";
+                panel.Add(UiKit.ResultLine(colour, text, EventText.ResultDetail(race.Mode, result)));
             }
 
             _results.Add(panel);
-        }
-
-        private bool TryFind(byte playerId, out RosterEntry player)
-        {
-            foreach (var p in _screen.Session.Players)
-            {
-                if (p.PlayerId == playerId)
-                {
-                    player = p;
-                    return true;
-                }
-            }
-
-            player = default;
-            return false;
         }
 
         private static void Set(Label label, string text)
