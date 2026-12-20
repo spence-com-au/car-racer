@@ -1,6 +1,7 @@
 using CarRacer.Game.Arenas;
+using CarRacer.Game.Driving;
 using UnityEngine;
-using UnityEngine.Rendering;
+using static CarRacer.Game.ParticleSetup;
 
 namespace CarRacer.Game.Items
 {
@@ -10,9 +11,9 @@ namespace CarRacer.Game.Items
     /// an explosion costs no new objects. Each system's particles all behave alike over their lives, which are set as
     /// each is emitted: a fireball's flames billow out and burn from white through orange to dark red as they rise;
     /// its smoke thickens as the flames die, then climbs, swells and thins on the breeze; its sparks streak out and arc
-    /// down; and clods of dirt tumble up and fall back. A Shockwave throws a ring of dust out across the ground, a
-    /// rocket leaves a pale trail of exhaust, a car splashes through oil and bursts a tyre on Nails, and lightning
-    /// flashes where it strikes.
+    /// down; clods of dirt tumble up and fall back; and it leaves a black scorch on the ground under it, which fades
+    /// after a while. A Shockwave throws a ring of dust out across the ground, a rocket leaves a pale trail of exhaust,
+    /// a car splashes through oil and bursts a tyre on Nails, and lightning flashes where it strikes.
     /// </summary>
     public sealed class ItemParticles
     {
@@ -28,6 +29,19 @@ namespace CarRacer.Game.Items
         /// <summary>A Bomb's burning fuse throws this many sparks a second.</summary>
         private const float FuseSparksPerSecond = 40f;
 
+        /// <summary>
+        /// How long a scorch lasts, and the most that can lie about at once: while that many do, a blast leaves none.
+        /// </summary>
+        private const float ScorchSeconds = 12f;
+
+        private const int MostScorches = 24;
+
+        /// <summary>How far above the ground a scorch lies, so the ground doesn't show through it.</summary>
+        private const float ScorchLift = 0.03f;
+
+        /// <summary>How far below a blast the ground may be for it to leave a scorch.</summary>
+        private const float GroundReach = 2.5f;
+
         private static readonly Color Smoke = new Color(0.2f, 0.19f, 0.18f, 0.9f);
         private static readonly Color Dirt = new Color(0.17f, 0.14f, 0.11f, 1f);
         private static readonly Color Dust = new Color(0.68f, 0.63f, 0.56f, 0.7f);
@@ -38,6 +52,9 @@ namespace CarRacer.Game.Items
         private static readonly Color Rubber = new Color(0.06f, 0.06f, 0.06f, 1f);
         private static readonly Color LightningFlash = new Color(0.75f, 0.85f, 1f, 1f);
 
+        /// <summary>The soot a scorch darkens the ground towards, and how far at its darkest.</summary>
+        private static readonly Color Soot = new Color(0.1f, 0.09f, 0.08f, 0.9f);
+
         private readonly ParticleSystem _fire;
         private readonly ParticleSystem _smoke;
         private readonly ParticleSystem _sparks;
@@ -45,10 +62,13 @@ namespace CarRacer.Game.Items
         private readonly ParticleSystem _flash;
         private readonly ParticleSystem _dust;
         private readonly ParticleSystem _exhaust;
+        private readonly ParticleSystem _scorches;
 
         public ItemParticles(Transform parent)
         {
-            // Smoke and dust behind, then the fire, then sparks and the flash on top, as each glows through the last.
+            // Scorches on the ground below everything; smoke and dust behind, then the fire, then sparks and the flash
+            // on top, as each glows through the last.
+            _scorches = System(parent, "Scorches", Surfaces.Scorch(), MostScorches, -1);
             _smoke = System(parent, "Explosion smoke", Surfaces.SmokePuff(), 160, 0);
             _dirt = System(parent, "Explosion dirt", Surfaces.SmokePuff(), 100, 0);
             _dust = System(parent, "Shockwave dust", Surfaces.SmokePuff(), 120, 0);
@@ -100,6 +120,33 @@ namespace CarRacer.Game.Items
             Grow(_exhaust, 0.3f);
             Spin(_exhaust, 0.5f);
             Fade(_exhaust, Shades(1f, 1f), Alphas((0f, 0f), (1f, 0.08f), (0.5f, 0.5f), (0f, 1f)));
+
+            // Each scorch lies flat on the ground, turned as it is emitted, and fades over the last third of its life.
+            var scorches = _scorches.main;
+            scorches.startRotation3D = true;
+            var flat = _scorches.GetComponent<ParticleSystemRenderer>();
+            flat.alignment = ParticleSystemRenderSpace.World;
+            flat.maxParticleSize = 100f;
+            Fade(_scorches, Shades(1f, 1f), Alphas((1f, 0f), (1f, 0.667f), (0f, 1f)));
+        }
+
+        /// <summary>
+        /// Where the ground is under <paramref name="above"/>, and which way it faces; false if there is none near.
+        /// </summary>
+        public static bool FindGround(Vector3 above, out Vector3 ground, out Vector3 normal)
+        {
+            var ray = new Ray(above + Vector3.up * 0.5f, Vector3.down);
+            var triggers = QueryTriggerInteraction.Ignore;
+            if (Physics.Raycast(ray, out var hit, GroundReach + 0.5f, CarController.GroundLayers, triggers))
+            {
+                ground = hit.point;
+                normal = hit.normal;
+                return true;
+            }
+
+            ground = above;
+            normal = Vector3.up;
+            return false;
         }
 
         /// <summary>
@@ -168,6 +215,32 @@ namespace CarRacer.Game.Items
                 emit.angularVelocity = Random.Range(-400f, 400f);
                 _dirt.Emit(emit, 1);
             }
+        }
+
+        /// <summary>
+        /// Scorches the ground under a blast at <paramref name="centre"/>, <paramref name="radius"/> metres each way,
+        /// if there is ground near: a black mark streaked out from the middle, lying on it and tilted with it.
+        /// </summary>
+        public void Scorch(Vector3 centre, float radius)
+        {
+            if (!FindGround(centre, out var ground, out var normal))
+            {
+                return;
+            }
+
+            // A quad aligned with the world faces along z, so it is laid down first, then turned any way about the
+            // ground's upright.
+            var yaw = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f);
+            var lie = Quaternion.FromToRotation(Vector3.up, normal) * yaw * Quaternion.Euler(90f, 0f, 0f);
+            var emit = new ParticleSystem.EmitParams
+            {
+                position = ground + normal * ScorchLift,
+                rotation3D = lie.eulerAngles,
+                startColor = Soot,
+                startSize = 2f * radius,
+                startLifetime = ScorchSeconds,
+            };
+            _scorches.Emit(emit, 1);
         }
 
         /// <summary>
@@ -382,6 +455,9 @@ namespace CarRacer.Game.Items
             main.maxParticles = most;
             main.simulationSpace = ParticleSystemSimulationSpace.World;
 
+            // Each burst sets its own velocity, so nothing drifts off where it was emitted.
+            main.startSpeed = 0f;
+
             // Keep each burst playing out while no camera sees it, so it hasn't stopped mid-air when one turns back.
             main.cullingMode = ParticleSystemCullingMode.AlwaysSimulate;
 
@@ -390,81 +466,10 @@ namespace CarRacer.Game.Items
             var shape = particles.shape;
             shape.enabled = false;
 
-            var renderer = emitter.GetComponent<ParticleSystemRenderer>();
-            renderer.sharedMaterial = material;
-            renderer.renderMode = ParticleSystemRenderMode.Billboard;
-            renderer.sortMode = ParticleSystemSortMode.Distance;
-            renderer.sortingOrder = order;
-            renderer.shadowCastingMode = ShadowCastingMode.Off;
-            renderer.receiveShadows = false;
-
-            // A puff the chase camera flies through would otherwise fill the screen, and every layer of it costs a
-            // phone.
-            renderer.maxParticleSize = 0.4f;
+            Draw(particles, material, 0.4f).sortingOrder = order;
 
             particles.Play();
             return particles;
-        }
-
-        /// <summary>Slows each particle as the air would (per second, exponential).</summary>
-        private static void Drag(ParticleSystem particles, float drag)
-        {
-            var air = particles.limitVelocityOverLifetime;
-            air.enabled = true;
-            air.limit = 100f;
-            air.drag = drag;
-            air.multiplyDragByParticleSize = false;
-            air.multiplyDragByParticleVelocity = false;
-        }
-
-        /// <summary>A steady pull on each particle, in m/s² across the world: hot air rising, or a breeze.</summary>
-        private static void Force(ParticleSystem particles, Vector3 pull)
-        {
-            var force = particles.forceOverLifetime;
-            force.enabled = true;
-            force.space = ParticleSystemSimulationSpace.World;
-            force.x = pull.x;
-            force.y = pull.y;
-            force.z = pull.z;
-        }
-
-        /// <summary>Wanders each particle on slow eddies, as smoke does.</summary>
-        private static void Eddies(ParticleSystem particles)
-        {
-            var eddies = particles.noise;
-            eddies.enabled = true;
-            eddies.strength = 0.5f;
-            eddies.frequency = 0.6f;
-            eddies.scrollSpeed = 0.3f;
-            eddies.quality = ParticleSystemNoiseQuality.Medium;
-        }
-
-        /// <summary>Swells each particle from <paramref name="from"/> of its size, quickly at first, to full.</summary>
-        private static void Grow(ParticleSystem particles, float from)
-        {
-            var swell = particles.sizeOverLifetime;
-            swell.enabled = true;
-            var growth = new AnimationCurve(
-                new Keyframe(0f, from, 1.5f, 1.5f),
-                new Keyframe(1f, 1f, 0f, 0f));
-            swell.size = new ParticleSystem.MinMaxCurve(1f, growth);
-        }
-
-        /// <summary>Turns each particle at random, up to <paramref name="most"/> radians a second either way.</summary>
-        private static void Spin(ParticleSystem particles, float most)
-        {
-            var turn = particles.rotationOverLifetime;
-            turn.enabled = true;
-            turn.z = new ParticleSystem.MinMaxCurve(-most, most);
-        }
-
-        private static void Fade(ParticleSystem particles, GradientColorKey[] colours, GradientAlphaKey[] alphas)
-        {
-            var gradient = new Gradient();
-            gradient.SetKeys(colours, alphas);
-            var fade = particles.colorOverLifetime;
-            fade.enabled = true;
-            fade.color = gradient;
         }
 
         /// <summary>Burning: white-hot, then orange, then dark red as it cools.</summary>
@@ -475,25 +480,5 @@ namespace CarRacer.Game.Items
             new GradientColorKey(new Color(0.8f, 0.25f, 0.05f), 0.5f),
             new GradientColorKey(new Color(0.25f, 0.05f, 0.02f), 1f),
         };
-
-        /// <summary>
-        /// The particles' own colour, times <paramref name="from"/> at first and <paramref name="to"/> at last.
-        /// </summary>
-        private static GradientColorKey[] Shades(float from, float to) => new[]
-        {
-            new GradientColorKey(new Color(from, from, from), 0f),
-            new GradientColorKey(new Color(to, to, to), 1f),
-        };
-
-        private static GradientAlphaKey[] Alphas(params (float Alpha, float Time)[] keys)
-        {
-            var alphas = new GradientAlphaKey[keys.Length];
-            for (int i = 0; i < keys.Length; i++)
-            {
-                alphas[i] = new GradientAlphaKey(keys[i].Alpha, keys[i].Time);
-            }
-
-            return alphas;
-        }
     }
 }

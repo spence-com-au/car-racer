@@ -43,15 +43,13 @@ namespace CarRacer.Game.Items
         private readonly Transform _parent;
         private readonly CarPositionLookup _cars;
         private readonly ItemParticles _particles;
-        private readonly ScorchMarks _scorches;
         private readonly List<Bolt> _bolts = new List<Bolt>();
 
-        public LightningStrikes(Transform parent, CarPositionLookup cars, ItemParticles particles, ScorchMarks scorches)
+        public LightningStrikes(Transform parent, CarPositionLookup cars, ItemParticles particles)
         {
             _parent = parent;
             _cars = cars;
             _particles = particles;
-            _scorches = scorches;
         }
 
         /// <summary>Strikes <paramref name="playerId"/>'s car, if this phone knows where it is.</summary>
@@ -72,7 +70,7 @@ namespace CarRacer.Game.Items
             var car = position.ToUnity();
             bolt.Strike(playerId, car + Vector3.up * Roof);
             _particles.Strike(car);
-            _scorches.Leave(car, ScorchRadius);
+            _particles.Scorch(car, ScorchRadius);
         }
 
         public void Tick(float deltaSeconds)

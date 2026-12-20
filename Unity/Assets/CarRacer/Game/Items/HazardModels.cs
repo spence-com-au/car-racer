@@ -70,7 +70,7 @@ namespace CarRacer.Game.Items
         /// </summary>
         private static Transform OnGround(string name, Transform parent, Hazard hazard, System.Random random)
         {
-            ScorchMarks.FindGround(hazard.Position.ToUnity(), out var ground, out var normal);
+            ItemParticles.FindGround(hazard.Position.ToUnity(), out var ground, out var normal);
             var placed = new GameObject(name).transform;
             placed.SetParent(parent, false);
             var yaw = Quaternion.Euler(0f, 360f * (float)random.NextDouble(), 0f);

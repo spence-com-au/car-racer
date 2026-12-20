@@ -295,9 +295,9 @@ namespace CarRacer.Core.Art
         }
 
         /// <summary>
-        /// The scorch an explosion leaves on the ground, for <c>ScorchMarks</c> to lay flat and darken it by: white, as
-        /// the mark's own colour darkens, with its alpha how strongly. It is darkest in the middle, thinning outwards
-        /// in streaks flung out from the blast and grained by the ground, and clear before the texture's edge.
+        /// The scorch an explosion leaves on the ground, for <c>ItemParticles</c> to lay flat and darken it by: white,
+        /// as the mark's own colour darkens, with its alpha how strongly. It is darkest in the middle, thinning
+        /// outwards in streaks flung out from the blast and grained by the ground, and clear before the texture's edge.
         /// </summary>
         public static byte[] Scorch()
         {

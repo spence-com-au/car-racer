@@ -880,25 +880,25 @@ effects look is in §13 Art (**Item effects**).
     **explosion**, where a Missile or Seeker ends, a Bomb goes off or a Fake box catches a car, is a flash, a billow of
     flames that burns from white through orange to dark red as it rises, sparks that streak out and arc down, clods of
     dirt and then dark smoke that climbs, swells and drifts away over 2.5–4 s; its fireball reaches about 2 m for a
-    Missile, 3 m for a Seeker, 4 m for a Bomb and 1.6 m for a Fake box. It leaves a **scorch** (`ScorchMarks`,
-    `SurfaceTextures.Scorch`) on the ground under it, tilted with it, streaked outwards from the middle, which lasts 12
-    s and fades over the last 4; there are at most 12, the oldest giving way. A **Shockwave** throws a ring of dust out
-    across the ground that slows to a stop at its 9 m reach. A **Missile** or **Seeker** (`ProjectileView`) is a red or
-    blue finned rocket with a white nose, pointing along its flight and rolling slowly, with a flickering flame at its
-    tail and a pale trail of exhaust left behind it, a puff every 0.7 m. A **Bomb** is a black iron ball with a steel
-    cap that rolls as it goes, its fuse burning down over the 2.5 s it takes to go off and spitting sparks.
-    **Lightning** (`LightningStrikes`) brings a bolt down from 40 m above each car it strikes, jagged at every scale by
-    midpoint displacement and forked (`LightningBolt`): a bright core in a wide blue halo that flares with each of three
-    strokes down the same path over half a second, its fork only with the first, its foot staying on the car as it
-    drives on; it flashes blue-white, throws sparks and scorches the ground. An **Oil slick** (`HazardModels`) is a
-    near-black puddle spread in lobes to a ragged edge (`SurfaceTextures.OilSlick`), stretched and turned by its effect
-    id, with the sky's glint and streaks of muted rainbow where its film thins towards the edge
-    (`SurfaceTextures.OilSheen`) added over it; a car that finds it splashes up black drops. **Nails** are 24 steel
-    nails, shank and head, lying on their points and the rims of their heads with a few propped on the others, one mesh
-    for them all, from one of four scatters chosen by effect id; a car that finds them bursts a tyre in a puff of pale
-    smoke and shreds of rubber. Both lie on the ground under where they were dropped. Fire, sparks, flames, flashes and
-    bolts are a soft glow (`SurfaceTextures.Glow`) or the smoke's billow drawn with the built-in pipeline's additive
-    particle shader, so they light up what is behind them.
+    Missile, 3 m for a Seeker, 4 m for a Bomb and 1.6 m for a Fake box. It leaves a **scorch**
+    (`SurfaceTextures.Scorch`) on the ground under it, tilted with it, streaked outwards from the middle, which lasts 12
+    s and fades over the last 4: one more particle, laid flat, so all of them draw at once; while 24 lie about, a blast
+    leaves none. A **Shockwave** throws a ring of dust out across the ground that slows to a stop at its 9 m reach. A
+    **Missile** or **Seeker** (`ProjectileView`) is a red or blue finned rocket with a white nose, pointing along its
+    flight and rolling slowly, with a flickering flame at its tail and a pale trail of exhaust left behind it, a puff
+    every 0.7 m. A **Bomb** is a black iron ball with a steel cap that rolls as it goes, its fuse burning down over the
+    2.5 s it takes to go off and spitting sparks. **Lightning** (`LightningStrikes`) brings a bolt down from 40 m above
+    each car it strikes, jagged at every scale by midpoint displacement and forked (`LightningBolt`): a bright core in a
+    wide blue halo that flares with each of three strokes down the same path over half a second, its fork only with the
+    first, its foot staying on the car as it drives on; it flashes blue-white, throws sparks and scorches the ground. An
+    **Oil slick** (`HazardModels`) is a near-black puddle spread in lobes to a ragged edge (`SurfaceTextures.OilSlick`),
+    stretched and turned by its effect id, with the sky's glint and streaks of muted rainbow where its film thins
+    towards the edge (`SurfaceTextures.OilSheen`) added over it; a car that finds it splashes up black drops. **Nails**
+    are 24 steel nails, shank and head, lying on their points and the rims of their heads with a few propped on the
+    others, one mesh for them all, from one of four scatters chosen by effect id; a car that finds them bursts a tyre in
+    a puff of pale smoke and shreds of rubber. Both lie on the ground under where they were dropped. Fire, sparks,
+    flames, flashes and bolts are a soft glow (`SurfaceTextures.Glow`) or the smoke's billow drawn with the built-in
+    pipeline's additive particle shader, so they light up what is behind them.
   - **Cars** are Kenney's race car (`CarModels`), read from its OBJ in `Resources/Models` by the game itself
     (`ObjModel`, mirroring x for Unity) rather than a model importer, so nothing depends on import settings or the
     pipeline's default shader. The kit's cars share one palette texture; each player's copy has the bodywork's strip of
