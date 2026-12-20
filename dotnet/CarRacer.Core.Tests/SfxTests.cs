@@ -12,6 +12,7 @@ namespace CarRacer.Core.Tests
         [InlineData(Sfx.BombThrow, "bomb_throw")]
         [InlineData(Sfx.CrunchLight, "crunch_light")]
         [InlineData(Sfx.ItemBox, "item_box")]
+        [InlineData(Sfx.FakeBox, "fake_box")]
         public void FileNamesAreSnakeCase(Sfx sfx, string expected)
         {
             Assert.Equal(expected, sfx.FileName());

@@ -6,7 +6,7 @@ using UnityEngine;
 namespace CarRacer.Game.Audio
 {
     /// <summary>
-    /// Sound effects (design doc §13): CC0 clips from Kenney in <c>Resources/Audio</c>, played
+    /// Sound effects (design doc §13): CC0 clips in <c>Resources/Audio</c> (<c>docs/credits.md</c>), played
     /// where they happen or, for this phone's own car, straight to the speaker; the engine's note
     /// and the menu ticks made in code (<see cref="EngineTone"/>, <see cref="UiTone"/>); and the
     /// sound-effects volume, remembered.
