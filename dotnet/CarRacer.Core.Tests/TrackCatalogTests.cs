@@ -36,6 +36,7 @@ namespace CarRacer.Core.Tests
         [InlineData("carousel", 440f)]
         [InlineData("ridge", 565f)]
         [InlineData("corkscrew", 715f)]
+        [InlineData("skyway", 772f)]
         public void EachTrackIsAboutAsLongAsItsDescriptionSays(string id, float metres)
         {
             // The lengths quoted in SampleTracks and the design doc, to within 10 m.
@@ -79,7 +80,7 @@ namespace CarRacer.Core.Tests
                 }
             }
 
-            Assert.Equal(id is "figure-eight" or "corkscrew", under);
+            Assert.Equal(id is "figure-eight" or "corkscrew" or "skyway", under);
         }
 
         [Theory]

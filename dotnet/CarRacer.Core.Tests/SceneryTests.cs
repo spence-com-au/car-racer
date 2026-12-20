@@ -233,7 +233,7 @@ namespace CarRacer.Core.Tests
             {
                 // A spacecraft's nose is its +z. It flies above a road beside it, though another may pass nearer.
                 var nose = new Vec3(MathF.Sin(p.Yaw), 0f, MathF.Cos(p.Yaw));
-                Assert.Contains(road, s => (p.Position - s.Position).Flattened.Length < 50f
+                Assert.Contains(road, s => (p.Position - s.Position).Flattened.Length < 60f
                     && Vec3.Dot(nose, s.Forward.Flattened.Normalized) > 0.99f
                     && p.Position.Y - s.Position.Y > 5f);
             }

@@ -638,7 +638,7 @@ effects look is in §13 Art (**Item effects**).
 
 ## 10. Championship (`Championship`)
 
-- Cups: **Grand Prix** (a race on every track: 9) and **Mixed Cup** (the same 9 races + Sumo + Battle), or custom.
+- Cups: **Grand Prix** (a race on every track: 10) and **Mixed Cup** (the same 10 races + Sumo + Battle), or custom.
 - Points for 1st to 6th: **10 / 8 / 6 / 4 / 2 / 1**, the same for races and arenas. Arena order is last car standing
   first, then reverse elimination order.
 - **Reverse grid** (leader starts last) is on by default as a host toggle.
@@ -770,7 +770,7 @@ effects look is in §13 Art (**Item effects**).
   same height, even where it climbs either side of them; and a banked road is raised, where it must be, so its low edge
   stays on the ground and its high one is lifted. Between two points banked opposite ways it eases from one's rise to
   the other's rather than drop to the ground and straight back up where the bank turns over.
-- Content: **9 tracks**, one of them in space, and **3 arenas** (Sumo platform, Battle bowl, Monster Jam stadium):
+- Content: **10 tracks**, two of them in space, and **3 arenas** (Sumo platform, Battle bowl, Monster Jam stadium):
   - **Pebble Oval** (`oval`, ~390 m): an easy rounded rectangle.
   - **Canyon Hairpins** (`canyon`, ~590 m): a jump over a crest on the opening straight, two hairpins, a chicane and a
     fast sweeper.
@@ -789,6 +789,9 @@ effects look is in §13 Art (**Item effects**).
   - **Comet Corkscrew** (`corkscrew`, ~715 m, in space): a turn and a quarter of a climbing helix that passes 14 m over
     its own way in, then off the top along a skybridge that crests 22 m up and dives over a second crest to the start,
     each crest throwing cars into a long, floating jump.
+  - **Moonhop Skyway** (`skyway`, ~770 m, in space): a double-decker. A hairpin climbs to a skybridge that runs back
+    over the start straight 18–24 m up, its crest throwing cars into a long, floating jump and a second crest a short
+    one, then a banked hairpin and a long dive to the ground.
   - Each track has its own tune (credits).
   - Both cups race every track, so a new track joins them (a test enforces it).
 - **In the scene** (`TrackCatalog`): every track is built at once, each moved to its own patch of ground clear of the

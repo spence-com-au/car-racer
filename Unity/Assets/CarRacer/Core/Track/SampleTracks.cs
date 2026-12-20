@@ -8,7 +8,11 @@ namespace CarRacer.Core.Track
     public static class SampleTracks
     {
         /// <summary>Every built-in track, in the order the lobby offers them.</summary>
-        public static TrackDefinition[] All() => new[] { Oval(), Canyon(), FigureEight(), Sweepers(), Switchbacks(), Dunes(), Carousel(), Ridge(), Corkscrew() };
+        public static TrackDefinition[] All() => new[]
+        {
+            Oval(), Canyon(), FigureEight(), Sweepers(), Switchbacks(), Dunes(), Carousel(), Ridge(),
+            Corkscrew(), Skyway(),
+        };
 
         /// <summary>A gentle rounded-rectangle circuit (about 386 m), driven clockwise when viewed from above.</summary>
         public static TrackDefinition Oval() => new TrackDefinition
@@ -323,6 +327,74 @@ namespace CarRacer.Core.Track
                 new TrackPoint(42f, 0f, -114f, 14f, 6f),
                 new TrackPoint(22f, 0f, -108f, 14f, 6f),
                 new TrackPoint(4f, 0f, -85f, 14f, 6f),
+                new TrackPoint(0f, 0f, -50f, 14f),
+            },
+        };
+
+        /// <summary>
+        /// A double-decker in space (about 772 m): a hairpin climbs to a skybridge that runs back over the start
+        /// straight, 18 to 24 m up, its crest throwing cars into a long, floating jump and a second crest a short one;
+        /// then a banked hairpin and a long dive to the ground.
+        /// </summary>
+        public static TrackDefinition Skyway() => new TrackDefinition
+        {
+            Id = "skyway",
+            DisplayName = "Moonhop Skyway",
+            Setting = TrackSetting.Space,
+            CheckpointCount = 12,
+            WallHeight = 1.4f,
+            ItemBoxRows = new[] { 0.3f, 0.75f },
+            PitEntry = -26f,
+            PitExit = 44f,
+            Points = new[]
+            {
+                new TrackPoint(0f, 0f, 0f, 14f),
+                new TrackPoint(0f, 0f, 45f, 14f),
+                new TrackPoint(2f, 0f, 66f, 14f),
+                new TrackPoint(11f, 0.4f, 79f, 14f),
+                new TrackPoint(25f, 1.2f, 85f, 14f),
+                new TrackPoint(39f, 2.2f, 79f, 14f),
+                new TrackPoint(48f, 3.3f, 66f, 14f),
+                new TrackPoint(50f, 4.9f, 45f, 14f),
+                new TrackPoint(50f, 18.5f, -31f, 14f),
+                new TrackPoint(48f, 20.4f, -50f, 14f, 8f),
+                new TrackPoint(38f, 21.2f, -62f, 14f, 8f),
+                new TrackPoint(25f, 21.8f, -66f, 14f, 8f),
+                new TrackPoint(12f, 22.4f, -62f, 14f, 8f),
+                new TrackPoint(2f, 23f, -50f, 14f, 8f),
+                new TrackPoint(0f, 23.6f, -38f, 13f),
+                new TrackPoint(0f, 24.2f, -30f, 13f),
+                new TrackPoint(0f, 24.4f, -26f, 13f),
+                new TrackPoint(0f, 24.2f, -22f, 13f),
+                new TrackPoint(0f, 22.6f, -10f, 13f),
+                new TrackPoint(0f, 19.5f, 14f, 13f),
+                new TrackPoint(0f, 19f, 18f, 13f),
+                new TrackPoint(0f, 18.65f, 22f, 13f),
+                new TrackPoint(0f, 18.55f, 26f, 13f),
+                new TrackPoint(0f, 18.65f, 30f, 13f),
+                new TrackPoint(0f, 19f, 34f, 13f),
+                new TrackPoint(0f, 19.5f, 38f, 13f),
+                new TrackPoint(0f, 21.2f, 52f, 13f),
+                new TrackPoint(0f, 21.8f, 57f, 13f),
+                new TrackPoint(0f, 22f, 61f, 13f),
+                new TrackPoint(0f, 21.9f, 65f, 13f),
+                new TrackPoint(-2f, 21.5f, 78f, 14f, 8f),
+                new TrackPoint(-11f, 21f, 90f, 14f, 8f),
+                new TrackPoint(-25f, 20.6f, 95f, 14f, 8f),
+                new TrackPoint(-39f, 20.2f, 90f, 14f, 8f),
+                new TrackPoint(-48f, 19.8f, 78f, 14f, 8f),
+                new TrackPoint(-50f, 19.6f, 66f, 14f),
+                new TrackPoint(-50f, 19.4f, 56f, 14f),
+                new TrackPoint(-50f, 19.1f, 50f, 14f),
+                new TrackPoint(-50f, 18.4f, 45f, 14f),
+                new TrackPoint(-50f, 15.6f, 30f, 14f),
+                new TrackPoint(-50f, 6.8f, -18f, 14f),
+                new TrackPoint(-50f, 3f, -45f, 14f),
+                new TrackPoint(-48f, 1.4f, -66f, 14f),
+                new TrackPoint(-39f, 0.4f, -80f, 14f),
+                new TrackPoint(-25f, 0f, -85f, 14f),
+                new TrackPoint(-11f, 0f, -80f, 14f),
+                new TrackPoint(-2f, 0f, -66f, 14f),
                 new TrackPoint(0f, 0f, -50f, 14f),
             },
         };
