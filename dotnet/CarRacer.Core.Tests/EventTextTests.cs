@@ -110,11 +110,12 @@ namespace CarRacer.Core.Tests
         private static StandingsMessage Order(params StandingsEntry[] entries) => new StandingsMessage { Order = entries.ToList() };
 
         [Fact]
-        public void ARaceHudShowsPlaceLapAndRules()
+        public void ARaceHudShowsPlaceAndLapButNotTheRules()
         {
+            // The rules differ from the default, but the HUD leaves them to the lobby and the TV.
             var race = new FakeRaceView
             {
-                Rules = new EventRules(true, false, true),
+                Rules = new EventRules(true, false, true).WithPits(true).WithRampsAndBoosts(true),
                 Standings = Order(
                     new StandingsEntry { PlayerId = 4, FinishPosition = 1 },
                     new StandingsEntry { PlayerId = 7 },
@@ -122,17 +123,17 @@ namespace CarRacer.Core.Tests
             };
 
             // Racing: the place in the host's order and the lap from this car's own count.
-            Assert.Equal(("2nd / 3", "Lap 2 / 3", "Rules: no items"), EventText.PhoneStatus(race, 7, lapsCompleted: 1, sinceStartMs: 5_000));
+            Assert.Equal(("2nd / 3", "Lap 2 / 3", string.Empty), EventText.PhoneStatus(race, 7, lapsCompleted: 1, sinceStartMs: 5_000));
 
             // Home: the finishing place, and the last lap whatever this car had counted.
-            Assert.Equal(("Finished 1st", "Lap 3 / 3", "Rules: no items"), EventText.PhoneStatus(race, 4, lapsCompleted: 0, sinceStartMs: 5_000));
+            Assert.Equal(("Finished 1st", "Lap 3 / 3", string.Empty), EventText.PhoneStatus(race, 4, lapsCompleted: 0, sinceStartMs: 5_000));
 
             // The lap never runs past the last one, and a car the standings don't list has no place.
-            Assert.Equal((string.Empty, "Lap 3 / 3", "Rules: no items"), EventText.PhoneStatus(race, 9, lapsCompleted: 5, sinceStartMs: 5_000));
+            Assert.Equal((string.Empty, "Lap 3 / 3", string.Empty), EventText.PhoneStatus(race, 9, lapsCompleted: 5, sinceStartMs: 5_000));
 
             // Before the first standings.
             race.Standings = null;
-            Assert.Equal((string.Empty, "Lap 1 / 3", "Rules: no items"), EventText.PhoneStatus(race, 7, lapsCompleted: 0, sinceStartMs: -2_000));
+            Assert.Equal((string.Empty, "Lap 1 / 3", string.Empty), EventText.PhoneStatus(race, 7, lapsCompleted: 0, sinceStartMs: -2_000));
         }
 
         [Fact]
