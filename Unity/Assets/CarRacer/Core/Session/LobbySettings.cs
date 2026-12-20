@@ -18,7 +18,7 @@ namespace CarRacer.Core.Session
         public const int MaxLaps = 9;
 
         /// <summary>The modes the lobby steps through, shared by <see cref="NextMode"/> and <see cref="Clean"/> so they agree.</summary>
-        public static readonly GameMode[] Modes = { GameMode.Race, GameMode.Battle, GameMode.Monster };
+        public static readonly GameMode[] Modes = { GameMode.Race, GameMode.Battle, GameMode.Monster, GameMode.Tag };
 
         /// <summary>The bot difficulties the lobby steps through, easiest first, shared by <see cref="NextDifficulty"/> and <see cref="Clean"/>.</summary>
         public static readonly BotDifficulty[] BotDifficulties = { BotDifficulty.VeryEasy, BotDifficulty.Easy, BotDifficulty.Normal, BotDifficulty.Hard };

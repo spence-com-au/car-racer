@@ -109,8 +109,8 @@ namespace CarRacer.Core.Tests
             Assert.Equal(0, _race.GridSlotOf(it));
             Assert.Equal(RacePhase.Countdown, _guestRace.Phase);
             Assert.Equal(it, _guestRace.ItId);
-            Assert.Equal(_race.StartAtLocalMs + TagRules.StartHoldMs, _race.ItSinceLocalMs);
-            Assert.Equal(_race.ItSinceLocalMs, _guestRace.ItSinceLocalMs);
+            Assert.Equal(_race.StartAtLocalMs + TagRules.StartHoldMs, _race.ItCanTagFromLocalMs);
+            Assert.Equal(_race.ItCanTagFromLocalMs, _guestRace.ItCanTagFromLocalMs);
         }
 
         [Fact]
@@ -127,8 +127,8 @@ namespace CarRacer.Core.Tests
             GuestBumpsHost();
             Assert.Equal(runner, _race.ItId);
             Assert.Equal(runner, _guestRace.ItId);
-            Assert.Equal(_now, _race.ItSinceLocalMs);
-            Assert.Equal(_now, _guestRace.ItSinceLocalMs);
+            Assert.Equal(_now + TagRules.CooldownMs, _race.ItCanTagFromLocalMs);
+            Assert.Equal(_now + TagRules.CooldownMs, _guestRace.ItCanTagFromLocalMs);
 
             var tagged = Assert.Single(_link.Sent.OfType<TaggedMessage>());
             Assert.Equal(it, tagged.TaggerId);
@@ -165,6 +165,52 @@ namespace CarRacer.Core.Tests
             _now++;
             GuestBumpsHost();
             Assert.NotEqual(it, _race.ItId);
+        }
+
+        [Fact]
+        public void ATagJustAsItIsLetGoStillStartsTheCooldownOnEveryPhone()
+        {
+            Start(afterGoMs: TagRules.StartHoldMs);
+            Together();
+            GuestBumpsHost();
+            Assert.Single(_link.Sent.OfType<TaggedMessage>());
+            foreach (IRaceView race in new IRaceView[] { _race, _guestRace })
+            {
+                Assert.Equal(_now + TagRules.CooldownMs, race.ItCanTagFromLocalMs);
+            }
+        }
+
+        [Fact]
+        public void EveryPhoneHoldsItAtTheStartGivesItTheSpeedEdgeAndKnowsWhenItCanTag()
+        {
+            Start();
+            byte it = _race.ItId;
+            byte runner = Runner;
+            foreach (IRaceView race in new IRaceView[] { _race, _guestRace })
+            {
+                Assert.True(EventCars.HeldAtStart(race, it, _now + TagRules.StartHoldMs - 1));
+                Assert.False(EventCars.HeldAtStart(race, it, _now + TagRules.StartHoldMs));
+                Assert.False(EventCars.HeldAtStart(race, runner, _now));
+                Assert.Equal(TagRules.ItSpeedFactor, EventCars.SpeedEdge(race, it));
+                Assert.Equal(1f, EventCars.SpeedEdge(race, runner));
+            }
+
+            foreach (IRaceView race in new IRaceView[] { _race, _guestRace })
+            {
+                Assert.Equal(_now + TagRules.StartHoldMs, race.ItCanTagFromLocalMs);
+            }
+
+            _now += TagRules.StartHoldMs + 500;
+            Together();
+            GuestBumpsHost();
+            Tick();
+            foreach (IRaceView race in new IRaceView[] { _race, _guestRace })
+            {
+                Assert.Equal(TagRules.ItSpeedFactor, EventCars.SpeedEdge(race, runner));
+                Assert.Equal(1f, EventCars.SpeedEdge(race, it));
+                Assert.False(EventCars.HeldAtStart(race, runner, _now), "only at the start");
+                Assert.Equal(_now + TagRules.CooldownMs, race.ItCanTagFromLocalMs);
+            }
         }
 
         [Fact]

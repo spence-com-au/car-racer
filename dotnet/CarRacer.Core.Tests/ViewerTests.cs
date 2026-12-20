@@ -28,7 +28,7 @@ namespace CarRacer.Core.Tests
         public StandingsMessage Standings { get; set; }
         public RaceResultsMessage Results { get; set; }
         public byte ItId { get; set; } = HostSession.NoPlayer;
-        public long ItSinceLocalMs { get; set; }
+        public long ItCanTagFromLocalMs { get; set; }
 
         public int GridSlotOf(byte playerId) => 10 - playerId;
 
@@ -175,6 +175,29 @@ namespace CarRacer.Core.Tests
         }
 
         [Fact]
+        public void TagShowsTimeAsItAndRingsIt()
+        {
+            var tag = new FakeRaceView
+            {
+                Mode = GameMode.Tag,
+                ItId = 2,
+                Standings = new StandingsMessage
+                {
+                    Order = { new StandingsEntry { PlayerId = 1, Points = StandingsEntry.ItTenths(4_250) } },
+                },
+            };
+            var scene = ViewerScene.Build(Racing(tag, 30_000));
+            Assert.Equal("Tag", scene.Title);
+            Assert.Equal("2:30", scene.Clock);
+            Assert.Equal(EventText.PhoneStatus(tag, 1, 0, 30_000).Corner2, scene.Rows[0].Detail);
+            Assert.Equal(new byte[] { 2 }, scene.Cars.Where(c => c.It).Select(c => c.PlayerId));
+
+            tag.Phase = RacePhase.Results;
+            tag.Results = new RaceResultsMessage();
+            Assert.Empty(ViewerScene.Build(Racing(tag, 200_000)).Cars);
+        }
+
+        [Fact]
         public void ResultsShowTimesAndDnf()
         {
             var race = new FakeRaceView
@@ -249,6 +272,7 @@ namespace CarRacer.Core.Tests
         [InlineData(GameMode.Race, 2)]
         [InlineData(GameMode.Battle, 0)]
         [InlineData(GameMode.Monster, 0)]
+        [InlineData(GameMode.Tag, 0)]
         public void CarsAreDrawnWhereTheyAre(GameMode mode, int track)
         {
             var race = new FakeRaceView { Mode = mode, TrackIndex = track, Standings = new StandingsMessage { Order = { new StandingsEntry { PlayerId = 1 } } } };
@@ -295,6 +319,29 @@ namespace CarRacer.Core.Tests
         }
 
         [Fact]
+        public void TheCityIsDrawnFromAboveWithItRinged()
+        {
+            var tag = new FakeRaceView { Mode = GameMode.Tag, ItId = 2 };
+            var scene = ViewerScene.Build(ViewerSceneTests.Racing(tag, 5_000));
+            scene.Rows.Clear();
+            var frame = new RgbImage(ViewerRenderer.Width, ViewerRenderer.Height);
+            var renderer = new ViewerRenderer();
+            renderer.Render(scene, frame);
+
+            // The streets, the buildings and the pavements each fill a good part of the map, and the fountain about its
+            // area.
+            Assert.True(Count(frame, ViewerRenderer.CityStreet) > 50_000);
+            Assert.True(Count(frame, ViewerRenderer.CityBuilding) > 50_000);
+            Assert.True(Count(frame, ViewerRenderer.CityPavement) > 10_000);
+            Assert.InRange(Count(frame, ViewerRenderer.Fountain), 100, 2_000);
+            Assert.True(Count(frame, ViewerRenderer.ItRing) > 100, "It is ringed");
+
+            scene.Cars.RemoveAll(c => c.It);
+            renderer.Render(scene, frame);
+            Assert.Equal(0, Count(frame, ViewerRenderer.ItRing));
+        }
+
+        [Fact]
         public void EveryScreenRenders()
         {
             var renderer = new ViewerRenderer();
@@ -333,9 +380,11 @@ namespace CarRacer.Core.Tests
                 yield return ("race-" + TrackCatalog.Layouts[track].Definition.Id, ViewerScene.Build(ViewerSceneTests.Racing(new FakeRaceView { TrackIndex = track, Standings = standings }, 75_000)));
             }
 
-            foreach (var mode in new[] { GameMode.Battle, GameMode.Monster })
+            foreach (var mode in new[] { GameMode.Battle, GameMode.Monster, GameMode.Tag })
             {
-                yield return (mode.ToString().ToLowerInvariant(), ViewerScene.Build(ViewerSceneTests.Racing(new FakeRaceView { Mode = mode, Standings = standings }, 40_000)));
+                var race = new FakeRaceView { Mode = mode, Standings = standings, ItId = 2 };
+                var scene = ViewerScene.Build(ViewerSceneTests.Racing(race, 40_000));
+                yield return (mode.ToString().ToLowerInvariant(), scene);
             }
 
             yield return ("results", ViewerScene.Build(ViewerSceneTests.Racing(new FakeRaceView

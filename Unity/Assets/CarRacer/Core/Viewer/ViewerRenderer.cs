@@ -10,9 +10,10 @@ namespace CarRacer.Core.Viewer
 {
     /// <summary>
     /// Draws a <see cref="ViewerScene"/> as one 1280×720 frame of the TV viewer (design doc §2.4):
-    /// a top-down map of the track or arena with every car as a numbered dot, the standings beside
-    /// it, a big countdown, and the results; in the lobby, a QR code to join and who's in. Each
-    /// track's map is drawn once and kept. Not thread-safe: use one renderer per thread.
+    /// a top-down map of the track, arena or Tag's city with every car as a numbered dot (Tag's It
+    /// ringed in red), the standings beside it, a big countdown and the results; in the lobby, a QR
+    /// code to join and who's in. Each track's map is drawn once and kept. Not thread-safe: use one
+    /// renderer per thread.
     /// </summary>
     public sealed class ViewerRenderer
     {
@@ -41,6 +42,19 @@ namespace CarRacer.Core.Viewer
         public static readonly Rgb Accent = new Rgb(245, 197, 24);
         public static readonly Rgb Text = new Rgb(240, 240, 240);
         public static readonly Rgb DimText = new Rgb(138, 144, 166);
+
+        /// <summary>
+        /// Tag's city: its streets and alleys, its pavements and plaza, the buildings and the fountain.
+        /// </summary>
+        public static readonly Rgb CityStreet = new Rgb(84, 86, 92);
+
+        public static readonly Rgb CityPavement = new Rgb(168, 162, 150);
+        public static readonly Rgb CityBuilding = new Rgb(44, 48, 62);
+        public static readonly Rgb Fountain = new Rgb(70, 150, 230);
+
+        /// <summary>The ring round Tag's It.</summary>
+        public static readonly Rgb ItRing = new Rgb(235, 40, 30);
+
         private static readonly Rgb Grass = new Rgb(47, 90, 44);
         private static readonly Rgb Road = new Rgb(92, 94, 101);
         private static readonly Rgb RoadEdge = new Rgb(34, 35, 40);
@@ -192,6 +206,11 @@ namespace CarRacer.Core.Viewer
 
                 float x = MapX + Math.Max(0f, Math.Min(MapSize, px));
                 float y = MapY + Math.Max(0f, Math.Min(MapSize, py));
+                if (car.It)
+                {
+                    frame.FillCircle(x, y, CarRadius + 9f, ItRing);
+                }
+
                 frame.FillCircle(x, y, CarRadius + 3f, Outline);
                 frame.FillCircle(x, y, CarRadius, car.Colour);
                 if (car.Place > 0 && car.Place < 10)
@@ -204,7 +223,7 @@ namespace CarRacer.Core.Viewer
             }
         }
 
-        /// <summary>The map of a track or arena, without cars.</summary>
+        /// <summary>The map of a track, arena or the city, without cars.</summary>
         private RgbImage MapFor(GameMode mode, int trackIndex)
         {
             int key = mode == GameMode.Race ? trackIndex : -1 - (int)mode;
@@ -230,6 +249,9 @@ namespace CarRacer.Core.Viewer
                     }
 
                     break;
+                case GameMode.Tag:
+                    DrawCity(map, view);
+                    break;
                 default:
                     DrawTrack(map, view, TrackCatalog.Layouts[TrackCatalog.Clamp(trackIndex)]);
                     break;
@@ -245,6 +267,48 @@ namespace CarRacer.Core.Viewer
             var (cx, cy) = view.ToPixel(centre);
             map.FillCircle(cx, cy, radius * view.Scale + 6f, wall);
             map.FillCircle(cx, cy, radius * view.Scale, floor);
+        }
+
+        /// <summary>
+        /// Tag's city from above (design doc §7.0): the streets inside the fence, the blocks' pavements and the plaza,
+        /// the alleys through the blocks beside it and the fountain, with buildings on every lot and beyond the fence.
+        /// </summary>
+        private static void DrawCity(RgbImage map, MapView view)
+        {
+            map.Fill(CityBuilding);
+            FillGround(map, view, CityLayout.Fenced, CityStreet);
+            for (int row = 0; row < CityLayout.BlocksAcross; row++)
+            {
+                for (int column = 0; column < CityLayout.BlocksAcross; column++)
+                {
+                    FillGround(map, view, CityLayout.Block(column, row), CityPavement);
+                }
+            }
+
+            foreach (var lot in CityLayout.Buildings)
+            {
+                FillGround(map, view, lot, CityBuilding);
+            }
+
+            for (int column = 0; column < CityLayout.BlocksAcross; column++)
+            {
+                if (CityLayout.HasAlley(column, CityLayout.PlazaBlock))
+                {
+                    FillGround(map, view, CityLayout.Alley(column), CityStreet);
+                }
+            }
+
+            var (cx, cy) = view.ToPixel(CityLayout.Centre);
+            map.FillCircle(cx, cy, CityLayout.FountainRadius * view.Scale, Fountain);
+        }
+
+        private static void FillGround(RgbImage map, MapView view, GroundRect rect, Rgb colour)
+        {
+            var (left, top) = view.ToPixel(new Vec3(rect.MinX, 0f, rect.MaxZ));
+            var (right, bottom) = view.ToPixel(new Vec3(rect.MaxX, 0f, rect.MinZ));
+            int x = (int)Math.Round(left);
+            int y = (int)Math.Round(top);
+            map.FillRect(x, y, (int)Math.Round(right) - x, (int)Math.Round(bottom) - y, colour);
         }
 
         /// <summary>

@@ -29,6 +29,9 @@ namespace CarRacer.Core.Viewer
 
         /// <summary>Its place in the standings (1 for the leader), or 0 if it has none yet.</summary>
         public int Place;
+
+        /// <summary>Tag's It, drawn ringed (design doc §7.0).</summary>
+        public bool It;
     }
 
     /// <summary>A line of the viewer's table: the lobby list, the standings or the results.</summary>
@@ -178,12 +181,20 @@ namespace CarRacer.Core.Viewer
 
             if (inputs.Positions != null)
             {
+                byte it = EventCars.MarkedIt(race);
                 foreach (var p in players)
                 {
                     if (inputs.Positions(p.PlayerId, out var position))
                     {
                         places.TryGetValue(p.PlayerId, out int place);
-                        scene.Cars.Add(new ViewerCar { PlayerId = p.PlayerId, Colour = CarPalette.ForIndex(p.ColourIndex), Position = position, Place = place });
+                        scene.Cars.Add(new ViewerCar
+                        {
+                            PlayerId = p.PlayerId,
+                            Colour = CarPalette.ForIndex(p.ColourIndex),
+                            Position = position,
+                            Place = place,
+                            It = p.PlayerId == it,
+                        });
                     }
                 }
             }
@@ -221,7 +232,7 @@ namespace CarRacer.Core.Viewer
             }
         }
 
-        /// <summary>The time since the start, or in Battle and Monster Jam the time left.</summary>
+        /// <summary>The time since the start, or in the arenas the time left.</summary>
         public static string ClockText(GameMode mode, long sinceStartMs)
         {
             return RaceFormat.Clock(EventClock.TimeLimitMs(mode) > 0 ? EventClock.TimeLeftMs(mode, sinceStartMs) : Math.Max(0, sinceStartMs));
@@ -235,6 +246,8 @@ namespace CarRacer.Core.Viewer
                     return entry.Points + " pts";
                 case GameMode.Battle:
                     return entry.IsOut(mode) ? "Out" : entry.Lives == 1 ? "1 life" : entry.Lives + " lives";
+                case GameMode.Tag:
+                    return "It " + RaceFormat.Clock(entry.ItMs);
                 default:
                     return entry.FinishPosition > 0 ? "Finished" : $"Lap {Math.Min(entry.LapsCompleted + 1, Math.Max(1, lapCount))}/{lapCount}";
             }

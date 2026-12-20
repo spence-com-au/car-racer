@@ -174,6 +174,57 @@ namespace CarRacer.Core.Tests
             Assert.Equal("It 1:05.99", EventText.ResultDetail(GameMode.Tag, new RaceResultEntry { RaceTimeMs = 65_999 }));
         }
 
+        [Theory]
+        [InlineData(RacePhase.Countdown, 2, -4_000, "Tag in 7")]
+        [InlineData(RacePhase.Racing, 2, 2_999, "Tag in 1")]
+        [InlineData(RacePhase.Racing, 2, 3_000, "You're It")]
+        [InlineData(RacePhase.Racing, 1, 0, "Runner")]
+        [InlineData(RacePhase.Results, 2, 60_000, null)]
+        [InlineData(RacePhase.Lobby, 2, 60_000, null)]
+        public void ATagHudSaysWhoIsItAndWhenItCanTagFromTheCountdownToTheEnd(
+            RacePhase phase, byte me, long sinceStartMs, string expected)
+        {
+            var race = new FakeRaceView
+            {
+                Mode = GameMode.Tag,
+                Phase = phase,
+                ItId = 2,
+                StartAtLocalMs = 10_000,
+                ItCanTagFromLocalMs = 13_000,
+            };
+            Assert.Equal(expected, EventText.TagRole(race, me, 10_000 + sinceStartMs));
+            race.Mode = GameMode.Monster;
+            Assert.Null(EventText.TagRole(race, me, 10_000 + sinceStartMs));
+        }
+
+        [Fact]
+        public void ANewItWaitsOutTheCooldownAfterATag()
+        {
+            var race = new FakeRaceView
+            {
+                Mode = GameMode.Tag,
+                ItId = 2,
+                StartAtLocalMs = 10_000,
+                ItCanTagFromLocalMs = 50_000 + TagRules.CooldownMs,
+            };
+            Assert.Equal("Tag in 2", EventText.TagRole(race, 2, 50_000));
+            Assert.Equal("Tag in 1", EventText.TagRole(race, 2, 51_000));
+            Assert.Equal("You're It", EventText.TagRole(race, 2, 52_000));
+        }
+
+        [Theory]
+        [InlineData(HostSession.NoPlayer, 1, 1, "You're It!")]
+        [InlineData(HostSession.NoPlayer, 2, 1, "Sam is It")]
+        [InlineData(2, 1, 1, "You're It!")]
+        [InlineData(1, 2, 1, "Tagged Sam!")]
+        [InlineData(3, 2, 1, "Sam is It")]
+        [InlineData(2, 2, 1, null)]
+        [InlineData(2, HostSession.NoPlayer, 1, null)]
+        public void TagsPopUpAsThePlayerSeesThem(byte previousIt, byte it, byte me, string expected)
+        {
+            Assert.Equal(expected, EventText.TagBanner(previousIt, it, me, id => id == 2 ? "Sam" : "Ann"));
+        }
+
         [Fact]
         public void AnArenaHudShowsLivesOrPlaceOutAndHowManyAreLeft()
         {
