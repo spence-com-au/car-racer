@@ -8,9 +8,10 @@ namespace CarRacer.Game.Arenas
     /// <summary>
     /// The tracks' and arenas' textured surfaces (design doc §13), drawn by <see cref="SurfaceTextures"/>: asphalt, the
     /// painted barrier walls (each in an Earth and a space paint), grass, the arenas' clay, concrete and dirt floors
-    /// and padded walls, and the marks tyres leave on them all; and a puff of a damaged car's smoke. Each texture is
-    /// made once, mipmapped and filtered at grazing angles so it stays smooth into the distance, and each material
-    /// scales its texture to the size it should be in metres.
+    /// and padded walls, and the marks tyres and explosions leave on them all; and the puffs of smoke and fire and the
+    /// glow of sparks and flames that cars and items give off. Each texture is made once, mipmapped and filtered at
+    /// grazing angles so it stays smooth into the distance, and each material scales its texture to the size it should
+    /// be in metres.
     /// </summary>
     public static class Surfaces
     {
@@ -27,6 +28,10 @@ namespace CarRacer.Game.Arenas
         private static Material _stadiumWall;
         private static Material _skidMark;
         private static Material _smokePuff;
+        private static Material _firePuff;
+        private static Material _glow;
+        private static Material _scorch;
+        private static Texture2D _puff;
         private static Texture2D _grass;
         private static Texture2D _clay;
         private static Texture2D _concrete;
@@ -124,11 +129,56 @@ namespace CarRacer.Game.Arenas
         {
             if (_smokePuff == null)
             {
-                const int size = SurfaceTextures.SmokeSize;
-                _smokePuff = SimpleMaterials.Blended(Make("Smoke puff", SurfaceTextures.SmokePuff(), size, size));
+                _smokePuff = SimpleMaterials.Blended(Puff());
             }
 
             return _smokePuff;
+        }
+
+        /// <summary>A puff of an explosion's fire: the smoke's billow, tinted by each puff's colour, glowing.</summary>
+        public static Material FirePuff()
+        {
+            if (_firePuff == null)
+            {
+                _firePuff = SimpleMaterials.Glowing(Puff());
+            }
+
+            return _firePuff;
+        }
+
+        /// <summary>A soft round glow, tinted by each particle's colour: a spark, a rocket's flame, a flash.</summary>
+        public static Material Glow()
+        {
+            if (_glow == null)
+            {
+                const int size = SurfaceTextures.GlowSize;
+                _glow = SimpleMaterials.Glowing(Make("Glow", SurfaceTextures.Glow(), size, size));
+            }
+
+            return _glow;
+        }
+
+        /// <summary>The scorch an explosion leaves, darkening the ground under it by each one's colour.</summary>
+        public static Material Scorch()
+        {
+            if (_scorch == null)
+            {
+                const int size = SurfaceTextures.ScorchSize;
+                _scorch = SimpleMaterials.Darkening(Make("Scorch", SurfaceTextures.Scorch(), size, size));
+            }
+
+            return _scorch;
+        }
+
+        private static Texture2D Puff()
+        {
+            if (_puff == null)
+            {
+                const int size = SurfaceTextures.SmokeSize;
+                _puff = Make("Smoke puff", SurfaceTextures.SmokePuff(), size, size);
+            }
+
+            return _puff;
         }
 
         /// <summary>

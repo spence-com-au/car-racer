@@ -1,7 +1,6 @@
 using CarRacer.Core.Physics;
 using CarRacer.Game.Arenas;
 using UnityEngine;
-using UnityEngine.Rendering;
 
 namespace CarRacer.Game.Driving
 {
@@ -127,69 +126,16 @@ namespace CarRacer.Game.Driving
             carried.mode = ParticleSystemInheritVelocityMode.Initial;
             carried.curve = CarriedShare;
 
-            var air = puffs.limitVelocityOverLifetime;
-            air.enabled = true;
-            air.limit = 30f;
-            air.drag = Drag;
-            air.multiplyDragByParticleSize = false;
-            air.multiplyDragByParticleVelocity = false;
+            ParticleSetup.Drag(puffs, Drag);
+            ParticleSetup.Force(puffs, Lift);
+            ParticleSetup.Eddies(puffs);
 
-            var lift = puffs.forceOverLifetime;
-            lift.enabled = true;
-            lift.space = ParticleSystemSimulationSpace.World;
-            lift.x = Lift.x;
-            lift.y = Lift.y;
-            lift.z = Lift.z;
-
-            var eddies = puffs.noise;
-            eddies.enabled = true;
-            eddies.strength = 0.5f;
-            eddies.frequency = 0.6f;
-            eddies.scrollSpeed = 0.3f;
-            eddies.quality = ParticleSystemNoiseQuality.Medium;
-
-            // Each puff swells quickly at first, then more slowly, to its full start size.
-            var swell = puffs.sizeOverLifetime;
-            swell.enabled = true;
-            var growth = new AnimationCurve(
-                new Keyframe(0f, 0.25f, 1.5f, 1.5f),
-                new Keyframe(1f, 1f, 0f, 0f));
-            swell.size = new ParticleSystem.MinMaxCurve(1f, growth);
-
-            var turn = puffs.rotationOverLifetime;
-            turn.enabled = true;
-            turn.z = new ParticleSystem.MinMaxCurve(-0.6f, 0.6f);
-
-            // Each puff appears quickly, then thins away, paling as it spreads.
-            var thin = new Gradient();
-            thin.SetKeys(
-                new[]
-                {
-                    new GradientColorKey(new Color(0.85f, 0.85f, 0.85f), 0f),
-                    new GradientColorKey(Color.white, 1f),
-                },
-                new[]
-                {
-                    new GradientAlphaKey(0f, 0f),
-                    new GradientAlphaKey(1f, 0.1f),
-                    new GradientAlphaKey(0.7f, 0.45f),
-                    new GradientAlphaKey(0f, 1f),
-                });
-            var fade = puffs.colorOverLifetime;
-            fade.enabled = true;
-            fade.color = thin;
-
-            var renderer = emitter.GetComponent<ParticleSystemRenderer>();
-            renderer.sharedMaterial = Surfaces.SmokePuff();
-            renderer.renderMode = ParticleSystemRenderMode.Billboard;
-            renderer.sortMode = ParticleSystemSortMode.Distance;
-            renderer.shadowCastingMode = ShadowCastingMode.Off;
-            renderer.receiveShadows = false;
-
-            // A puff the chase camera flies through would otherwise fill the screen, and every layer of it costs a
-            // phone.
-            renderer.maxParticleSize = 0.35f;
-
+            // Each puff swells to its full start size, turns, appears quickly, then thins away, paling as it spreads.
+            ParticleSetup.Grow(puffs, 0.25f);
+            ParticleSetup.Spin(puffs, 0.6f);
+            var thin = ParticleSetup.Alphas((0f, 0f), (1f, 0.1f), (0.7f, 0.45f), (0f, 1f));
+            ParticleSetup.Fade(puffs, ParticleSetup.Shades(0.85f, 1f), thin);
+            ParticleSetup.Draw(puffs, Surfaces.SmokePuff(), 0.35f);
             return puffs;
         }
 
