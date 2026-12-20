@@ -27,6 +27,8 @@ namespace CarRacer.Core.Tests
         private static readonly byte[] Barrier = SurfaceTextures.Barrier();
         private static readonly byte[] Concrete = SurfaceTextures.Concrete();
         private static readonly byte[] Dirt = SurfaceTextures.Dirt();
+        private static readonly byte[] Street = SurfaceTextures.StreetAsphalt();
+        private static readonly byte[] Paving = SurfaceTextures.Paving();
         private static readonly byte[] BowlWall = SurfaceTextures.BowlWall();
         private static readonly byte[] StadiumWall = SurfaceTextures.StadiumWall();
         private static readonly byte[] SkidMark = SurfaceTextures.SkidMark();
@@ -47,7 +49,7 @@ namespace CarRacer.Core.Tests
             Assert.Equal(AsphaltSize * AsphaltSize * 4, Asphalt.Length);
             Assert.Equal(GrassSize * GrassSize * 4, Grass.Length);
             Assert.Equal(BarrierWidth * BarrierHeight * 4, Barrier.Length);
-            foreach (var floor in new[] { Concrete, Dirt })
+            foreach (var floor in new[] { Concrete, Dirt, Street, Paving })
             {
                 Assert.Equal(FloorSize * FloorSize * 4, floor.Length);
             }
@@ -57,7 +59,8 @@ namespace CarRacer.Core.Tests
                 Assert.Equal(PanelWidth * PanelHeight * 4, panel.Length);
             }
 
-            foreach (var texture in new[] { Asphalt, Grass, Barrier, Concrete, Dirt, BowlWall, StadiumWall })
+            var textures = new[] { Asphalt, Grass, Barrier, Concrete, Dirt, Street, Paving, BowlWall, StadiumWall };
+            foreach (var texture in textures)
             {
                 Assert.True(Enumerable.Range(0, texture.Length / 4).All(i => texture[i * 4 + 3] == 255));
             }
@@ -71,6 +74,8 @@ namespace CarRacer.Core.Tests
             Assert.Equal(Barrier, SurfaceTextures.Barrier());
             Assert.Equal(Concrete, SurfaceTextures.Concrete());
             Assert.Equal(Dirt, SurfaceTextures.Dirt());
+            Assert.Equal(Street, SurfaceTextures.StreetAsphalt());
+            Assert.Equal(Paving, SurfaceTextures.Paving());
             Assert.Equal(BowlWall, SurfaceTextures.BowlWall());
             Assert.Equal(StadiumWall, SurfaceTextures.StadiumWall());
             Assert.Equal(SkidMark, SurfaceTextures.SkidMark());
@@ -89,7 +94,10 @@ namespace CarRacer.Core.Tests
         {
             AssertSeamless(Asphalt, AsphaltSize, AsphaltSize);
             AssertSeamless(SpaceRoad, AsphaltSize, AsphaltSize);
-            var tiling = new[] { (Grass, GrassSize), (Concrete, FloorSize), (Dirt, FloorSize) };
+            var tiling = new[]
+            {
+                (Grass, GrassSize), (Concrete, FloorSize), (Dirt, FloorSize), (Street, FloorSize), (Paving, FloorSize),
+            };
             foreach (var (texture, size) in tiling)
             {
                 AssertSeamless(texture, size, size);
@@ -199,6 +207,21 @@ namespace CarRacer.Core.Tests
             double slab = MeanLuma(Concrete, FloorSize, 1, FloorSize - 1, 1, FloorSize - 1);
             Assert.True(MeanLuma(Concrete, FloorSize, 0, 1, 0, FloorSize) < 0.7 * slab);
             Assert.True(MeanLuma(Concrete, FloorSize, 0, FloorSize, FloorSize - 1, FloorSize) < 0.7 * slab);
+        }
+
+        [Fact]
+        public void TheCitysStreetsAreDarkAsphaltAndItsPavementsPaleSlabs()
+        {
+            double street = MeanLuma(Street, FloorSize, 0, FloorSize, 0, FloorSize);
+            Assert.InRange(street, 0.2, 0.35);
+            Assert.InRange(MeanLuma(Street, FloorSize, 0, FloorSize, 0, FloorSize / 8), 0.2, 0.35);
+
+            // Two by two slabs, with a joint round each.
+            int half = FloorSize / 2;
+            double slab = MeanLuma(Paving, FloorSize, 2, half - 2, 2, half - 2);
+            Assert.True(slab > 1.8 * street, $"paving {slab} against the street's {street}");
+            Assert.True(MeanLuma(Paving, FloorSize, half - 1, half + 1, 0, FloorSize) < 0.75 * slab);
+            Assert.True(MeanLuma(Paving, FloorSize, 0, FloorSize, half - 1, half + 1) < 0.75 * slab);
         }
 
         [Fact]

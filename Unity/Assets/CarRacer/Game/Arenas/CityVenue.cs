@@ -1,0 +1,253 @@
+using System.Collections.Generic;
+using System.Linq;
+using CarRacer.Core.Arena;
+using CarRacer.Core.Art;
+using CarRacer.Core.Numerics;
+using CarRacer.Core.Track;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace CarRacer.Game.Arenas
+{
+    /// <summary>
+    /// Tag's city (design doc §7.0), built from code beside the arenas: its flat ground
+    /// (<see cref="CityMeshBuilder"/>), a barrier round the outer street as round a track, the plaza's fountain and
+    /// Kenney City Kit buildings (<see cref="CityScenery"/>) baked a block, or a stretch of fronts, to a mesh. Cars
+    /// collide with the ground, the barrier, the fountain and each block's lot as a whole, so a gap between two
+    /// buildings is no way in. It is drawn only while <see cref="Show"/> says so; its colliders stay, as another
+    /// track's do. Unity doesn't free meshes and materials made in code with their objects, so it destroys its own.
+    /// </summary>
+    public sealed class CityVenue : MonoBehaviour
+    {
+        private const float BarrierHeight = 1.2f;
+        private const float BarrierThickness = 0.6f;
+
+        /// <summary>How high each block's lot collides: well above any car, however it lands.</summary>
+        private const float LotHeight = 12f;
+
+        private const float BasinHeight = 0.5f;
+
+        /// <summary>The water stands a little above the basin's stone, inside its rim.</summary>
+        private const float WaterDepth = 0.06f;
+
+        private const float RimWidth = 0.4f;
+
+        private static readonly Color KerbColour = new Color(0.72f, 0.72f, 0.7f);
+        private static readonly Color PaintColour = new Color(0.92f, 0.92f, 0.9f);
+        private static readonly Color StoneColour = new Color(0.78f, 0.75f, 0.7f);
+        private static readonly Color WaterColour = new Color(0.25f, 0.52f, 0.78f);
+        private static readonly Dictionary<string, Vec3> NoColours = new Dictionary<string, Vec3>();
+
+        private static Dictionary<string, ObjModel> _models;
+        private static Texture2D _texture;
+
+        private readonly List<Object> _owned = new List<Object>();
+        private Renderer[] _renderers;
+
+        /// <summary>Builds the city under <paramref name="parent"/>, hidden.</summary>
+        public static CityVenue Build(Transform parent)
+        {
+            var city = new GameObject("City").AddComponent<CityVenue>();
+            city.transform.SetParent(parent, false);
+            city.BuildGround();
+            city.BuildBarrier();
+            city.BuildFountain();
+            city.BuildBuildings();
+            city.BuildLots();
+            city._renderers = city.GetComponentsInChildren<Renderer>();
+            city.Show(false);
+            return city;
+        }
+
+        /// <summary>Draws the city, or stops: outside Tag it would only cost frames where a track can see it.</summary>
+        public void Show(bool shown)
+        {
+            foreach (var renderer in _renderers)
+            {
+                renderer.enabled = shown;
+            }
+        }
+
+        private void BuildGround()
+        {
+            var ground = CityMeshBuilder.Build();
+            Surface("City streets", ground.Asphalt, Own(Surfaces.StreetAsphalt()), solid: true);
+            Surface("City pavements", ground.Paving, Own(Surfaces.Paving()), solid: true);
+            Surface("City kerbs", ground.Kerbs, SimpleMaterials.Get(KerbColour), solid: true);
+
+            // Painted just above the street, so it has nothing for a car to catch on.
+            Surface("City markings", ground.Markings, SimpleMaterials.Get(PaintColour), solid: false);
+        }
+
+        /// <summary>
+        /// A barrier along the outside edge of the outer street, painted as a track's walls are and colliding
+        /// <see cref="RoadMeshBuilder.FenceHeight"/> higher than it stands, so no car is thrown over it.
+        /// </summary>
+        private void BuildBarrier()
+        {
+            float length = 2f * (CityLayout.FenceReach + BarrierThickness);
+            var barrier = Own(new Material(Surfaces.Wall(TrackSetting.Earth)));
+            barrier.mainTextureScale = new Vector2(length / RoadMeshBuilder.WallTileMetres, 1f);
+            var centre = CityLayout.Centre.ToUnity();
+            for (int side = 0; side < 4; side++)
+            {
+                var rotation = Quaternion.Euler(0f, 90f * side, 0f);
+                var offset = new Vector3(0f, BarrierHeight / 2f, CityLayout.FenceReach + BarrierThickness / 2f);
+                var part = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                part.name = $"City barrier {side}";
+                part.transform.SetParent(transform, false);
+                part.transform.SetPositionAndRotation(centre + rotation * offset, rotation);
+                part.transform.localScale = new Vector3(length, BarrierHeight, BarrierThickness);
+                part.GetComponent<Renderer>().sharedMaterial = barrier;
+                var collider = part.GetComponent<BoxCollider>();
+                collider.size = new Vector3(1f, 1f + RoadMeshBuilder.FenceHeight / BarrierHeight, 1f);
+                collider.center = new Vector3(0f, RoadMeshBuilder.FenceHeight / (2f * BarrierHeight), 0f);
+            }
+        }
+
+        /// <summary>
+        /// The plaza's fountain: a stone basin brimming with water round a column with a bowl on top. Cars hit it as a
+        /// drum <see cref="RoadMeshBuilder.FenceHeight"/> higher than the basin.
+        /// </summary>
+        private void BuildFountain()
+        {
+            var centre = CityLayout.Centre.ToUnity();
+            float radius = CityLayout.FountainRadius;
+            var stone = SimpleMaterials.Get(StoneColour);
+            Drum("Fountain basin", centre, radius, 0f, BasinHeight, stone);
+            var water = SimpleMaterials.Get(WaterColour);
+            Drum("Fountain water", centre, radius - RimWidth, BasinHeight, WaterDepth, water);
+            Drum("Fountain column", centre, 0.45f, BasinHeight, 1.8f, stone);
+            Drum("Fountain bowl", centre, 1.5f, BasinHeight + 1.4f, 0.3f, stone);
+
+            var wall = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            wall.name = "Fountain wall";
+            DestroyImmediate(wall.GetComponent<Collider>());
+            DestroyImmediate(wall.GetComponent<Renderer>());
+            wall.transform.SetParent(transform, false);
+            float height = BasinHeight + RoadMeshBuilder.FenceHeight;
+            wall.transform.position = centre + Vector3.up * (height / 2f);
+            wall.transform.localScale = new Vector3(2f * radius, height / 2f, 2f * radius);
+            wall.AddComponent<MeshCollider>().sharedMesh = wall.GetComponent<MeshFilter>().sharedMesh;
+        }
+
+        /// <summary>The buildings, a mesh to each of <see cref="CityScenery.Chunks"/>, if the kit loads.</summary>
+        private void BuildBuildings()
+        {
+            if (!Load())
+            {
+                return;
+            }
+
+            var material = Own(SimpleMaterials.Textured(_texture));
+            var chunks = CityScenery.Chunks(model => _models.TryGetValue(model, out var m) ? m.Max - m.Min : Vec3.Zero);
+            for (int i = 0; i < chunks.Count; i++)
+            {
+                foreach (var (_, data) in SceneryMesh.Build(chunks[i], _models, NoColours))
+                {
+                    Surface($"City buildings {i}", data, material, solid: false, ShadowCastingMode.On);
+                }
+            }
+        }
+
+        /// <summary>Each block's lot as one solid, so cars keep to the streets whatever is drawn on it.</summary>
+        private void BuildLots()
+        {
+            foreach (var lot in CityLayout.Buildings)
+            {
+                var box = new GameObject("City lot").AddComponent<BoxCollider>();
+                box.transform.SetParent(transform, false);
+                box.transform.position = lot.Middle.ToUnity() + Vector3.up * (LotHeight / 2f);
+                box.size = new Vector3(lot.Width, LotHeight, lot.Depth);
+            }
+        }
+
+        private void Surface(
+            string name,
+            MeshData data,
+            Material material,
+            bool solid,
+            ShadowCastingMode shadows = ShadowCastingMode.Off)
+        {
+            var mesh = Own(data.ToUnityMesh(name));
+            var part = new GameObject(name);
+            part.transform.SetParent(transform, false);
+            part.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var renderer = part.AddComponent<MeshRenderer>();
+            renderer.sharedMaterial = material;
+            renderer.shadowCastingMode = shadows;
+            if (solid)
+            {
+                part.AddComponent<MeshCollider>().sharedMesh = mesh;
+            }
+        }
+
+        /// <summary>
+        /// A drawn cylinder, without a collider, standing on <paramref name="bottom"/> above <paramref name="centre"/>.
+        /// </summary>
+        private void Drum(string name, Vector3 centre, float radius, float bottom, float height, Material material)
+        {
+            var middle = centre + Vector3.up * (bottom + height / 2f);
+
+            // Unity's cylinder is 2 m tall.
+            var scale = new Vector3(2f * radius, height / 2f, 2f * radius);
+            SimpleMaterials.Part(PrimitiveType.Cylinder, transform, middle, scale, material).name = name;
+        }
+
+        /// <summary>Reads the kit's models and texture from <c>Resources/Models/City</c> once.</summary>
+        private static bool Load()
+        {
+            if (_models != null)
+            {
+                return _texture != null && _models.Count > 0;
+            }
+
+            _models = new Dictionary<string, ObjModel>();
+            foreach (string model in CityScenery.Houses.Concat(CityScenery.Towers))
+            {
+                var obj = Resources.Load<TextAsset>($"Models/{CityScenery.Folder}/{model}.obj");
+                if (obj == null)
+                {
+                    Debug.LogError($"City model '{model}' is missing; leaving it out.");
+                    continue;
+                }
+
+                _models[model] = ObjModel.Parse(obj.text);
+            }
+
+            var image = Resources.Load<TextAsset>($"Models/{CityScenery.Folder}/{CityScenery.Texture}.png");
+            var texture = new Texture2D(2, 2, TextureFormat.RGBA32, false)
+            {
+                name = "City",
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Bilinear,
+            };
+            if (image != null && texture.LoadImage(image.bytes, markNonReadable: true))
+            {
+                _texture = texture;
+            }
+            else
+            {
+                Debug.LogError("The city's texture is missing; leaving the buildings out.");
+                Destroy(texture);
+            }
+
+            return _texture != null && _models.Count > 0;
+        }
+
+        /// <summary>Keeps <paramref name="owned"/> to destroy with the city.</summary>
+        private T Own<T>(T owned) where T : Object
+        {
+            _owned.Add(owned);
+            return owned;
+        }
+
+        private void OnDestroy()
+        {
+            foreach (var owned in _owned)
+            {
+                Destroy(owned);
+            }
+        }
+    }
+}

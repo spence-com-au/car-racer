@@ -471,15 +471,21 @@ Sumo (a floating platform that shrank until one car was left on it) was dropped:
     (`TagRules.BotFill`).
   - **The city** (`CityLayout`, generated like the arenas): a daytime downtown south of the track scene: 3×3 blocks 30 m
     square with 14 m streets between and round them, 146 m across, the middle block a plaza with a fountain to circle,
-    and a 6 m alley through each block either side of the plaza, on the fountain's line. Buildings of 3 to 10 storeys
-    from Kenney's City Kit (Commercial) stand inside a 3 m pavement round each block, and each block's buildings collide
-    as one box, or one each side of an alley. The outer street is lined with building fronts and fenced as the tracks
-    are. The ground (`CityMeshBuilder`) is flat: asphalt, paving and kerbs meet edge to edge, so a car mounts a pavement
-    without a bump, and every street between junctions has a dashed centre line and a zebra crossing at each end. It
-    starts south of the fountain facing the street, and the runners at the junctions round the edge, the corners first,
-    each facing clockwise along the outer street. Bots drive by a map of the city (`CityLayout.Nodes` and `Roads`): the
-    junctions, the alleys' mouths and the middles of the plaza's sides, joined by the streets, the alleys and a way
-    across each of the plaza's corners.
+    and a 6 m alley through each block either side of the plaza, on the fountain's line. Shops and offices of two to
+    four storeys, with a tower of seven to thirteen here and there, from Kenney's City Kit (Commercial) (`CityScenery`)
+    stand in rows inside a 3 m pavement round each block, shopfronts to the street: on a block a row along each side,
+    each taking the corner ahead of it, round a hidden courtyard; beside an alley one row facing the street. A row's
+    buildings stand side by side, any length left over shared out as gaps, and they are baked a block to a mesh, so a
+    camera in one street doesn't draw the far side of the city. Each block's lot collides as one box, or one each side
+    of an alley, so a gap is no way in. The outer street is fenced with a track's barrier and lined beyond it with rows
+    of fronts facing in, a street's length to a mesh. The fountain is a stone basin brimming with water round a column
+    and a bowl, solid as a wall. The city (`CityVenue`) is drawn only during Tag: elsewhere it would cost frames
+    wherever a track can see it. The ground (`CityMeshBuilder`) is flat: asphalt, paving and kerbs meet edge to edge, so
+    a car mounts a pavement without a bump, and every street between junctions has a dashed centre line and a zebra
+    crossing at each end. It starts south of the fountain facing the street, and the runners at the junctions round the
+    edge, the corners first, each facing clockwise along the outer street. Bots drive by a map of the city
+    (`CityLayout.Nodes` and `Roads`): the junctions, the alleys' mouths and the middles of the plaza's sides, joined by
+    the streets, the alleys and a way across each of the plaza's corners.
   - **In the game:** the chase camera, with Look back. It carries a flashing red-and-blue light bar on its roof and a
     tall beam that shows over the rooftops, with a siren that fades with distance; with reduced motion they glow
     steadily. The HUD shows place, time as It and the time left, a city mini-map with It's dot ringed, the edge arrows
@@ -489,9 +495,8 @@ Sumo (a floating platform that shrank until one car was left on it) was dropped:
     player's car is driven by a bot as in any event, still It if it was, and its time as It counts for that player. Tag
     stays out of the cups, and Car stats and Vehicles apply as in any event. The TV shows the city from above with It
     ringed, and Tag has its own tune.
-  - **Built so far:** the rules and the referee, the city's layout, its ground and the bots' driving. The city in the
-    scene, the game, the TV view and the tune are to come (M26); until the city is in the game the lobby doesn't offer
-    Tag.
+  - **Built so far:** the rules and the referee, the city's layout, its ground, the bots' driving and the city in the
+    scene, hidden. The game, the TV view and the tune are to come (M26); until then the lobby doesn't offer Tag.
 - **Placings** (`EliminationTracker`): survivors first (most lives first), then everyone else in reverse order of going
   out, each with the time they lasted. An event with one player lasts until they are out.
 - **Start:** cars start evenly round a circle at 70% of the arena's radius, facing the centre.
@@ -1016,13 +1021,13 @@ effects look is in §13 Art (**Item effects**).
     (`SurfaceTextures.Glow`) or the smoke's billow drawn with the built-in pipeline's additive particle shader, so they
     light up what is behind them.
   - **Cars** are Kenney's race car (`CarModels`), read from its OBJ in `Resources/Models` by the game itself
-    (`ObjModel`, mirroring x for Unity) rather than a model importer, so nothing depends on import settings or the
-    pipeline's default shader. The kit's cars share one palette texture; each player's copy has the bodywork's strip of
-    it recoloured to their colour, keeping its shading (`PaintRecolour`), and glossier than the rest: the cars use URP's
-    physically based Lit shader, reading how smooth each part is from the texture's alpha, so the paint catches the sun
-    and the tyres and trim barely do. Everything else but the skid marks and smoke uses its Simple Lit shader, with no
-    highlight. A car is one mesh and one material, shared by every car of that colour. If the files can't be loaded the
-    primitive placeholder is built instead.
+    (`ObjModel`, mirroring x for Unity, with one vertex to a corner however many triangles share it) rather than a model
+    importer, so nothing depends on import settings or the pipeline's default shader. The kit's cars share one palette
+    texture; each player's copy has the bodywork's strip of it recoloured to their colour, keeping its shading
+    (`PaintRecolour`), and glossier than the rest: the cars use URP's physically based Lit shader, reading how smooth
+    each part is from the texture's alpha, so the paint catches the sun and the tyres and trim barely do. Everything
+    else but the skid marks and smoke uses its Simple Lit shader, with no highlight. A car is one mesh and one material,
+    shared by every car of that colour. If the files can't be loaded the primitive placeholder is built instead.
   - **Track scenery** (`TrackScenery`, from the Racing Kit): a gantry over the start line and the pit lane, a metre past
     each wall; red and green banner towers beside it; up to three grandstands along the start straight, facing the road;
     and trees (two sizes, 6–9× scale, random turns) tried every 14 m on each side, 6–20 m beyond the wall. Nothing goes
