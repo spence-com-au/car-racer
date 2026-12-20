@@ -100,6 +100,23 @@ namespace CarRacer.Core.Driving
         /// <summary>How quickly a spun-out car's slide dies away (per second, exponential).</summary>
         public float SpinDrag = 1.5f;
 
+        /// <summary>How long an Oil slick leaves a car's tyres slipping.</summary>
+        public float SlipSeconds = 1.5f;
+
+        /// <summary>
+        /// How hard tyres slipping on oil can push the car along or across (m/s²), a tenth of how hard its brakes stop
+        /// it: it skates on its way, barely speeding up, slowing down or turning aside.
+        /// </summary>
+        public float SlipFriction = 3f;
+
+        /// <summary>The share of their steering slipping tyres keep, and of how quickly they stop a slew.</summary>
+        public float SlipSteerShare = 0.15f;
+
+        /// <summary>
+        /// How fast an Oil slick slews a car round as it skates onto it (rad/s), dying away only as its tyres bite.
+        /// </summary>
+        public float SlipSlew = 1f;
+
         /// <summary>How long a gorilla's hammer leaves a car squashed flat, stopped and out of control.</summary>
         public float SquashSeconds = 1.5f;
 
@@ -166,6 +183,11 @@ namespace CarRacer.Core.Driving
         public float SlideSpeed;
 
         public bool SpunOut => SpinSecondsLeft > 0f;
+
+        /// <summary>Seconds left of an Oil slick's slip; 0 when the tyres grip.</summary>
+        public float SlipSecondsLeft;
+
+        public bool Slipping => SlipSecondsLeft > 0f;
 
         /// <summary>Seconds left squashed flat by a gorilla's hammer; 0 when not.</summary>
         public float SquashSecondsLeft;
@@ -257,6 +279,13 @@ namespace CarRacer.Core.Driving
                 performance *= tuning.FlatTyrePerformance;
             }
 
+            // Oil on the tyres: until it wears off they push the car no harder than SlipFriction any way and keep only
+            // a share of their steering, and turning the car no longer turns its momentum with it.
+            bool slipping = state.Slipping;
+            float bite = slipping ? tuning.SlipSteerShare : 1f;
+            float slip = tuning.SlipFriction * deltaSeconds;
+            state.SlipSecondsLeft = Math.Max(0f, state.SlipSecondsLeft - deltaSeconds);
+
             float steer = Math.Clamp(input.Steer + state.FlatSide * tuning.FlatTyrePull, -1f, 1f);
             float throttle = Math.Clamp(input.Throttle, -1f, 1f);
             Vec3 velocity = state.Velocity.Flattened;
@@ -279,7 +308,7 @@ namespace CarRacer.Core.Driving
 
             // A bump's turn swings the car but not its momentum, so it slides off its line until grip catches up.
             state.Heading = Angles.WrapPositive(state.Heading + state.KnockYawRate * deltaSeconds);
-            state.KnockYawRate *= MathF.Exp(-tuning.KnockYawDecay * deltaSeconds);
+            state.KnockYawRate *= MathF.Exp(-tuning.KnockYawDecay * bite * deltaSeconds);
 
             // A bump's slide wears off in the air or spun out too, so it can't outlast them and come back after.
             state.SlideSpeed = Math.Max(0f, state.SlideSpeed - tuning.SlideDeceleration * deltaSeconds);
@@ -311,26 +340,34 @@ namespace CarRacer.Core.Driving
 
             UpdateDrift(ref state, input.Drift, steer, forwardSpeed, deltaSeconds, tuning);
 
-            forwardSpeed = ApplyThrottle(forwardSpeed, throttle, state, deltaSeconds, tuning, performance, speedLimit);
+            float driven = ApplyThrottle(forwardSpeed, throttle, state, deltaSeconds, tuning, performance, speedLimit);
+            forwardSpeed = slipping ? forwardSpeed + Math.Clamp(driven - forwardSpeed, -slip, slip) : driven;
 
             float turn = state.Drifting
                 ? state.DriftDirection * Interpolation.Lerp(tuning.DriftMinTurn, tuning.DriftMaxTurn, (steer * state.DriftDirection + 1f) / 2f)
                 : steer;
             float yawRate = turn * tuning.SteerDegreesPerSecond * (MathF.PI / 180f) * SteerFactor(forwardSpeed, tuning)
-                * performance;
+                * performance * bite;
             state.Heading = Angles.WrapPositive(state.Heading + yawRate * Math.Sign(forwardSpeed) * deltaSeconds);
 
             float grip = state.Drifting ? tuning.DriftGrip : tuning.Grip;
             float loose = Math.Min(1f, Math.Abs(state.KnockYawRate) / tuning.KnockLooseYawRate);
             grip = Interpolation.Lerp(grip, Math.Min(grip, tuning.DriftGrip), loose);
             float gripped = sideSpeed * MathF.Exp(-grip * deltaSeconds);
+            if (slipping)
+            {
+                // Once the oil wears off the slide is left to wear off as a bump's does, rather than snatched away.
+                gripped = sideSpeed + Math.Clamp(gripped - sideSpeed, -slip, slip);
+                state.SlideSpeed = Math.Abs(gripped);
+            }
 
             // A bump's slide goes on until the tyres catch up with it, however much they could grip.
             float sliding = Math.Min(Math.Abs(sideSpeed), state.SlideSpeed);
             sideSpeed = Math.Sign(sideSpeed) * Math.Max(Math.Abs(gripped), sliding);
 
-            // Re-express the kept momentum along the new heading so the car carves rather than skids.
-            Vec3 newForward = state.Forward;
+            // Re-express the kept momentum along the new heading so the car carves rather than skids; slipping tyres
+            // can't carve, so a slipping car's momentum keeps its way.
+            Vec3 newForward = slipping ? forward : state.Forward;
             Vec3 newRight = new Vec3(newForward.Z, 0f, -newForward.X);
             state.Velocity = newForward * forwardSpeed + newRight * sideSpeed;
             return state;
@@ -490,6 +527,21 @@ namespace CarRacer.Core.Driving
             state.BoostSpeed = 0f;
             state.FlatSecondsLeft = tuning.FlatTyreSeconds;
             state.FlatSide = side < 0 ? -1 : 1;
+            return state;
+        }
+
+        /// <summary>
+        /// Runs the car onto an Oil slick: any drift and boost are lost, and for <see cref="CarTuning.SlipSeconds"/>
+        /// its tyres push it no harder than <see cref="CarTuning.SlipFriction"/>, so it skates on the way it was going,
+        /// slewing round towards <paramref name="side"/> (-1 left, 1 right) as it goes, until they bite again.
+        /// </summary>
+        public static CarState Slip(CarState state, CarTuning tuning, int side)
+        {
+            EndDrift(ref state, tuning, releaseBoost: false);
+            state.BoostSecondsLeft = 0f;
+            state.BoostSpeed = 0f;
+            state.SlipSecondsLeft = tuning.SlipSeconds;
+            state.KnockYawRate += (side < 0 ? -1f : 1f) * tuning.SlipSlew;
             return state;
         }
 

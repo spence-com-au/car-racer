@@ -50,7 +50,7 @@ namespace CarRacer.Game.Net
 
         // Monster Jam: when this phone last showed a crush on each victim, so the popup keeps to the host's cooldown.
         private readonly Dictionary<byte, long> _lastCrushPopupMs = new Dictionary<byte, long>();
-        private Transform _shieldRing;
+        private ShieldBubble _shieldBubble;
         private BotCars _botCars;
         private TrackScreen _screen;
         private NetworkSession _session;
@@ -108,7 +108,7 @@ namespace CarRacer.Game.Net
             boxes.AddRange(ArenaLayout.BattleItemBoxes(ArenaLayout.BattleCentre, BattleRules.BowlRadius));
             _session.CreateRace(checkpointCounts, FractionToNextCheckpoint, boxes, TryGetCarPosition);
             gameObject.AddComponent<ItemBoxes>().Initialise(_session.Items);
-            gameObject.AddComponent<ItemEffectViews>().Initialise(_session.Items);
+            gameObject.AddComponent<ItemEffectViews>().Initialise(_session.Items, _session.Race, TryGetCarPosition);
 
             // The demo runs its own races (design doc §7.3), and mustn't save its settings over the ones this phone
             // hosts with.
@@ -220,12 +220,15 @@ namespace CarRacer.Game.Net
 
             _screen.ShowItemButton = _phase == RacePhase.Racing;
             _screen.ItemButtonLabel = ItemNames.Label(_session.Items.Held);
-            if (car != null && _shieldRing == null)
+            if (car != null && _shieldBubble == null)
             {
-                _shieldRing = ShieldRing.Build(car.transform);
+                _shieldBubble = ShieldBubble.Build(car.transform);
             }
 
-            ShieldRing.Show(_shieldRing, _shield.IsUp);
+            if (_shieldBubble != null)
+            {
+                _shieldBubble.Up = _shield.IsUp;
+            }
         }
 
         /// <summary>Back from the background after a bot drove this phone's car (design doc §12): carry on from where it got to.</summary>
@@ -253,9 +256,9 @@ namespace CarRacer.Game.Net
 
         /// <summary>
         /// Applies a hit aimed at <paramref name="playerId"/>'s car, a player's or a bot's: an item hit does nothing in
-        /// the pit lane and its shield soaks one up, or else the car spins out, or gets a flat tyre from Nails; a bump
-        /// the car missed is resolved by its bump monitor. Returns whether an item hit landed, which costs a Battle
-        /// life.
+        /// the pit lane and its shield soaks one up, or else the car spins out, gets a flat tyre from Nails or slips on
+        /// oil; a bump the car missed is resolved by its bump monitor. Returns whether an item hit landed, which costs a
+        /// Battle life.
         /// </summary>
         public static bool TakeHit(CarController car, Shield shield, BumpMonitor bumps, byte playerId, HitMessage hit)
         {
@@ -271,6 +274,11 @@ namespace CarRacer.Game.Net
                 case ItemHitOutcome.FlatTyre:
                     car.AddImpulse(hit.Impulse.ToUnity());
                     car.PopTyre();
+                    car.TakeItemHit();
+                    return true;
+                case ItemHitOutcome.Slip:
+                    car.AddImpulse(hit.Impulse.ToUnity());
+                    car.Slip();
                     car.TakeItemHit();
                     return true;
                 default:
