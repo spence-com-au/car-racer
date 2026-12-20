@@ -38,6 +38,7 @@ namespace CarRacer.Game.Screens
 
             // A tap on anything in the layer, the results panel included, bubbles up to here.
             _layer.Full.RegisterCallback<PointerDownEvent>(_ => Leave());
+
             Build();
         }
 
@@ -133,9 +134,12 @@ namespace CarRacer.Game.Screens
             if (watching)
             {
                 _dot.style.backgroundColor = CarColours.ForIndex(car.ColourIndex);
-                int laps = LapsCompleted(race, car.PlayerId);
-                var (place, lap, _) = EventText.PhoneStatus(race, car.PlayerId, laps, -msToGo);
                 Set(_watching, car.Name);
+
+                // The demo always hosts, so its race's tracker has the lap as it happens, not as last sent.
+                int laps = ((HostRace)race).Tracker.Get(car.PlayerId).LapsCompleted;
+
+                var (place, lap, _) = EventText.PhoneStatus(race, car.PlayerId, laps, -msToGo);
                 Set(_status, place.Length > 0 ? $"{place}    {lap}" : lap);
             }
             else
@@ -145,23 +149,6 @@ namespace CarRacer.Game.Screens
             }
 
             ShowResults(race);
-        }
-
-        /// <summary>The laps <paramref name="playerId"/>'s car has done, as the latest standings say.</summary>
-        private static int LapsCompleted(IRaceView race, byte playerId)
-        {
-            if (race.Standings != null)
-            {
-                foreach (var entry in race.Standings.Order)
-                {
-                    if (entry.PlayerId == playerId)
-                    {
-                        return entry.LapsCompleted;
-                    }
-                }
-            }
-
-            return 0;
         }
 
         /// <summary>The race's results while they are up, built once for each race.</summary>
