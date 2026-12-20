@@ -198,10 +198,14 @@ namespace CarRacer.Tests
             Assert.AreEqual(slick.localScale, again.localScale);
 
             hazard.Item = ItemKind.Nails;
-            var nails = HazardModels.Nails(_root, hazard).GetComponent<MeshRenderer>();
-            Assert.That(nails.bounds.min.y, Is.InRange(0f, 0.05f));
-            Assert.Less(nails.bounds.max.y, 0.4f);
-            Assert.That(nails.bounds.size.x, Is.InRange(ItemEffects.OilRadius, 2f * ItemEffects.OilRadius + 1f));
+            var nails = HazardModels.Nails(_root, hazard);
+            var lying = nails.GetComponent<MeshRenderer>().bounds;
+            Assert.That(lying.min.y, Is.InRange(0f, 0.05f));
+            Assert.Less(lying.max.y, 0.4f);
+
+            // Measured on the mesh: the renderer's box is the world's, which turning the patch widens.
+            var spread = nails.GetComponent<MeshFilter>().sharedMesh.bounds.size.x;
+            Assert.That(spread, Is.InRange(ItemEffects.OilRadius, 2f * ItemEffects.OilRadius + 1f));
             yield return null;
         }
 
