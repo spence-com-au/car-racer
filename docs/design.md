@@ -675,7 +675,10 @@ effects look is in §13 Art (**Item effects**).
    - The **Garage** page (from the main menu) shows the car turning on a turntable (`GaragePreview`: its own camera, far
      below the menu, rendering to a texture), arrows to step through the bodies, the body's top speed, steering and
      acceleration as bars (with the number beside each, so they don't rest on colour), and a swatch per colour. Choices
-     are remembered at once.
+     are remembered at once. The arrows step on through the silly vehicles too, in the lobby picker's order
+     (`CarChoice.Step`), but only to show them off: stepping onto one leaves the garage car as it was, as a silly
+     vehicle is picked in the lobby. The camera stands back for one that sweeps a wider circle than any garage body as
+     it turns (`Turntable`), so the tank's gun and the semi's and bus's ends stay in shot.
    - **In the lobby**, a "Your car" panel beside the lobby list has the same arrows, compact stat bars and swatches
      (colours other players have are drawn small and can't be picked). A guest sends `ChangeCarMessage`; the host takes
      any body, and the colour unless someone else has it, then sends the roster, and every phone swaps that car's body
