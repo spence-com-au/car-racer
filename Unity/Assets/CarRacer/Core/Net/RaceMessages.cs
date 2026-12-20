@@ -15,8 +15,8 @@ namespace CarRacer.Core.Net
         public byte LapsCompleted;
 
         /// <summary>
-        /// In a race, the 1-based finishing position; in Sumo and Battle, the place a car went out in. 0 while still
-        /// racing or still in.
+        /// In a race, the 1-based finishing position; in Battle, the place a car went out in. 0 while still racing or
+        /// still in.
         /// </summary>
         public byte FinishPosition;
 
@@ -26,8 +26,8 @@ namespace CarRacer.Core.Net
         /// <summary>Battle lives left, which travel in <see cref="LapsCompleted"/>.</summary>
         public int Lives => LapsCompleted;
 
-        /// <summary>Whether this car is out of a Sumo or Battle event; nobody is ever out of a race or Monster Jam.</summary>
-        public bool IsOut(GameMode mode) => (mode == GameMode.Sumo || mode == GameMode.Battle) && FinishPosition > 0;
+        /// <summary>Whether this car is out of a Battle; nobody is ever out of a race or Monster Jam.</summary>
+        public bool IsOut(GameMode mode) => mode == GameMode.Battle && FinishPosition > 0;
     }
 
     /// <summary>Host → all, a couple of times a second during a race: everyone in race order, with laps done.</summary>

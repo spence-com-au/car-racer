@@ -7,7 +7,7 @@ namespace CarRacer.Game.Arenas
 {
     /// <summary>
     /// The tracks' and arenas' textured surfaces (design doc §13), drawn by <see cref="SurfaceTextures"/>: asphalt, the
-    /// painted barrier walls (each in an Earth and a space paint), grass, the arenas' clay, concrete and dirt floors
+    /// painted barrier walls (each in an Earth and a space paint), grass, the arenas' concrete and dirt floors
     /// and padded walls, and the marks tyres and explosions leave on them all and the oil spilt on them; and the puffs
     /// of smoke and fire and the glow of sparks, flames and lightning that cars and items give off. Each texture is
     /// made once, mipmapped and filtered at grazing angles so it stays smooth into the distance, and each material
@@ -37,7 +37,6 @@ namespace CarRacer.Game.Arenas
         private static Material _shield;
         private static Texture2D _puff;
         private static Texture2D _grass;
-        private static Texture2D _clay;
         private static Texture2D _concrete;
         private static Texture2D _dirt;
 
@@ -92,9 +91,6 @@ namespace CarRacer.Game.Arenas
             grass.mainTextureScale = new Vector2(width / GrassTileMetres, depth / GrassTileMetres);
             return grass;
         }
-
-        /// <summary>A new material of the Sumo ring's clay, to size with <see cref="FitDisc"/> and destroy.</summary>
-        public static Material Clay() => SimpleMaterials.Textured(Floor(ref _clay, "Clay", SurfaceTextures.Clay));
 
         /// <summary>A new material of the bowl's concrete, to size with <see cref="FitDisc"/> and destroy.</summary>
         public static Material Concrete() =>
@@ -251,8 +247,7 @@ namespace CarRacer.Game.Arenas
         /// <summary>
         /// Sizes <paramref name="floor"/> for the top of a Unity cylinder <paramref name="diameter"/> metres across.
         /// The cylinder spreads its texture once across its top, so this repeats it every few metres instead, centred
-        /// so the middle of the top shows the same spot whatever the diameter and a shrinking floor's texture stays
-        /// put.
+        /// so the middle of the top shows the same spot whatever the diameter.
         /// </summary>
         public static void FitDisc(Material floor, float diameter)
         {

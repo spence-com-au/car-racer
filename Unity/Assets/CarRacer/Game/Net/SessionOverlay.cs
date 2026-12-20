@@ -612,8 +612,7 @@ namespace CarRacer.Game.Net
             else
             {
                 var hint = UiKit.Hint(
-                    settings.Mode == GameMode.Sumo ? "Last car on the platform wins"
-                    : settings.Mode == GameMode.Monster ? "Monster trucks: big air and crushes score"
+                    settings.Mode == GameMode.Monster ? "Monster trucks: big air and crushes score"
                     : $"{BattleRules.StartingLives} lives, items only");
                 hint.style.flexShrink = 1f;
                 row.Add(hint);

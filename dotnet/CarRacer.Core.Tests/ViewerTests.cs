@@ -170,9 +170,6 @@ namespace CarRacer.Core.Tests
 
             var monster = new FakeRaceView { Mode = GameMode.Monster, Standings = new StandingsMessage { Order = { new StandingsEntry { PlayerId = 1, Points = 37 } } } };
             Assert.Equal("37 pts", ViewerScene.Build(Racing(monster, 0)).Rows[0].Detail);
-
-            var sumo = new FakeRaceView { Mode = GameMode.Sumo };
-            Assert.Equal(SumoRules.PlatformRadius(50f), ViewerScene.Build(Racing(sumo, 50_000)).PlatformRadius);
         }
 
         [Fact]
@@ -248,7 +245,6 @@ namespace CarRacer.Core.Tests
         [Theory]
         [InlineData(GameMode.Race, 0)]
         [InlineData(GameMode.Race, 2)]
-        [InlineData(GameMode.Sumo, 0)]
         [InlineData(GameMode.Battle, 0)]
         [InlineData(GameMode.Monster, 0)]
         public void CarsAreDrawnWhereTheyAre(GameMode mode, int track)
@@ -335,7 +331,7 @@ namespace CarRacer.Core.Tests
                 yield return ("race-" + TrackCatalog.Layouts[track].Definition.Id, ViewerScene.Build(ViewerSceneTests.Racing(new FakeRaceView { TrackIndex = track, Standings = standings }, 75_000)));
             }
 
-            foreach (var mode in new[] { GameMode.Sumo, GameMode.Battle, GameMode.Monster })
+            foreach (var mode in new[] { GameMode.Battle, GameMode.Monster })
             {
                 yield return (mode.ToString().ToLowerInvariant(), ViewerScene.Build(ViewerSceneTests.Racing(new FakeRaceView { Mode = mode, Standings = standings }, 40_000)));
             }

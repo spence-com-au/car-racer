@@ -197,7 +197,7 @@ namespace CarRacer.Game.Net
         /// index) and item boxes at <paramref name="itemBoxes"/>. The host needs
         /// <paramref name="fractionToNextCheckpoint"/> (how far each player's car is towards its next
         /// checkpoint) for standings, and <paramref name="carPositions"/> (where it sees each car)
-        /// for item hits and Sumo's platform edge.
+        /// for item hits and Monster Jam's crushes.
         /// </summary>
         public void CreateRace(IReadOnlyList<int> checkpointCounts, Func<int, float> fractionToNextCheckpoint, IReadOnlyList<Vec3> itemBoxes, CarPositionLookup carPositions)
         {

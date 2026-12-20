@@ -17,8 +17,8 @@ namespace CarRacer.Core.Session
     {
         public const int MaxLaps = 9;
 
-        /// <summary>The last mode the lobby offers, shared by <see cref="NextMode"/> and <see cref="Clean"/> so they agree.</summary>
-        public const GameMode LastMode = GameMode.Monster;
+        /// <summary>The modes the lobby steps through, shared by <see cref="NextMode"/> and <see cref="Clean"/> so they agree.</summary>
+        public static readonly GameMode[] Modes = { GameMode.Race, GameMode.Battle, GameMode.Monster };
 
         /// <summary>The bot difficulties the lobby steps through, easiest first, shared by <see cref="NextDifficulty"/> and <see cref="Clean"/>.</summary>
         public static readonly BotDifficulty[] BotDifficulties = { BotDifficulty.VeryEasy, BotDifficulty.Easy, BotDifficulty.Normal, BotDifficulty.Hard };
@@ -51,7 +51,7 @@ namespace CarRacer.Core.Session
         public bool CupChosen => Cup > 0;
 
         /// <summary>The mode after <paramref name="mode"/> in the lobby's mode button, wrapping back to a race.</summary>
-        public static GameMode NextMode(GameMode mode) => mode >= LastMode ? GameMode.Race : mode + 1;
+        public static GameMode NextMode(GameMode mode) => Modes[(Array.IndexOf(Modes, mode) + 1) % Modes.Length];
 
         /// <summary>The difficulty after <paramref name="difficulty"/> in the lobby's bot button, wrapping back to the easiest.</summary>
         public static BotDifficulty NextDifficulty(BotDifficulty difficulty) => BotDifficulties[(Array.IndexOf(BotDifficulties, difficulty) + 1) % BotDifficulties.Length];
@@ -60,7 +60,7 @@ namespace CarRacer.Core.Session
         public LobbySettings Clean()
         {
             var clean = this;
-            clean.Mode = Mode <= LastMode ? Mode : GameMode.Race;
+            clean.Mode = Array.IndexOf(Modes, Mode) >= 0 ? Mode : GameMode.Race;
             clean.Laps = Math.Max(1, Math.Min(MaxLaps, Laps));
             clean.Track = TrackCatalog.Clamp(Track);
             clean.BotFill = Math.Max(0, Math.Min(LobbyRoster.MaxPlayers, BotFill));

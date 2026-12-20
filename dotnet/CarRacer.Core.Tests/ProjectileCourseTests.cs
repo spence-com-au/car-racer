@@ -67,7 +67,6 @@ namespace CarRacer.Core.Tests
 
             var bowl = ProjectileCourse.For(GameMode.Battle, 3).Keep(ArenaLayout.BattleCentre + Vec3.Right * 50f, 0f);
             Assert.Equal(BattleRules.BowlRadius, (bowl.Position - ArenaLayout.BattleCentre).Flattened.Length, 3);
-            Assert.Null(ProjectileCourse.For(GameMode.Sumo, 3));
             Assert.Null(ProjectileCourse.For(GameMode.Monster, 3));
         }
 

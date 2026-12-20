@@ -17,7 +17,7 @@ namespace CarRacer.Game.Screens
 {
     /// <summary>
     /// The driving screen, for practice and for every event: all the built-in tracks (cars are on
-    /// one at a time; only that one is drawn), the Sumo and Battle arenas in a session, the chase
+    /// one at a time; only that one is drawn), the Battle and Monster Jam arenas in a session, the chase
     /// camera, touch/keyboard/gamepad controls and the HUD. Alone it holds one car for practice;
     /// given a <see cref="NetworkSession"/> it holds everyone in the session (see
     /// <see cref="NetworkedCars"/>), whose race flow runs the lobby, events and results on it.
@@ -211,7 +211,7 @@ namespace CarRacer.Game.Screens
         private void StartSession(System.Func<NetworkSession> startSession)
         {
             _session = startSession();
-            ArenaVenues.Build(transform, _session);
+            ArenaVenues.Build(transform);
             gameObject.AddComponent<NetworkedCars>().Initialise(this, _session);
         }
 
@@ -415,7 +415,7 @@ namespace CarRacer.Game.Screens
         /// <summary>
         /// Puts this phone's car at rest on its starting spot for <paramref name="mode"/>: grid slot
         /// <paramref name="slot"/> on the track, or spot <paramref name="slot"/> round an arena, and
-        /// switches to the overhead camera in Sumo and Battle (design doc §6). Monster Jam keeps the
+        /// switches to the overhead camera in Battle (design doc §6). Monster Jam keeps the
         /// chase camera, to see the jumps.
         /// </summary>
         public void PlaceLocalCarAtStart(int slot, GameMode mode)

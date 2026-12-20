@@ -70,7 +70,7 @@ Ogg Vorbis.
 | `oval.ogg`                                      | The oval          | [Pixel Sprinter](https://opengameart.org/content/pixel-sprinter) (loop version) by Zane Little Music                        |
 | `canyon.ogg`                                    | The canyon        | [Fever Stadium](https://opengameart.org/content/fever-stadium) (165 bpm) by mintodog                                        |
 | `figure_eight.ogg`                              | The figure-eight  | [Winning the Race](https://opengameart.org/content/winning-the-race) by Section 31                                          |
-| `arena.ogg`                                     | Sumo and Battle   | [Midnight Cruiser](https://opengameart.org/content/midnight-cruiser) by Zane Little Music                                   |
+| `arena.ogg`                                     | The arenas        | [Midnight Cruiser](https://opengameart.org/content/midnight-cruiser) by Zane Little Music                                   |
 | `sweepers.ogg`                                  | Seaside Sweepers  | [The World Is Ours](https://opengameart.org/content/10-free-chiptune-tracks-a-bag-of-chips) by Zane Little Music            |
 | `switchbacks.ogg`                               | Switchback Hill   | [100 Victories](https://opengameart.org/content/10-free-chiptune-tracks-a-bag-of-chips) by Zane Little Music                |
 | `dunes.ogg`                                     | Dune Jumps        | [It Takes a Hero](https://opengameart.org/content/10-free-chiptune-tracks-a-bag-of-chips) by Zane Little Music              |

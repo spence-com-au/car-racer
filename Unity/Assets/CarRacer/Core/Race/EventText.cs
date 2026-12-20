@@ -12,10 +12,9 @@ namespace CarRacer.Core.Race
     /// <summary>How events and their rules read on screen, the same on the phones' lobby and the TV viewer.</summary>
     public static class EventText
     {
-        /// <summary>"Race", "Sumo", "Battle" or "Monster Jam".</summary>
+        /// <summary>"Race", "Battle" or "Monster Jam".</summary>
         public static string ModeName(GameMode mode) => mode switch
         {
-            GameMode.Sumo => "Sumo",
             GameMode.Battle => "Battle",
             GameMode.Monster => "Monster Jam",
             _ => "Race",
@@ -86,8 +85,8 @@ namespace CarRacer.Core.Race
         /// The three lines in the corner of the phone's HUD for <paramref name="playerId"/>'s car (design doc §7.0), each
         /// empty while there is nothing to show. In a race, its place (or "Finished 2nd" once home) and its lap; the
         /// third line stays empty, as the mini-map overlaps it, and the rules are left to the lobby and the TV. In
-        /// Monster Jam, its place, its points and the time left. In Sumo and Battle, its lives ("Still on" in Sumo) or
-        /// the place it went out in, how many cars are left and, in Battle, the time left.
+        /// Monster Jam, its place, its points and the time left. In Battle, its lives or the place it went out in, how
+        /// many cars are left and the time left.
         /// <paramref name="lapsCompleted"/> is this car's own count, which is known before the host's standings catch up;
         /// <paramref name="sinceStartMs"/> is the time since the start, negative before it.
         /// </summary>
@@ -131,9 +130,7 @@ namespace CarRacer.Core.Race
                     if (index >= 0)
                     {
                         var entry = standings.Order[index];
-                        status = entry.IsOut(race.Mode)
-                            ? $"Out: {RaceFormat.Ordinal(entry.FinishPosition)}"
-                            : race.Mode == GameMode.Battle ? $"Lives {entry.Lives}" : "Still on";
+                        status = entry.IsOut(race.Mode) ? $"Out: {RaceFormat.Ordinal(entry.FinishPosition)}" : $"Lives {entry.Lives}";
                     }
 
                     return (status, count > 0 ? $"{left} / {count} left" : string.Empty, timeLeft);

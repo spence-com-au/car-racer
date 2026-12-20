@@ -22,6 +22,15 @@ namespace CarRacer.Core.Tests
         }
 
         [Fact]
+        public void CleaningResetsAModeTheLobbyDoesNotOfferToARace()
+        {
+            var settings = LobbySettings.Default;
+            settings.Mode = (GameMode)1;
+            Assert.Equal(GameMode.Race, settings.Clean().Mode);
+            Assert.Equal(GameMode.Race, LobbySettings.NextMode((GameMode)99));
+        }
+
+        [Fact]
         public void TheBotButtonStepsThroughEveryDifficultyEasiestFirstAndWraps()
         {
             var difficulty = BotDifficulty.VeryEasy;

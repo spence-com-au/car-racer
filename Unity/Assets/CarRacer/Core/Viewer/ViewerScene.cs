@@ -57,9 +57,6 @@ namespace CarRacer.Core.Viewer
         public GameMode Mode;
         public int TrackIndex;
 
-        /// <summary>Sumo: the platform's radius now.</summary>
-        public float PlatformRadius = SumoRules.StartRadius;
-
         /// <summary>The headline: the server's name in the lobby, the event under way, or "Results".</summary>
         public string Title = string.Empty;
 
@@ -119,7 +116,6 @@ namespace CarRacer.Core.Viewer
             scene.Mode = race.Mode;
             scene.TrackIndex = TrackCatalog.Clamp(race.TrackIndex);
             long sinceStartMs = inputs.NowMs - race.StartAtLocalMs;
-            scene.PlatformRadius = SumoRules.PlatformRadius(Math.Max(0, sinceStartMs) / 1000f);
             scene.Footer = EventText.RulesNote(race.Rules);
             var names = new Dictionary<byte, RosterEntry>();
             foreach (var p in players)
@@ -237,8 +233,6 @@ namespace CarRacer.Core.Viewer
             {
                 case GameMode.Monster:
                     return entry.Points + " pts";
-                case GameMode.Sumo:
-                    return entry.IsOut(mode) ? "Out" : string.Empty;
                 case GameMode.Battle:
                     return entry.IsOut(mode) ? "Out" : entry.Lives == 1 ? "1 life" : entry.Lives + " lives";
                 default:

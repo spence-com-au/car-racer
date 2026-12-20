@@ -1,8 +1,6 @@
-using System.Collections.Generic;
 using System.Linq;
 using CarRacer.Core.Arena;
 using CarRacer.Core.Net;
-using CarRacer.Core.Numerics;
 using CarRacer.Core.Race;
 using CarRacer.Core.Session;
 using Xunit;
@@ -19,12 +17,11 @@ namespace CarRacer.Core.Tests
         private readonly HostRace _race;
         private readonly GuestSession _guest;
         private readonly GuestRace _guestRace;
-        private readonly Dictionary<byte, Vec3> _cars = new Dictionary<byte, Vec3>();
 
         public ArenaFlowTests()
         {
             _host = new HostSession(_hostLink, "Host", Version, () => _now);
-            _race = new HostRace(_host, new[] { 4 }, () => _now, id => 0f, _cars.TryGetValue);
+            _race = new HostRace(_host, new[] { 4 }, () => _now, id => 0f);
             _guest = _hostLink.Join(_host, "Guest", Version, () => _now);
             _guestRace = new GuestRace(_guest, () => _now);
         }
@@ -49,12 +46,12 @@ namespace CarRacer.Core.Tests
         [Fact]
         public void TheCountdownTellsGuestsTheMode()
         {
-            Start(GameMode.Sumo);
-            Assert.Equal(GameMode.Sumo, _guestRace.Mode);
+            Start(GameMode.Battle);
+            Assert.Equal(GameMode.Battle, _guestRace.Mode);
             Assert.Null(_race.Tracker);
             Assert.NotNull(_race.Arena);
-            var countdown = Assert.IsType<RaceCountdownMessage>(MessageCodec.Decode(MessageCodec.Encode(new RaceCountdownMessage { Mode = GameMode.Battle })));
-            Assert.Equal(GameMode.Battle, countdown.Mode);
+            var countdown = Assert.IsType<RaceCountdownMessage>(MessageCodec.Decode(MessageCodec.Encode(new RaceCountdownMessage { Mode = GameMode.Monster })));
+            Assert.Equal(GameMode.Monster, countdown.Mode);
         }
 
         [Fact]
@@ -83,16 +80,18 @@ namespace CarRacer.Core.Tests
         }
 
         [Fact]
-        public void InSumoACarOffThePlatformIsOutAndTheLastOneWins()
+        public void TheLastCarInWinsAndTheResultsSayHowLongTheOthersLasted()
         {
-            _cars[HostId] = ArenaLayout.SumoCentre + new Vec3(5f, 0.6f, 0f);
-            _cars[GuestId] = ArenaLayout.SumoCentre + new Vec3(-5f, 0.6f, 0f);
-            Start(GameMode.Sumo);
+            Start(GameMode.Battle);
             _now += 10_000;
             Tick();
             Assert.Equal(RacePhase.Racing, _race.Phase);
 
-            _cars[GuestId] = ArenaLayout.SumoCentre + new Vec3(SumoRules.StartRadius + 1f, 0.6f, 0f);
+            for (int i = 0; i < BattleRules.StartingLives; i++)
+            {
+                _race.ReportItemHit(GuestId);
+            }
+
             Tick();
             Assert.Equal(RacePhase.Results, _race.Phase);
             Assert.Equal(RacePhase.Results, _guestRace.Phase);
@@ -100,32 +99,6 @@ namespace CarRacer.Core.Tests
             Assert.Equal(new[] { HostId, GuestId }, results.Select(r => r.PlayerId));
             Assert.Equal(10_000, results[1].RaceTimeMs);
             Assert.Equal("Guest", results[1].Name);
-        }
-
-        [Fact]
-        public void TheShrinkingPlatformCatchesACarThatStaysPut()
-        {
-            _cars[HostId] = ArenaLayout.SumoCentre;
-            _cars[GuestId] = ArenaLayout.SumoCentre + new Vec3(SumoRules.EndRadius + 5f, 0.6f, 0f);
-            Start(GameMode.Sumo);
-            _now += (long)(SumoRules.GraceSeconds * 1000f);
-            Tick();
-            Assert.Equal(RacePhase.Racing, _race.Phase);
-            _now += (long)(SumoRules.ShrinkSeconds * 1000f);
-            Tick();
-            Assert.Equal(RacePhase.Results, _race.Phase);
-            Assert.Equal(HostId, _race.Results.Results[0].PlayerId);
-        }
-
-        [Fact]
-        public void ACarThatFallsIsOut()
-        {
-            _cars[HostId] = ArenaLayout.SumoCentre;
-            _cars[GuestId] = ArenaLayout.SumoCentre + new Vec3(3f, 0.6f, 0f);
-            Start(GameMode.Sumo);
-            _cars[GuestId] = ArenaLayout.SumoCentre + new Vec3(3f, -SumoRules.FallDepth - 1f, 0f);
-            Tick();
-            Assert.Equal(RacePhase.Results, _race.Phase);
         }
 
         [Fact]
@@ -183,20 +156,18 @@ namespace CarRacer.Core.Tests
         [Fact]
         public void ItemHitsDoNotCountOutsideBattle()
         {
-            Start(GameMode.Sumo);
+            Start(GameMode.Monster);
             _race.ReportItemHit(GuestId);
             _guestRace.ReportOwnItemHit();
             _race.ReportOwnItemHit();
-            Assert.Equal(1, _race.Arena.Lives(GuestId));
-            Assert.Equal(1, _race.Arena.Lives(HostId));
+            Assert.Null(_race.Arena);
+            Assert.Equal(RacePhase.Racing, _race.Phase);
         }
 
         [Fact]
         public void CheckpointsDoNotCountInArenas()
         {
-            _cars[HostId] = ArenaLayout.SumoCentre;
-            _cars[GuestId] = ArenaLayout.SumoCentre;
-            Start(GameMode.Sumo);
+            Start(GameMode.Battle);
             _race.ReportOwnCheckpoint(0); // nothing to report to: no race tracker
             _host.OnMessage(GuestLink.Connection, new CheckpointReachedMessage { PlayerId = GuestId, CheckpointIndex = 0 });
             Assert.Equal(RacePhase.Racing, _race.Phase);

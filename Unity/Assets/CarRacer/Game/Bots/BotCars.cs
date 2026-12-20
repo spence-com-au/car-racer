@@ -23,7 +23,7 @@ namespace CarRacer.Game.Bots
     /// its items, bumps it off the other cars, applies the item hits aimed at it, and sends its
     /// state to everyone at 30 Hz with the <see cref="CarStateFlags.BotControlled"/> flag. A bot
     /// that takes over a player who left mid-race (design doc §12) carries on from where their car
-    /// was, at its speed and with its laps. In Sumo and Battle an <see cref="ArenaBotDriver"/> drives
+    /// was, at its speed and with its laps. In Battle an <see cref="ArenaBotDriver"/> drives
     /// it instead, its spin-outs are reported to the referee, and it stops once it is out. In
     /// Monster Jam it is a monster truck driven by a <see cref="MonsterBotDriver"/>, and its jumps
     /// and crushes are reported for its score.
@@ -72,9 +72,7 @@ namespace CarRacer.Game.Bots
                     return Driver.Drive(Car.State, Car.BodyPosition.ToCore(), Time.fixedDeltaTime, Owner.RivalsOf(PlayerId));
                 }
 
-                var mode = Owner._session.Race.Mode;
-                float radius = mode == GameMode.Sumo ? ((HostRace)Owner._session.Race).PlatformRadius : BattleRules.BowlRadius;
-                return ArenaDriver.Drive(Car.State, Car.BodyPosition.ToCore(), ArenaLayout.CentreFor(mode), radius, Owner.RivalsOf(PlayerId));
+                return ArenaDriver.Drive(Car.State, Car.BodyPosition.ToCore(), ArenaLayout.BattleCentre, BattleRules.BowlRadius, Owner.RivalsOf(PlayerId));
             }
         }
 
@@ -403,7 +401,7 @@ namespace CarRacer.Game.Bots
         private void GiveDrivers(Bot bot)
         {
             var mode = CurrentMode;
-            bot.ArenaDriver = mode == GameMode.Sumo || mode == GameMode.Battle ? new ArenaBotDriver(bot.Skill, bot.Car.Tuning, mode, bot.PlayerId) : null;
+            bot.ArenaDriver = mode == GameMode.Battle ? new ArenaBotDriver(bot.Skill, bot.Car.Tuning, bot.PlayerId) : null;
             bot.MonsterDriver = mode == GameMode.Monster
                 ? new MonsterBotDriver(bot.Skill, bot.Car.Tuning, ArenaLayout.MonsterRamps(ArenaLayout.MonsterCentre), ArenaLayout.MonsterCentre, MonsterRules.StadiumRadius, bot.PlayerId)
                 : null;

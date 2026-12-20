@@ -39,7 +39,6 @@ namespace CarRacer.Core.Art
         private const int GrassSeed = 37;
         private const int BarrierSeed = 53;
         private const int SkidMarkSeed = 67;
-        private const int ClaySeed = 71;
         private const int ConcreteSeed = 89;
         private const int DirtSeed = 107;
         private const int BowlWallSeed = 131;
@@ -57,9 +56,6 @@ namespace CarRacer.Core.Art
         private static readonly Vec3 BarrierIce = new Vec3(0.6f, 0.86f, 0.95f);
         private static readonly Vec3 WornWhite = new Vec3(0.9f, 0.9f, 0.88f);
         private static readonly Vec3 GlowingCyan = new Vec3(0.35f, 0.95f, 1f);
-        private static readonly Vec3 DarkClay = new Vec3(0.58f, 0.44f, 0.31f);
-        private static readonly Vec3 LightClay = new Vec3(0.66f, 0.52f, 0.37f);
-        private static readonly Vec3 Sand = new Vec3(0.8f, 0.7f, 0.53f);
         private static readonly Vec3 DampDirt = new Vec3(0.34f, 0.24f, 0.16f);
         private static readonly Vec3 DryDirt = new Vec3(0.5f, 0.38f, 0.26f);
         private static readonly Vec3 PaddingOrange = new Vec3(0.9f, 0.5f, 0.13f);
@@ -163,18 +159,6 @@ namespace CarRacer.Core.Art
             }
 
             return rgba;
-        }
-
-        /// <summary>The Sumo ring's packed clay: darker and lighter patches, paler swept sand, a fine grain.</summary>
-        public static byte[] Clay()
-        {
-            return Floor(ClaySeed, (u, v, grain) =>
-            {
-                var colour = Vec3.Lerp(DarkClay, LightClay, Fractal(u, v, 6, 6, 4, ClaySeed));
-                float sand = SmoothStep(0.45f, 0.85f, Fractal(u, v, 10, 10, 3, ClaySeed + 1));
-                colour = Vec3.Lerp(colour, Sand, 0.3f * sand);
-                return colour * (0.9f + 0.2f * grain);
-            });
         }
 
         /// <summary>
