@@ -489,7 +489,7 @@ Sumo (a floating platform that shrank until one car was left on it) was dropped:
     player's car is driven by a bot as in any event, still It if it was, and its time as It counts for that player. Tag
     stays out of the cups, and Car stats and Vehicles apply as in any event. The TV shows the city from above with It
     ringed, and Tag has its own tune.
-  - **Built so far:** the rules and the referee, the city's layout and ground, and the bots' driving. The city in the
+  - **Built so far:** the rules and the referee, the city's layout, its ground and the bots' driving. The city in the
     scene, the game, the TV view and the tune are to come (M26); until the city is in the game the lobby doesn't offer
     Tag.
 - **Placings** (`EliminationTracker`): survivors first (most lives first), then everyone else in reverse order of going

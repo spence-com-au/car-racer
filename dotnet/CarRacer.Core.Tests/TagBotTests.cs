@@ -29,8 +29,11 @@ namespace CarRacer.Core.Tests
                     for (int steps = 0; at != b; steps++)
                     {
                         Assert.True(steps < nodes.Count, $"no way from {a} to {b}");
-                        int next = CityRoutes.FirstStep(at, b);
-                        Assert.Contains(next, CityRoutes.Neighbours(at));
+                        int from = at;
+                        int next = CityRoutes.Neighbours(from).FirstOrDefault(n =>
+                            Math.Abs(Vec3.Distance(nodes[from], nodes[n]) + CityRoutes.Between(n, b)
+                                - CityRoutes.Between(from, b)) < 1e-2f, -1);
+                        Assert.NotEqual(-1, next);
                         walked += Vec3.Distance(nodes[at], nodes[next]);
                         at = next;
                     }
@@ -169,6 +172,34 @@ namespace CarRacer.Core.Tests
             }
 
             Assert.Equal(-1f, input.Throttle);
+        }
+
+        /// <summary>A street at least 40 m long: the road, its From node and the way along it.</summary>
+        private static (CityRoad Road, Vec3 From, Vec3 Along) LongStreet()
+        {
+            var road = CityLayout.Roads.First(r => r.Width >= CityLayout.StreetWidth && CityRoutes.Length(r) >= 40f);
+            var from = CityLayout.Nodes[road.From];
+            return (road, from, (CityLayout.Nodes[road.To] - from).Flattened.Normalized);
+        }
+
+        [Fact]
+        public void AStillRunnerSetsOffAlongItsStreetAwayFromIt()
+        {
+            var (road, from, along) = LongStreet();
+            var bot = Bot();
+            bot.Flee(Facing(along), from + along * 8f, Step, from + along * 20f);
+            Assert.Equal(road.From, bot.NextNode);
+        }
+
+        [Fact]
+        public void AStillItSetsOffAlongItsStreetTowardsARunnerOnIt()
+        {
+            var (road, from, along) = LongStreet();
+            var bot = Bot();
+
+            // Facing away, so it finds its way along the street rather than going straight for the runner.
+            bot.Chase(Facing(-along), from + along * 8f, Step, new[] { from + along * 20f });
+            Assert.Equal(road.To, bot.NextNode);
         }
 
         /// <summary>

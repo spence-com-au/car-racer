@@ -165,7 +165,7 @@ namespace CarRacer.Core.Bots
         private CarInput Drive(CarState state, Vec3 position, float deltaSeconds, Goal goal, Vec3 point, float top)
         {
             var nodes = CityLayout.Nodes;
-            if (_to < 0 || DistanceToSegment(position, nodes[_from], nodes[_to]) > OffRoad)
+            if (_to < 0 || CityRoutes.Offset(position, nodes[_from], nodes[_to], out _) > OffRoad)
             {
                 Join(state, position, goal, point);
             }
@@ -265,18 +265,26 @@ namespace CarRacer.Core.Bots
         /// </summary>
         private void Join(CarState state, Vec3 position, Goal goal, Vec3 point)
         {
-            var road = CityLayout.Roads[CityRoutes.RoadAlong(position, state.Forward, out float along)];
+            int index = CityRoutes.RoadAlong(position, state.Forward, out float along);
+            var road = CityLayout.Roads[index];
             float length = CityRoutes.Length(road);
             var nodes = CityLayout.Nodes;
             bool toward = Vec3.Dot(state.Forward, nodes[road.To] - nodes[road.From]) >= 0f;
-            if (Vec3.Dot(state.Velocity, state.Forward) < TurnBackSpeed && road.Width >= CityLayout.StreetWidth)
+            bool canTurn = Vec3.Dot(state.Velocity, state.Forward) < TurnBackSpeed
+                && road.Width >= CityLayout.StreetWidth;
+            if (goal != Goal.Cruise && canTurn)
             {
-                if (goal == Goal.Chase)
+                if (CityRoutes.NearestRoad(point, out float pointAlong) == index)
+                {
+                    // On the same road, the way to the other car or away from it is along it, not through an end.
+                    toward = goal == Goal.Chase ? pointAlong >= along : pointAlong <= along;
+                }
+                else if (goal == Goal.Chase)
                 {
                     toward = length - along + CityRoutes.ToNode(point, road.To)
                         <= along + CityRoutes.ToNode(point, road.From);
                 }
-                else if (goal == Goal.Flee)
+                else
                 {
                     toward = CityRoutes.ToNode(point, road.To) >= CityRoutes.ToNode(point, road.From);
                 }
@@ -431,14 +439,6 @@ namespace CarRacer.Core.Bots
             }
 
             return LookForWalls;
-        }
-
-        private static float DistanceToSegment(Vec3 point, Vec3 a, Vec3 b)
-        {
-            var line = (b - a).Flattened;
-            var offset = (point - a).Flattened;
-            float t = Math.Max(0f, Math.Min(1f, Vec3.Dot(offset, line) / Math.Max(1e-4f, line.LengthSquared)));
-            return (offset - line * t).Length;
         }
     }
 }

@@ -13,7 +13,6 @@ namespace CarRacer.Core.Bots
     public static class CityRoutes
     {
         private static readonly float[,] Distances;
-        private static readonly int[,] FirstSteps;
         private static readonly float[,] Widths;
         private static readonly List<int>[] Links;
 
@@ -22,7 +21,6 @@ namespace CarRacer.Core.Bots
             var nodes = CityLayout.Nodes;
             int count = nodes.Count;
             Distances = new float[count, count];
-            FirstSteps = new int[count, count];
             Widths = new float[count, count];
             Links = new List<int>[count];
             for (int a = 0; a < count; a++)
@@ -31,7 +29,6 @@ namespace CarRacer.Core.Bots
                 for (int b = 0; b < count; b++)
                 {
                     Distances[a, b] = a == b ? 0f : float.PositiveInfinity;
-                    FirstSteps[a, b] = a == b ? a : -1;
                 }
             }
 
@@ -39,8 +36,6 @@ namespace CarRacer.Core.Bots
             {
                 float length = Length(road);
                 Distances[road.From, road.To] = Distances[road.To, road.From] = length;
-                FirstSteps[road.From, road.To] = road.To;
-                FirstSteps[road.To, road.From] = road.From;
                 Widths[road.From, road.To] = Widths[road.To, road.From] = road.Width;
                 Links[road.From].Add(road.To);
                 Links[road.To].Add(road.From);
@@ -57,7 +52,6 @@ namespace CarRacer.Core.Bots
                         if (through < Distances[a, b])
                         {
                             Distances[a, b] = through;
-                            FirstSteps[a, b] = FirstSteps[a, via];
                         }
                     }
                 }
@@ -74,12 +68,6 @@ namespace CarRacer.Core.Bots
 
         /// <summary>How far node <paramref name="to"/> is from node <paramref name="from"/> by road.</summary>
         public static float Between(int from, int to) => Distances[from, to];
-
-        /// <summary>
-        /// The next node after <paramref name="from"/> on the shortest way to <paramref name="to"/>;
-        /// <paramref name="from"/> itself if they are one.
-        /// </summary>
-        public static int FirstStep(int from, int to) => FirstSteps[from, to];
 
         public static float Length(CityRoad road) =>
             (CityLayout.Nodes[road.To] - CityLayout.Nodes[road.From]).Flattened.Length;
@@ -149,9 +137,17 @@ namespace CarRacer.Core.Bots
         private static float Offset(int index, Vec3 point, out float along)
         {
             var road = CityLayout.Roads[index];
-            var from = CityLayout.Nodes[road.From];
-            var line = (CityLayout.Nodes[road.To] - from).Flattened;
-            float length = line.Length;
+            return Offset(point, CityLayout.Nodes[road.From], CityLayout.Nodes[road.To], out along);
+        }
+
+        /// <summary>
+        /// How far <paramref name="point"/> is from the road from <paramref name="from"/> to <paramref name="to"/>, and
+        /// how far along it from <paramref name="from"/> the spot on it nearest the point is.
+        /// </summary>
+        public static float Offset(Vec3 point, Vec3 from, Vec3 to, out float along)
+        {
+            var line = (to - from).Flattened;
+            float length = Math.Max(1e-4f, line.Length);
             var offset = (point - from).Flattened;
             along = Math.Max(0f, Math.Min(length, Vec3.Dot(offset, line / length)));
             return (offset - line * (along / length)).Length;
