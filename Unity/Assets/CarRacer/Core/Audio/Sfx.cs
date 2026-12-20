@@ -15,7 +15,12 @@ namespace CarRacer.Core.Audio
         Shockwave,
         Shield,
         Oil,
+        Nails,
+        FakeBox,
+        Lightning,
         Explosion,
+        Wreck,
+        Engine,
     }
 
     public static class SfxFiles

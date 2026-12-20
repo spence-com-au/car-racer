@@ -66,49 +66,4 @@ namespace CarRacer.Core.Audio
         private static float SpeedShare(float speed, float topSpeed) =>
             topSpeed > 0f ? Math.Min(1f, Math.Abs(speed) / topSpeed) : 0f;
     }
-
-    /// <summary>
-    /// The engine's note, made in code rather than recorded so it loops without a click: a buzzy
-    /// stack of harmonics, gently pulsing like an engine's firing. The car's speed bends its pitch.
-    /// </summary>
-    public static class EngineTone
-    {
-        public const int SampleRate = 22050;
-        public const float Frequency = 70f;
-
-        /// <summary>Whole periods in the loop; even, so the half-rate pulse also lines up at the seam.</summary>
-        public const int Cycles = 28;
-
-        public const int Harmonics = 6;
-        public const float Peak = 0.8f;
-
-        /// <summary>One seamless loop: exactly <see cref="Cycles"/> periods, peaking at <see cref="Peak"/>.</summary>
-        public static float[] Loop()
-        {
-            int length = (int)Math.Round(Cycles * SampleRate / Frequency);
-            var samples = new float[length];
-            float peak = 0f;
-            for (int i = 0; i < length; i++)
-            {
-                // The phase runs through exactly Cycles periods, so the last sample leads back into the first.
-                double phase = 2.0 * Math.PI * Cycles * i / length;
-                double value = 0.0;
-                for (int n = 1; n <= Harmonics; n++)
-                {
-                    value += Math.Sin(n * phase) / n;
-                }
-
-                value *= 0.8 + 0.2 * Math.Sin(phase / 2.0);
-                samples[i] = (float)value;
-                peak = Math.Max(peak, Math.Abs(samples[i]));
-            }
-
-            for (int i = 0; i < length; i++)
-            {
-                samples[i] *= Peak / peak;
-            }
-
-            return samples;
-        }
-    }
 }

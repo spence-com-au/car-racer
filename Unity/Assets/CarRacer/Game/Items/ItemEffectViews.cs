@@ -76,7 +76,7 @@ namespace CarRacer.Game.Items
             // Lightning strikes everyone ahead wherever they are, so every phone hears it at full volume.
             if (used.Item == ItemKind.Lightning)
             {
-                GameAudio.Play(Sfx.Explosion);
+                GameAudio.Play(Sfx.Lightning);
                 return;
             }
 
@@ -100,9 +100,11 @@ namespace CarRacer.Game.Items
                 case ItemKind.Seeker:
                     return Sfx.Missile;
                 case ItemKind.OilSlick:
-                case ItemKind.FakeBox:
-                case ItemKind.Nails:
                     return Sfx.Oil;
+                case ItemKind.FakeBox:
+                    return Sfx.FakeBox;
+                case ItemKind.Nails:
+                    return Sfx.Nails;
                 case ItemKind.Bomb:
                     return Sfx.BombThrow;
                 default:

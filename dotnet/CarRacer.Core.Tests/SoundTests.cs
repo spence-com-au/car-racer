@@ -1,5 +1,3 @@
-using System;
-using System.Linq;
 using CarRacer.Core.Audio;
 using CarRacer.Core.Numerics;
 using CarRacer.Core.Physics;
@@ -57,23 +55,6 @@ namespace CarRacer.Core.Tests
             Assert.Equal(1, SoundRules.NextVolumeStep(0));
             Assert.Equal("Off", SoundRules.VolumeName(-3));
             Assert.Equal("High", SoundRules.VolumeName(99));
-        }
-
-        [Fact]
-        public void TheEngineToneLoopsWithoutAClick()
-        {
-            float[] loop = EngineTone.Loop();
-            Assert.Equal(EngineTone.Cycles * EngineTone.SampleRate / EngineTone.Frequency, loop.Length, 0);
-            Assert.Equal(EngineTone.Peak, loop.Max(Math.Abs), 4);
-
-            // The jump from the last sample back to the first is no bigger than the largest step inside the loop.
-            float largestStep = 0f;
-            for (int i = 1; i < loop.Length; i++)
-            {
-                largestStep = Math.Max(largestStep, Math.Abs(loop[i] - loop[i - 1]));
-            }
-
-            Assert.True(Math.Abs(loop[0] - loop[loop.Length - 1]) <= largestStep);
         }
     }
 }
