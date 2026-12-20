@@ -7,9 +7,10 @@ namespace CarRacer.Core.Art
     /// The tracks' and arenas' surface textures (design doc §13), drawn in code so no image files ship: asphalt with
     /// white edge lines, grass, the red and white painted blocks of the barrier walls, the arenas' floors and their
     /// padded walls, and the marks tyres leave; a puff of a damaged car's smoke or of an explosion's fire; a glow for
-    /// sparks, flames and flashes; and the scorch an explosion leaves. Each is RGBA bytes, 4 a pixel with rows from the
-    /// bottom up as Unity loads them; each is the same every time, and each tiles without a seam but the wall panels,
-    /// the skid mark, which repeats only along its length, and the puff, glow and scorch, which never repeat.
+    /// sparks, flames and flashes; the scorch an explosion leaves; and an oil slick and its sheen. Each is RGBA bytes,
+    /// 4 a pixel with rows from the bottom up as Unity loads them; each is the same every time, and each tiles without
+    /// a seam but the wall panels, the skid mark, which repeats only along its length, and the puff, glow, scorch and
+    /// slick, which never repeat.
     /// </summary>
     public static class SurfaceTextures
     {
@@ -25,6 +26,7 @@ namespace CarRacer.Core.Art
         public const int SmokeSize = 64;
         public const int GlowSize = 32;
         public const int ScorchSize = 64;
+        public const int OilSize = 128;
 
         /// <summary>Where each white edge line runs, as a share of the road's width in from that edge.</summary>
         public const float EdgeLineFrom = 0.025f;
@@ -43,6 +45,7 @@ namespace CarRacer.Core.Art
         private const int StadiumWallSeed = 151;
         private const int SmokeSeed = 173;
         private const int ScorchSeed = 191;
+        private const int OilSeed = 211;
 
         private static readonly Vec3 Lush = new Vec3(0.23f, 0.39f, 0.13f);
         private static readonly Vec3 Meadow = new Vec3(0.32f, 0.48f, 0.17f);
@@ -57,6 +60,7 @@ namespace CarRacer.Core.Art
         private static readonly Vec3 PaddingOrange = new Vec3(0.9f, 0.5f, 0.13f);
         private static readonly Vec3 PaddingBlue = new Vec3(0.15f, 0.33f, 0.68f);
         private static readonly Vec3 Rubber = new Vec3(0.07f, 0.07f, 0.07f);
+        private static readonly Vec3 SkyGlint = new Vec3(0.55f, 0.6f, 0.7f);
 
         /// <summary>
         /// A square of asphalt as wide as the road: <c>RoadMeshBuilder</c> maps u across the road and v along it, a
@@ -320,6 +324,85 @@ namespace CarRacer.Core.Art
             }
 
             return rgba;
+        }
+
+        /// <summary>
+        /// A puddle of spilt oil, for an oil slick to darken the road by: near black where it is deep, paler where it
+        /// thins at its edge, with its alpha how much is oil. It spreads in lobes to a ragged edge, clear well before
+        /// the texture's.
+        /// </summary>
+        public static byte[] OilSlick()
+        {
+            const int size = OilSize;
+            var rgba = new byte[size * size * 4];
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float oil = Puddle(x, y, out float thinning);
+                    float shade = 0.04f + 0.2f * SmoothStep(0.7f, 1f, thinning);
+                    int i = (y * size + x) * 4;
+                    Put(rgba, i, new Vec3(shade, 0.95f * shade, 0.9f * shade));
+                    rgba[i + 3] = (byte)Math.Round(255f * oil);
+                }
+            }
+
+            return rgba;
+        }
+
+        /// <summary>
+        /// The sheen on <see cref="OilSlick"/>, the same puddle, for it to add over the dark: the sky's grey glinting
+        /// off the whole of it, with streaks of muted rainbow where the film of oil is thin, as on a wet road, and its
+        /// alpha how bright. The film is thinnest towards the edge, so the streaks are strongest there; it is clear
+        /// wherever there is no oil.
+        /// </summary>
+        public static byte[] OilSheen()
+        {
+            const int size = OilSize;
+            var rgba = new byte[size * size * 4];
+            for (int y = 0; y < size; y++)
+            {
+                float v = (y + 0.5f) / size;
+                for (int x = 0; x < size; x++)
+                {
+                    float u = (x + 0.5f) / size;
+                    float oil = Puddle(x, y, out float thinning);
+                    float swirl = Fractal(u, v, 6, 6, 3, OilSeed + 2);
+                    float rainbow = SmoothStep(0.4f, 0.65f, swirl) * (0.3f + 0.7f * SmoothStep(0.3f, 1f, thinning));
+
+                    // The film's colour cycles with its thickness, which thins towards the edge and swirls.
+                    double film = 2 * Math.PI * (1.5f * thinning + 3f * swirl);
+                    var bands = new Vec3(
+                        0.5f + 0.25f * (float)Math.Cos(film),
+                        0.5f + 0.25f * (float)Math.Cos(film - 2 * Math.PI / 3),
+                        0.5f + 0.25f * (float)Math.Cos(film - 4 * Math.PI / 3));
+                    int i = (y * size + x) * 4;
+                    Put(rgba, i, Vec3.Lerp(SkyGlint, bands, rainbow));
+                    rgba[i + 3] = (byte)Math.Round(255f * oil * (0.15f + 0.45f * rainbow));
+                }
+            }
+
+            return rgba;
+        }
+
+        /// <summary>
+        /// How much of pixel (x, y) of the oil puddle <see cref="OilSize"/> across is oil, and in
+        /// <paramref name="thinning"/> how far out towards its edge it lies, 0 in the middle to 1 at the edge.
+        /// </summary>
+        private static float Puddle(int x, int y, out float thinning)
+        {
+            const int size = OilSize;
+            float u = (x + 0.5f) / size;
+            float v = (y + 0.5f) / size;
+            float fromMiddle = FromMiddle(x, y, size);
+
+            // Lobes where it ran further one way than another, and a ragged edge where it soaked into the grain.
+            float around = (float)(Math.Atan2(v - 0.5f, u - 0.5f) / (2 * Math.PI)) + 0.5f;
+            float edge = 0.45f + 0.6f * Fractal(around, 0.5f, 5, 1, 3, OilSeed);
+            edge += 0.06f * (Fractal(u, v, 16, 16, 2, OilSeed + 1) - 0.5f);
+            edge = Math.Min(edge, 0.92f);
+            thinning = Math.Min(1f, fromMiddle / edge);
+            return 1f - SmoothStep(edge - 0.03f, edge, fromMiddle);
         }
 
         /// <summary>

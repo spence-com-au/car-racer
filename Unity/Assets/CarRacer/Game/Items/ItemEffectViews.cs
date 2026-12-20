@@ -2,18 +2,20 @@ using System.Collections.Generic;
 using CarRacer.Core.Audio;
 using CarRacer.Core.Items;
 using CarRacer.Core.Net;
+using CarRacer.Core.Race;
 using CarRacer.Game.Audio;
 using UnityEngine;
 
 namespace CarRacer.Game.Items
 {
     /// <summary>
-    /// Shows what items leave on the track (design doc §8): a dark disc for each oil slick, a spinning box for each
-    /// Fake box and a scatter of steel spikes for each Nails, kept in step with the session's hazards; Missiles,
-    /// Seekers and Bombs in flight (<see cref="ProjectileView"/>), eased towards the positions the host sends; an
-    /// explosion where a Missile or Seeker ends, a Bomb goes off or a Fake box catches a car, scorching the ground
-    /// under it; a ring of dust thrown out where a Shockwave goes off; and each item's sound where it is used
-    /// (Lightning's everywhere at once), plus a bang with each explosion.
+    /// Shows what items leave on the track (design doc §8): a puddle for each oil slick and a scatter of nails for each
+    /// Nails (<see cref="HazardModels"/>) and a spinning box for each Fake box, kept in step with the session's
+    /// hazards; Missiles, Seekers and Bombs in flight (<see cref="ProjectileView"/>), eased towards the positions the
+    /// host sends; an explosion where a Missile or Seeker ends, a Bomb goes off or a Fake box catches a car, scorching
+    /// the ground under it; a splash where oil catches a car and a burst tyre where Nails do; a ring of dust thrown out
+    /// where a Shockwave goes off; a bolt onto each car Lightning strikes (<see cref="LightningStrikes"/>); and each
+    /// item's sound where it is used (Lightning's everywhere at once), plus a bang with each explosion.
     /// </summary>
     public sealed class ItemEffectViews : MonoBehaviour
     {
@@ -27,13 +29,6 @@ namespace CarRacer.Game.Items
         private const float BombFire = 4f;
         private const float FakeBoxFire = 1.6f;
 
-        private static readonly Color OilColour = new Color(0.08f, 0.07f, 0.1f);
-        private static readonly Vector3 NailSize = new Vector3(0.08f, 0.08f, 0.5f);
-        private const int NailCount = 24;
-
-        /// <summary>Bright steel, so the spikes glint against the dark road.</summary>
-        private static readonly Color NailColour = new Color(0.82f, 0.84f, 0.88f);
-
         /// <summary>A Fake box is a shade more orange than a real one (<see cref="ItemBoxes"/>): easy to miss at speed, fair once you know.</summary>
         private static readonly Color FakeBoxColour = new Color(0.98f, 0.62f, 0.15f);
 
@@ -44,16 +39,21 @@ namespace CarRacer.Game.Items
         private readonly List<ushort> _gone = new List<ushort>();
         private ItemParticles _particles;
         private ScorchMarks _scorches;
+        private LightningStrikes _lightning;
         private IItemView _items;
+        private IRaceView _race;
 
-        public void Initialise(IItemView items)
+        /// <param name="cars">Where this phone sees each player's car, for Lightning to strike it.</param>
+        public void Initialise(IItemView items, IRaceView race, CarPositionLookup cars)
         {
             _items = items;
+            _race = race;
             _items.ItemUsed += OnItemUsed;
             _items.ProjectileEnded += OnProjectileEnded;
             _items.HazardCaught += OnHazardCaught;
             _particles = new ItemParticles(transform);
             _scorches = new ScorchMarks(transform);
+            _lightning = new LightningStrikes(transform, cars, _particles, _scorches);
         }
 
         private void OnDestroy()
@@ -78,6 +78,7 @@ namespace CarRacer.Game.Items
             // Lightning strikes everyone ahead wherever they are, so every phone hears it at full volume.
             if (used.Item == ItemKind.Lightning)
             {
+                Strike(used.PlayerId);
                 GameAudio.Play(Sfx.Explosion);
                 return;
             }
@@ -85,6 +86,23 @@ namespace CarRacer.Game.Items
             if (UseSound(used.Item) is Sfx sound)
             {
                 GameAudio.PlayAt(sound, used.Position.ToUnity());
+            }
+        }
+
+        /// <summary>
+        /// Strikes the cars ahead of <paramref name="playerId"/> in the latest standings, as the host does.
+        /// </summary>
+        private void Strike(byte playerId)
+        {
+            var standings = _race.Standings;
+            if (standings == null)
+            {
+                return;
+            }
+
+            foreach (byte target in standings.RacingAhead(playerId))
+            {
+                _lightning.Strike(target);
             }
         }
 
@@ -120,13 +138,25 @@ namespace CarRacer.Game.Items
             GameAudio.PlayAt(Sfx.Explosion, position.ToUnity(), kind == ItemKind.Bomb ? 1f : 0.8f);
         }
 
-        /// <summary>A Fake box blows up under the car that found it; oil and Nails are just gone.</summary>
+        /// <summary>
+        /// A Fake box blows up under the car that found it, oil splashes up from under its wheels and Nails burst its
+        /// tyre.
+        /// </summary>
         private void OnHazardCaught(ItemKind kind, CarRacer.Core.Numerics.Vec3 position)
         {
-            if (kind == ItemKind.FakeBox)
+            ScorchMarks.FindGround(position.ToUnity(), out var ground, out _);
+            switch (kind)
             {
-                Explode(position.ToUnity(), FakeBoxFire);
-                GameAudio.PlayAt(Sfx.Explosion, position.ToUnity(), 0.6f);
+                case ItemKind.FakeBox:
+                    Explode(position.ToUnity(), FakeBoxFire);
+                    GameAudio.PlayAt(Sfx.Explosion, position.ToUnity(), 0.6f);
+                    break;
+                case ItemKind.OilSlick:
+                    _particles.Splash(ground);
+                    break;
+                case ItemKind.Nails:
+                    _particles.BlowTyre(ground);
+                    break;
             }
         }
 
@@ -146,6 +176,7 @@ namespace CarRacer.Game.Items
             SyncHazards();
             SyncProjectiles();
             _scorches.Tick(Time.deltaTime);
+            _lightning.Tick(Time.deltaTime);
         }
 
         private void SyncProjectiles()
@@ -180,8 +211,8 @@ namespace CarRacer.Game.Items
                 if (!_hazards.TryGetValue(hazard.EffectId, out var view))
                 {
                     view = hazard.Item == ItemKind.FakeBox ? FakeBox(hazard)
-                        : hazard.Item == ItemKind.Nails ? Nails(hazard)
-                        : OilDisc(hazard);
+                        : hazard.Item == ItemKind.Nails ? HazardModels.Nails(transform, hazard)
+                        : HazardModels.OilSlick(transform, hazard);
                     _hazards[hazard.EffectId] = view;
                 }
 
@@ -193,38 +224,6 @@ namespace CarRacer.Game.Items
 
             RemoveUnseen(_hazards);
             _fakes.IntersectWith(_hazards.Keys);
-        }
-
-        private Transform OilDisc(Hazard hazard)
-        {
-            float diameter = 2f * ItemEffects.OilRadius;
-            var disc = SimpleMaterials.Part(PrimitiveType.Cylinder, transform, Vector3.zero, new Vector3(diameter, 0.02f, diameter), SimpleMaterials.Get(OilColour));
-            disc.position = hazard.Position.ToUnity() + Vector3.down * 0.55f;
-            return disc;
-        }
-
-        /// <summary>
-        /// Nails: spikes strewn over the patch that catches a car, each lying at its own angle and tipped up a little
-        /// so it catches the light. The scatter comes from the effect id, so every phone draws the same one.
-        /// </summary>
-        private Transform Nails(Hazard hazard)
-        {
-            var patch = new GameObject($"Nails {hazard.EffectId}").transform;
-            patch.SetParent(transform, false);
-            patch.position = hazard.Position.ToUnity() + Vector3.down * 0.5f;
-            var material = SimpleMaterials.Get(NailColour);
-            var scatter = new System.Random(hazard.EffectId);
-            for (int i = 0; i < NailCount; i++)
-            {
-                float angle = (float)scatter.NextDouble() * 2f * Mathf.PI;
-                float distance = ItemEffects.OilRadius * Mathf.Sqrt((float)scatter.NextDouble());
-                var where = new Vector3(Mathf.Sin(angle) * distance, 0f, Mathf.Cos(angle) * distance);
-                var nail = SimpleMaterials.Part(PrimitiveType.Cube, patch, where, NailSize, material);
-                float tip = 20f + 30f * (float)scatter.NextDouble();
-                nail.localRotation = Quaternion.Euler(-tip, 360f * (float)scatter.NextDouble(), 0f);
-            }
-
-            return patch;
         }
 
         /// <summary>A Fake box, drawn like the real ones (<see cref="ItemBoxes.Box"/>) but for its colour.</summary>

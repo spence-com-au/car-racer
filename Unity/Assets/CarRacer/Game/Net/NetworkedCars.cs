@@ -108,7 +108,7 @@ namespace CarRacer.Game.Net
             boxes.AddRange(ArenaLayout.BattleItemBoxes(ArenaLayout.BattleCentre, BattleRules.BowlRadius));
             _session.CreateRace(checkpointCounts, FractionToNextCheckpoint, boxes, TryGetCarPosition);
             gameObject.AddComponent<ItemBoxes>().Initialise(_session.Items);
-            gameObject.AddComponent<ItemEffectViews>().Initialise(_session.Items);
+            gameObject.AddComponent<ItemEffectViews>().Initialise(_session.Items, _session.Race, TryGetCarPosition);
 
             // The demo runs its own races (design doc §7.3), and mustn't save its settings over the ones this phone
             // hosts with.

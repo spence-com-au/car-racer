@@ -10,8 +10,9 @@ namespace CarRacer.Game.Items
     /// an explosion costs no new objects. Each system's particles all behave alike over their lives, which are set as
     /// each is emitted: a fireball's flames billow out and burn from white through orange to dark red as they rise;
     /// its smoke thickens as the flames die, then climbs, swells and thins on the breeze; its sparks streak out and arc
-    /// down; and clods of dirt tumble up and fall back. A Shockwave throws a ring of dust out across the ground, and a
-    /// rocket leaves a pale trail of exhaust.
+    /// down; and clods of dirt tumble up and fall back. A Shockwave throws a ring of dust out across the ground, a
+    /// rocket leaves a pale trail of exhaust, a car splashes through oil and bursts a tyre on Nails, and lightning
+    /// flashes where it strikes.
     /// </summary>
     public sealed class ItemParticles
     {
@@ -32,6 +33,10 @@ namespace CarRacer.Game.Items
         private static readonly Color Dust = new Color(0.68f, 0.63f, 0.56f, 0.7f);
         private static readonly Color Exhaust = new Color(0.86f, 0.86f, 0.85f, 0.7f);
         private static readonly Color Flash = new Color(1f, 0.85f, 0.6f, 1f);
+        private static readonly Color Oil = new Color(0.04f, 0.04f, 0.05f, 1f);
+        private static readonly Color TyreSmoke = new Color(0.78f, 0.77f, 0.75f, 0.6f);
+        private static readonly Color Rubber = new Color(0.06f, 0.06f, 0.06f, 1f);
+        private static readonly Color LightningFlash = new Color(0.75f, 0.85f, 1f, 1f);
 
         private readonly ParticleSystem _fire;
         private readonly ParticleSystem _smoke;
@@ -193,6 +198,73 @@ namespace CarRacer.Game.Items
                 emit.startSize = Random.Range(1.5f, 2.5f);
                 emit.startLifetime = Random.Range(1.2f, 1.8f);
                 _dust.Emit(emit, 1);
+            }
+        }
+
+        /// <summary>
+        /// A car splashing through oil on the ground at <paramref name="ground"/>: black drops flung up.
+        /// </summary>
+        public void Splash(Vector3 ground)
+        {
+            for (int i = 0; i < 16; i++)
+            {
+                var across = Random.insideUnitCircle * 3f;
+                var emit = Puff(ground + Vector3.up * 0.1f, new Vector3(across.x, Random.Range(2f, 5f), across.y));
+                emit.startColor = Oil;
+                emit.startSize = Random.Range(0.08f, 0.2f);
+                emit.startLifetime = Random.Range(0.6f, 1f);
+                _dirt.Emit(emit, 1);
+            }
+        }
+
+        /// <summary>
+        /// A tyre bursting on Nails at <paramref name="ground"/>: a puff of pale smoke and shreds of rubber.
+        /// </summary>
+        public void BlowTyre(Vector3 ground)
+        {
+            for (int i = 0; i < 6; i++)
+            {
+                var emit = Puff(ground + Random.insideUnitSphere * 0.4f, Upwards(0.3f) * Random.Range(1f, 3f));
+                emit.startColor = TyreSmoke;
+                emit.startSize = Random.Range(1f, 1.6f);
+                emit.startLifetime = Random.Range(1.2f, 2f);
+                _smoke.Emit(emit, 1);
+            }
+
+            for (int i = 0; i < 8; i++)
+            {
+                var emit = Puff(ground + Vector3.up * 0.3f, Upwards(0.5f) * Random.Range(3f, 6f));
+                emit.startColor = Rubber;
+                emit.startSize = Random.Range(0.1f, 0.2f);
+                emit.startLifetime = Random.Range(0.8f, 1.2f);
+                emit.angularVelocity = Random.Range(-600f, 600f);
+                _dirt.Emit(emit, 1);
+            }
+        }
+
+        /// <summary>Lightning striking at <paramref name="point"/>: a blue-white flash and a spray of sparks.</summary>
+        public void Strike(Vector3 point)
+        {
+            var emit = new ParticleSystem.EmitParams
+            {
+                position = point,
+                startColor = LightningFlash,
+                startSize = 7f,
+                startLifetime = 0.25f,
+            };
+            _flash.Emit(emit, 1);
+
+            for (int i = 0; i < 24; i++)
+            {
+                emit = new ParticleSystem.EmitParams
+                {
+                    position = point,
+                    velocity = Upwards(0.4f) * Random.Range(4f, 9f),
+                    startColor = Color.white,
+                    startSize = Random.Range(0.05f, 0.1f),
+                    startLifetime = Random.Range(0.3f, 0.7f),
+                };
+                _sparks.Emit(emit, 1);
             }
         }
 

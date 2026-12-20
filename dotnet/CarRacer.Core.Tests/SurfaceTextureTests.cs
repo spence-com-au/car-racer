@@ -19,6 +19,7 @@ namespace CarRacer.Core.Tests
         private const int SmokeSize = SurfaceTextures.SmokeSize;
         private const int GlowSize = SurfaceTextures.GlowSize;
         private const int ScorchSize = SurfaceTextures.ScorchSize;
+        private const int OilSize = SurfaceTextures.OilSize;
 
         private static readonly byte[] Asphalt = SurfaceTextures.Asphalt();
         private static readonly byte[] Grass = SurfaceTextures.Grass();
@@ -32,6 +33,8 @@ namespace CarRacer.Core.Tests
         private static readonly byte[] SmokePuff = SurfaceTextures.SmokePuff();
         private static readonly byte[] Glow = SurfaceTextures.Glow();
         private static readonly byte[] Scorch = SurfaceTextures.Scorch();
+        private static readonly byte[] OilSlick = SurfaceTextures.OilSlick();
+        private static readonly byte[] OilSheen = SurfaceTextures.OilSheen();
 
         [Fact]
         public void EachTextureIsOpaqueAndTheSizeItSays()
@@ -70,6 +73,8 @@ namespace CarRacer.Core.Tests
             Assert.Equal(SmokePuff, SurfaceTextures.SmokePuff());
             Assert.Equal(Glow, SurfaceTextures.Glow());
             Assert.Equal(Scorch, SurfaceTextures.Scorch());
+            Assert.Equal(OilSlick, SurfaceTextures.OilSlick());
+            Assert.Equal(OilSheen, SurfaceTextures.OilSheen());
         }
 
         // The road repeats along its length and the grass and arena floors both ways; a seam would show every few
@@ -264,6 +269,44 @@ namespace CarRacer.Core.Tests
         }
 
         /// <summary>Asserts a texture drawn turned any way shows no square: its outermost pixels are clear.</summary>
+        [Fact]
+        public void TheOilSlickIsADarkPuddleSpreadInLobesAndClearAtTheBorder()
+        {
+            Assert.Equal(OilSize * OilSize * 4, OilSlick.Length);
+
+            double Alpha(double x, double y) => OilSlick[((int)y * OilSize + (int)x) * 4 + 3] / 255.0;
+            AssertClearBorder(Alpha, OilSize);
+
+            const int middle = OilSize / 2;
+            Assert.Equal(1.0, Alpha(middle, middle));
+            Assert.InRange(MeanLuma(OilSlick, OilSize, middle - 4, middle + 4, middle - 4, middle + 4), 0.0, 0.06);
+
+            // Spread in lobes: two-thirds of the way out it is oil one way and clear road another.
+            var lobes = Ring(Alpha, OilSize, 0.67);
+            Assert.Equal(1.0, lobes.Max());
+            Assert.Equal(0.0, lobes.Min());
+        }
+
+        [Fact]
+        public void TheOilSheenGlintsOnlyOnTheOilWithRainbowStreaksStrongestTowardsItsEdge()
+        {
+            Assert.Equal(OilSize * OilSize * 4, OilSheen.Length);
+            var pixels = Enumerable.Range(0, OilSize * OilSize).ToArray();
+            Assert.All(pixels.Where(p => OilSlick[p * 4 + 3] == 0), p => Assert.Equal(0, OilSheen[p * 4 + 3]));
+
+            // Faint over the deep middle, brighter where the film thins.
+            double Alpha(double x, double y) => OilSheen[((int)y * OilSize + (int)x) * 4 + 3] / 255.0;
+            Assert.True(Ring(Alpha, OilSize, 0.55).Average() > 1.5 * Ring(Alpha, OilSize, 0.1).Average());
+
+            // A rainbow: where it shows strongly, red is the strongest colour in places, green in others and blue in
+            // others.
+            var strongest = pixels
+                .Where(p => OilSheen[p * 4 + 3] > 0.4 * 255)
+                .Select(p => Enumerable.Range(0, 3).OrderByDescending(c => OilSheen[p * 4 + c]).First())
+                .Distinct();
+            Assert.Equal(new[] { 0, 1, 2 }, strongest.OrderBy(c => c));
+        }
+
         private static void AssertClearBorder(Func<double, double, double> alpha, int size)
         {
             for (int i = 0; i < size; i++)

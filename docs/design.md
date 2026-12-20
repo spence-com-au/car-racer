@@ -540,18 +540,19 @@ effects look is in §13 Art (**Item effects**).
 - **Lightning** strikes every car ahead of its user in the latest standings at once, wherever they are, leaving alone
   any that have finished (or are out of an arena): each gets the pop and the spin-out (a Shield still blocks it, and so
   does the pit lane, §13). The leader's Lightning strikes nobody. Every phone hears it at full volume, as it reaches
-  everyone ahead.
+  everyone ahead, and draws a bolt onto each car ahead in its own latest standings, which are at most half a second
+  behind the host's.
 - **Fake box** drops behind like an Oil slick (3 m back, harmless for 0.5 s, gone after 20 s or once it catches a car,
   its dropper included) but is drawn as a spinning item box, a shade more orange than the real ones, and catches a car
   at a real box's reach (1.6 m). It goes off with twice the pop of oil, then the spin-out, and every phone sees it
   explode, the host when it decides the catch and guests from its `HazardGone` (`IItemView.HazardCaught`).
 - **Nails** drop behind like an Oil slick (3 m back, harmless for 0.5 s, gone after 20 s or once they catch a car, their
-  dropper included, at oil's 2 m reach) and are drawn as a scatter of steel spikes. They don't spin a car out: they pop
-  a tyre at once (`CarModel.PopTyre`), on a side the victim's phone picks at random. For 5 s the car limps on the flat:
-  it has 60% of its top speed, acceleration and turn rate on top of any damage, and it pulls towards the flat as if
-  steered 30% of the way there, so the driver has to steer against it. Its phone shows "Flat tyre! n", and every phone
-  sees the body sag onto that side, from the car state's `FlatLeft` and `FlatRight` flags. The hit also does an item
-  hit's damage, and a Shield blocks it like any other. Oil slicks, Fake boxes and Nails are all hazards in `HazardField`
+  dropper included, at oil's 2 m reach) and are drawn as a scatter of steel nails. They don't spin a car out: they pop a
+  tyre at once (`CarModel.PopTyre`), on a side the victim's phone picks at random. For 5 s the car limps on the flat: it
+  has 60% of its top speed, acceleration and turn rate on top of any damage, and it pulls towards the flat as if steered
+  30% of the way there, so the driver has to steer against it. Its phone shows "Flat tyre! n", and every phone sees the
+  body sag onto that side, from the car state's `FlatLeft` and `FlatRight` flags. The hit also does an item hit's
+  damage, and a Shield blocks it like any other. Oil slicks, Fake boxes and Nails are all hazards in `HazardField`
   (`ItemEffects.IsDropped`).
 - **Seeker** chases the leader among the cars still racing (the leader's own goes for the next car): 55 m/s, turning at
   up to 360°/s, for up to 14 s (long enough to catch a leader half a lap ahead along the road of the longest track),
@@ -885,9 +886,19 @@ effects look is in §13 Art (**Item effects**).
     across the ground that slows to a stop at its 9 m reach. A **Missile** or **Seeker** (`ProjectileView`) is a red or
     blue finned rocket with a white nose, pointing along its flight and rolling slowly, with a flickering flame at its
     tail and a pale trail of exhaust left behind it, a puff every 0.7 m. A **Bomb** is a black iron ball with a steel
-    cap that rolls as it goes, its fuse burning down over the 2.5 s it takes to go off and spitting sparks. Fire,
-    sparks, flames and flashes are a soft glow (`SurfaceTextures.Glow`) or the smoke's billow drawn with the built-in
-    pipeline's additive particle shader, so they light up what is behind them.
+    cap that rolls as it goes, its fuse burning down over the 2.5 s it takes to go off and spitting sparks.
+    **Lightning** (`LightningStrikes`) brings a bolt down from 40 m above each car it strikes, jagged at every scale by
+    midpoint displacement and forked (`LightningBolt`): a bright core in a wide blue halo that flares with each of three
+    strokes down the same path over half a second, its fork only with the first, its foot staying on the car as it
+    drives on; it flashes blue-white, throws sparks and scorches the ground. An **Oil slick** (`HazardModels`) is a
+    near-black puddle spread in lobes to a ragged edge (`SurfaceTextures.OilSlick`), stretched and turned by its effect
+    id, with the sky's glint and streaks of muted rainbow where its film thins towards the edge
+    (`SurfaceTextures.OilSheen`) added over it; a car that finds it splashes up black drops. **Nails** are 24 steel
+    nails, shank and head, lying on their points and the rims of their heads with a few propped on the others, one mesh
+    for them all, from one of four scatters chosen by effect id; a car that finds them bursts a tyre in a puff of pale
+    smoke and shreds of rubber. Both lie on the ground under where they were dropped. Fire, sparks, flames, flashes and
+    bolts are a soft glow (`SurfaceTextures.Glow`) or the smoke's billow drawn with the built-in pipeline's additive
+    particle shader, so they light up what is behind them.
   - **Cars** are Kenney's race car (`CarModels`), read from its OBJ in `Resources/Models` by the game itself
     (`ObjModel`, mirroring x for Unity) rather than a model importer, so nothing depends on import settings or the
     pipeline's default shader. The kit's cars share one palette texture; each player's copy has the bodywork's strip of
@@ -932,9 +943,10 @@ effects look is in §13 Art (**Item effects**).
   build, under the uncommitted `Assets/Rendering`, like the rest of the project settings. Builds keep only the shaders
   and variants their assets use, and every material is made in code (`SimpleMaterials`), so a template of each shader's,
   with the keywords the game turns on, goes into that folder's `Resources` for builds to keep. Only the sun lights the
-  scene, and HDR is off. The sky's shader is always included in builds. The skid marks and scorches keep the built-in
-  pipeline's multiply particle shader, the smoke its alpha-blended one and the items' fire its additive one, which URP
-  draws as unlit passes; its own particle shader blends the same ways, but only once its blend is set up by hand.
+  scene, and HDR is off. The sky's shader is always included in builds. The skid marks, scorches and oil keep the
+  built-in pipeline's multiply particle shader, the smoke its alpha-blended one and the items' fire, bolts and oil's
+  sheen its additive one, which URP draws as unlit passes; its own particle shader blends the same ways, but only once
+  its blend is set up by hand.
 - Vulkan by default, GLES3 as the fallback. **Not built yet:** steering Adreno 5xx to GLES3 with a Vulkan device filter
   list, so for now the Pixel 2 XL runs Vulkan.
 - Frame rate capped at 60. Quality preset is picked automatically on first launch, with a manual override. Built
@@ -1003,7 +1015,7 @@ effects look is in §13 Art (**Item effects**).
 | **M22: Pit stops**                            | A pit lane on every track, opened by a Pit stops rule: damage then mends only in the pits, where the crew stop the car and mend it, and bots pit when badly damaged (protocol 34).                                                                                                                                    |
 | **M23: Steering**                             | A gauge under the steering thumb and a steering sensitivity setting for the thumb's drag and the tilt.                                                                                                                                                                                                                |
 | **M24: Demo**                                 | A Demo button on the main menu: bots race offline with nobody driving, one race after another on each track in turn, with the camera cutting from car to car.                                                                                                                                                         |
-| **M25: Realistic items**                      | Explosions with fire, smoke, sparks and scorches, finned rockets with flames and exhaust trails, a Bomb with a burning fuse and a Shockwave that throws up dust.                                                                                                                                                      |
+| **M25: Realistic items**                      | Explosions with fire, smoke, sparks and scorches, finned rockets with flames and exhaust trails, a Bomb with a burning fuse, a Shockwave that throws up dust, forked Lightning bolts, an oil puddle with a rainbow sheen and real nails.                                                                              |
 | Later                                         | A custom Cast receiver drawing the viewer on the TV.                                                                                                                                                                                                                                                                  |
 
 Not planned: internet play, accounts, analytics, host migration, publishing to Google Play (releases go to GitHub
