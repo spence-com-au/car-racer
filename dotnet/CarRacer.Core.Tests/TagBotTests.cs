@@ -231,8 +231,10 @@ namespace CarRacer.Core.Tests
         public void ItTurnsAtAJunctionOntoTheRoadARunnerIsOn()
         {
             var (state, position, west) = SouthOfThePlazaCorner(0f);
+
             // Far enough round the corner that It can't go straight for it until it has turned.
             var runner = CityLayout.Nodes[CityLayout.Junction(1, 1)] + west * 15f;
+
             var tuning = new CarTuning();
             var bot = Bot();
             float closest = float.MaxValue;
