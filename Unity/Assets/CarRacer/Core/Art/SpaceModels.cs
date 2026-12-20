@@ -123,7 +123,8 @@ namespace CarRacer.Core.Art
             var random = new Random(seed);
             var points = corners.ConvertAll(p => p.Normalized * (1f - lumpiness * (float)random.NextDouble()));
 
-            // Centred on its bounds, where SceneryMesh puts it, and sized to reach AsteroidRadius from there.
+            // Centred on its bounds and sized to reach AsteroidRadius from there, so its footprint is that radius round
+            // where it is placed. SceneryMesh sets its lowest point, not its middle, at the placement's height.
             var (low, high) = ObjModel.BoundsOf(points);
             var middle = (low + high) / 2f;
             float reach = points.Max(p => (p - middle).Length);

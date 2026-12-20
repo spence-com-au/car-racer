@@ -8,10 +8,10 @@ namespace CarRacer.Core.Art
     /// The tracks' and arenas' surface textures (design doc §13), drawn in code so no image files ship: asphalt with
     /// white edge lines, grass, the red and white painted blocks of the barrier walls (and space's bluer road and
     /// violet and ice walls), the arenas' floors and their padded walls, and the marks tyres leave; a puff of a damaged
-    /// car's smoke or of an explosion's fire; a glow for sparks, flames and flashes; and the scorch an explosion leaves.
-    /// Each is RGBA bytes, 4 a pixel with rows from the bottom up as Unity loads them; each is the same every time, and
-    /// each tiles without a seam but the wall panels, the skid mark, which repeats only along its length, and the puff,
-    /// glow and scorch, which never repeat.
+    /// car's smoke or of an explosion's fire; a glow for sparks, flames and flashes; and the scorch an explosion
+    /// leaves. Each is RGBA bytes, 4 a pixel with rows from the bottom up as Unity loads them; each is the same every
+    /// time, and each tiles without a seam but the wall panels, the skid mark, which repeats only along its length, and
+    /// the puff, glow and scorch, which never repeat.
     /// </summary>
     public static class SurfaceTextures
     {

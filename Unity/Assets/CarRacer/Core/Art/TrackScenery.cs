@@ -159,9 +159,10 @@ namespace CarRacer.Core.Art
         }
 
         /// <summary>
-        /// Asteroids tried every <see cref="TreeSpacing"/> along each side, floating up to 22 m below the road and 16 m
-        /// above it, the bigger ones further out; and a spacecraft every <see cref="SpacecraftSpacing"/> or so, further
-        /// out still and above the road, its nose pointing the way the road runs.
+        /// Asteroids tried every <see cref="TreeSpacing"/> along each side, each floating with its lowest point from
+        /// 22 m below the road to 16 m above it, the bigger ones further out; and a spacecraft every
+        /// <see cref="SpacecraftSpacing"/> or so, further out still and above the road, its nose pointing the way the
+        /// road runs.
         /// </summary>
         private static void FloatSpaceScenery(
             TrackSpline spline,
