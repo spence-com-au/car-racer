@@ -7,7 +7,8 @@ namespace CarRacer.Game.Arenas
 {
     /// <summary>
     /// The tracks' and arenas' textured surfaces (design doc §13), drawn by <see cref="SurfaceTextures"/>: asphalt, the
-    /// painted barrier walls (each in an Earth and a space paint), grass, the arenas' concrete and dirt floors
+    /// painted barrier walls (each in an Earth and a space paint, and the water course and its floating booms), grass
+    /// and the lake, the arenas' concrete and dirt floors
     /// and padded walls, and the marks tyres and explosions leave on them all and the oil spilt on them; and the puffs
     /// of smoke and fire and the glow of sparks, flames and lightning that cars and items give off. Each texture is
     /// made once, mipmapped and filtered at grazing angles so it stays smooth into the distance, and each material
@@ -24,9 +25,12 @@ namespace CarRacer.Game.Arenas
         private static Material _wall;
         private static Material _spaceRoad;
         private static Material _spaceWall;
+        private static Material _waterRoad;
+        private static Material _waterWall;
         private static Material _bowlWall;
         private static Material _stadiumWall;
         private static Material _skidMark;
+        private static Material _wake;
         private static Material _smokePuff;
         private static Material _firePuff;
         private static Material _glow;
@@ -36,7 +40,9 @@ namespace CarRacer.Game.Arenas
         private static Material _bolt;
         private static Material _shield;
         private static Texture2D _puff;
+        private static Texture2D _mark;
         private static Texture2D _grass;
+        private static Texture2D _water;
         private static Texture2D _concrete;
         private static Texture2D _dirt;
 
@@ -46,7 +52,9 @@ namespace CarRacer.Game.Arenas
         /// </summary>
         public static Material Road(TrackSetting setting)
         {
-            ref var road = ref setting == TrackSetting.Space ? ref _spaceRoad : ref _road;
+            ref var road = ref setting == TrackSetting.Space ? ref _spaceRoad
+                : ref setting == TrackSetting.Water ? ref _waterRoad
+                : ref _road;
             if (road == null)
             {
                 const int size = SurfaceTextures.AsphaltSize;
@@ -63,7 +71,9 @@ namespace CarRacer.Game.Arenas
         /// </summary>
         public static Material Wall(TrackSetting setting)
         {
-            ref var wall = ref setting == TrackSetting.Space ? ref _spaceWall : ref _wall;
+            ref var wall = ref setting == TrackSetting.Space ? ref _spaceWall
+                : ref setting == TrackSetting.Water ? ref _waterWall
+                : ref _wall;
             if (wall == null)
             {
                 const int width = SurfaceTextures.BarrierWidth;
@@ -92,6 +102,23 @@ namespace CarRacer.Game.Arenas
             return grass;
         }
 
+        /// <summary>
+        /// A new material of the lake's water for a patch <paramref name="width"/> by <paramref name="depth"/> metres,
+        /// as <see cref="Grass"/>.
+        /// </summary>
+        public static Material Water(float width, float depth)
+        {
+            if (_water == null)
+            {
+                const int size = SurfaceTextures.GrassSize;
+                _water = Make("Water", SurfaceTextures.Water(), size, size);
+            }
+
+            var water = SimpleMaterials.Textured(_water);
+            water.mainTextureScale = new Vector2(width / GrassTileMetres, depth / GrassTileMetres);
+            return water;
+        }
+
         /// <summary>A new material of the bowl's concrete, to size with <see cref="FitDisc"/> and destroy.</summary>
         public static Material Concrete() =>
             SimpleMaterials.Textured(Floor(ref _concrete, "Concrete", SurfaceTextures.Concrete));
@@ -113,12 +140,23 @@ namespace CarRacer.Game.Arenas
         {
             if (_skidMark == null)
             {
-                var texture = SurfaceTextures.SkidMark();
-                var mark = Make("Skid mark", texture, SurfaceTextures.SkidMarkWidth, SurfaceTextures.SkidMarkHeight);
-                _skidMark = SimpleMaterials.Darkening(mark);
+                _skidMark = SimpleMaterials.Darkening(Mark());
             }
 
             return _skidMark;
+        }
+
+        /// <summary>
+        /// A boat's foaming wake: the tyre marks' strips, blended over the water in their colour instead.
+        /// </summary>
+        public static Material Wake()
+        {
+            if (_wake == null)
+            {
+                _wake = SimpleMaterials.Blended(Mark());
+            }
+
+            return _wake;
         }
 
         /// <summary>
@@ -242,6 +280,18 @@ namespace CarRacer.Game.Arenas
             }
 
             return _puff;
+        }
+
+        /// <summary>The tyre marks' texture, shared by the skid marks and the wakes.</summary>
+        private static Texture2D Mark()
+        {
+            if (_mark == null)
+            {
+                var texture = SurfaceTextures.SkidMark();
+                _mark = Make("Skid mark", texture, SurfaceTextures.SkidMarkWidth, SurfaceTextures.SkidMarkHeight);
+            }
+
+            return _mark;
         }
 
         /// <summary>

@@ -1,6 +1,7 @@
 using CarRacer.Core.Driving;
 using CarRacer.Core.Numerics;
 using CarRacer.Core.Physics;
+using CarRacer.Core.Track;
 using CarRacer.Game.Arenas;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -9,9 +10,9 @@ namespace CarRacer.Game.Driving
 {
     /// <summary>
     /// The tyre marks a car leaves where it slides (design doc §13): <see cref="SkidMarks"/> lays them on the ground
-    /// under its rear wheels, and they are drawn as one mesh that darkens whatever is under it. The mesh belongs to the
-    /// world rather than the car, so the marks stay put as the car drives on; whoever owns the car sets
-    /// <see cref="Slide"/> each frame, as with <see cref="CarSmoke"/>.
+    /// under its rear wheels, and they are drawn as one mesh that darkens whatever is under it, or on the water foams
+    /// it white as a boat's wake. The mesh belongs to the world rather than the car, so the marks stay put as the car
+    /// drives on; whoever owns the car sets <see cref="Slide"/> each frame, as with <see cref="CarSmoke"/>.
     /// </summary>
     public sealed class CarSkids : MonoBehaviour
     {
@@ -25,6 +26,7 @@ namespace CarRacer.Game.Driving
         private const float Reach = 0.4f;
 
         private static readonly Color32 Rubber = new Color32(40, 38, 36, 0);
+        private static readonly Color32 Foam = new Color32(235, 245, 250, 0);
 
         private readonly SkidMarks _marks = new SkidMarks(Quads, 2);
         private Transform _visual;
@@ -57,7 +59,7 @@ namespace CarRacer.Game.Driving
             var (left, right) = SkidMarks.RearWheels(_visual.position.ToCore(), yaw, Footprint);
             Roll(0, left, now);
             Roll(1, right, now);
-            Draw(now);
+            Draw(now, WaterRules.Contains(_visual.position.ToCore()));
         }
 
         private void Roll(int wheel, Vec3 at, float now)
@@ -74,7 +76,7 @@ namespace CarRacer.Game.Driving
             }
         }
 
-        private void Draw(float now)
+        private void Draw(float now, bool afloat)
         {
             bool showing = _marks.Showing(now);
             if (_renderer == null && showing)
@@ -109,12 +111,15 @@ namespace CarRacer.Game.Driving
                 _sent = _marks.Version;
             }
 
+            var colour = afloat ? Foam : Rubber;
             for (int i = 0; i < _colours.Length; i++)
             {
-                _colours[i].a = (byte)(255f * _marks.Opacity(i, now));
+                colour.a = (byte)(255f * _marks.Opacity(i, now));
+                _colours[i] = colour;
             }
 
             _mesh.colors32 = _colours;
+            _renderer.sharedMaterial = afloat ? Surfaces.Wake() : Surfaces.SkidMark();
         }
 
         private void Create()
@@ -123,10 +128,6 @@ namespace CarRacer.Game.Driving
             _vertices = new Vector3[count];
             _uvs = new Vector2[count];
             _colours = new Color32[count];
-            for (int i = 0; i < count; i++)
-            {
-                _colours[i] = Rubber;
-            }
 
             _mesh = new Mesh { name = name + " skid marks" };
             _mesh.MarkDynamic();
@@ -138,7 +139,6 @@ namespace CarRacer.Game.Driving
             var drawn = new GameObject(_mesh.name);
             drawn.AddComponent<MeshFilter>().sharedMesh = _mesh;
             _renderer = drawn.AddComponent<MeshRenderer>();
-            _renderer.sharedMaterial = Surfaces.SkidMark();
             _renderer.shadowCastingMode = ShadowCastingMode.Off;
             _renderer.receiveShadows = false;
         }

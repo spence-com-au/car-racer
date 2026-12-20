@@ -38,6 +38,9 @@ namespace CarRacer.Core.Track
             // In space, past SpaceRules.StartX and out of sight of the grass.
             new Vec3(3000f, 0f, 0f),
             new Vec3(3000f, 0f, 400f),
+
+            // On the lake, past WaterRules.EndX the other way.
+            new Vec3(-3000f, 0f, 0f),
         };
 
         /// <summary>
@@ -86,7 +89,7 @@ namespace CarRacer.Core.Track
         /// <summary>
         /// The grass under the whole scene: past every track's <see cref="Ground"/> on Earth and every arena's by
         /// <see cref="ViewDistance"/>, so wherever a camera is there, the ground runs out of sight before it runs out.
-        /// The space tracks are further off than that, with none under them.
+        /// The space and water tracks are further off than that, with none under them.
         /// </summary>
         public static (float MinX, float MaxX, float MinZ, float MaxZ) WorldGround()
         {
@@ -108,6 +111,25 @@ namespace CarRacer.Core.Track
                 maxX = Math.Max(maxX, centre.X + reach);
                 minZ = Math.Min(minZ, centre.Z - reach);
                 maxZ = Math.Max(maxZ, centre.Z + reach);
+            }
+
+            return (minX - ViewDistance, maxX + ViewDistance, minZ - ViewDistance, maxZ + ViewDistance);
+        }
+
+        /// <summary>
+        /// The lake round the water tracks: past every one's <see cref="Ground"/> by <see cref="ViewDistance"/>, like
+        /// <see cref="WorldGround"/>, so it reaches the horizon wherever a camera on the water looks.
+        /// </summary>
+        public static (float MinX, float MaxX, float MinZ, float MaxZ) Lake()
+        {
+            float minX = float.MaxValue, maxX = float.MinValue, minZ = float.MaxValue, maxZ = float.MinValue;
+            foreach (var layout in Layouts.Where(l => l.Definition.Setting == TrackSetting.Water))
+            {
+                var ground = Ground(layout);
+                minX = Math.Min(minX, ground.MinX);
+                maxX = Math.Max(maxX, ground.MaxX);
+                minZ = Math.Min(minZ, ground.MinZ);
+                maxZ = Math.Max(maxZ, ground.MaxZ);
             }
 
             return (minX - ViewDistance, maxX + ViewDistance, minZ - ViewDistance, maxZ + ViewDistance);

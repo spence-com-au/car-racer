@@ -78,3 +78,4 @@ Ogg Vorbis.
 | `ridge.ogg`                                     | Ridge Run         | [Face the Facts](https://opengameart.org/content/10-free-chiptune-tracks-a-bag-of-chips) by Zane Little Music               |
 | `corkscrew.ogg`                                 | Comet Corkscrew   | [Interstellar Fleet 1](https://opengameart.org/content/interstellar-fleet-1) (loop) by Zane Little Music                    |
 | `skyway.ogg`                                    | Moonhop Skyway    | [Interstellar Fleet 1](https://opengameart.org/content/interstellar-fleet-1) (full version) by Zane Little Music            |
+| `lagoon.ogg`                                    | Lighthouse Lagoon | [Post-Adventure Tea Party](https://opengameart.org/content/10-free-chiptune-tracks-a-bag-of-chips) by Zane Little Music     |

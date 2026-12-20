@@ -23,6 +23,9 @@ namespace CarRacer.Game.Arenas
         private const float HeadLength = 2.4f;
         private const float WarningPulsesPerSecond = 3f;
 
+        /// <summary>How far a lake gorilla's rock stands out of the water.</summary>
+        private const float RockAboveWater = 0.6f;
+
         private static readonly Color FurColour = new Color(0.22f, 0.2f, 0.21f);
         private static readonly Color FaceColour = new Color(0.52f, 0.41f, 0.34f);
         private static readonly Color HandleColour = new Color(0.45f, 0.3f, 0.18f);
@@ -48,10 +51,9 @@ namespace CarRacer.Game.Arenas
                 root.transform.SetParent(view.transform, false);
                 root.SetActive(false);
                 var rigs = new List<Rig>();
-                bool space = layout.Definition.Setting == TrackSetting.Space;
                 foreach (var gorilla in layout.Gorillas.All)
                 {
-                    rigs.Add(BuildRig(root.transform, gorilla, space));
+                    rigs.Add(BuildRig(root.transform, gorilla, layout.Definition.Setting));
                 }
 
                 view._tracks.Add(root);
@@ -116,17 +118,18 @@ namespace CarRacer.Game.Arenas
 
         /// <summary>
         /// A gorilla standing at <see cref="Gorilla.Stand"/> facing the road, on an asteroid in space where there is no
-        /// ground, its hammer swinging from its shoulders so that, pitched down, the hammer's head rests on
-        /// <see cref="Gorilla.Strike"/>; and the warning disc there.
+        /// ground or on a rock out of the lake, its hammer swinging from its shoulders so that, pitched down, the
+        /// hammer's head rests on <see cref="Gorilla.Strike"/>; and the warning disc there.
         /// </summary>
-        private static Rig BuildRig(Transform parent, Gorilla gorilla, bool space)
+        private static Rig BuildRig(Transform parent, Gorilla gorilla, TrackSetting setting)
         {
             var fur = SimpleMaterials.Get(FurColour);
             var face = SimpleMaterials.Get(FaceColour);
             var body = new GameObject("Gorilla").transform;
             body.SetParent(parent, false);
             var facing = Quaternion.LookRotation(gorilla.Facing.ToUnity());
-            body.SetLocalPositionAndRotation(gorilla.Stand.ToUnity(), facing);
+            float perch = setting == TrackSetting.Water ? RockAboveWater : 0f;
+            body.SetLocalPositionAndRotation(gorilla.Stand.ToUnity() + Vector3.up * perch, facing);
 
             // Legs, then the body and its chest, then the head and its face.
             void Ball(PrimitiveType shape, float x, float y, float z, Vector3 size, Material material) =>
@@ -138,7 +141,7 @@ namespace CarRacer.Game.Arenas
             Ball(PrimitiveType.Sphere, 0f, 2.1f, 0.55f, new Vector3(1.3f, 1.4f, 0.8f), face);
             Ball(PrimitiveType.Sphere, 0f, 3.55f, 0.15f, new Vector3(1.1f, 1.05f, 1.05f), fur);
             Ball(PrimitiveType.Sphere, 0f, 3.45f, 0.55f, new Vector3(0.75f, 0.55f, 0.4f), face);
-            if (space)
+            if (setting != TrackSetting.Earth)
             {
                 var rock = SimpleMaterials.Get(RockColour);
                 Ball(PrimitiveType.Sphere, 0f, -1.1f, -0.4f, new Vector3(3.2f, 2.2f, 3.2f), rock);

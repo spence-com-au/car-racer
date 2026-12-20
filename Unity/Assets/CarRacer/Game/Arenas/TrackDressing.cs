@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using CarRacer.Core.Art;
 using CarRacer.Core.Numerics;
 using CarRacer.Core.Platform;
@@ -9,8 +10,9 @@ using UnityEngine;
 namespace CarRacer.Game.Arenas
 {
     /// <summary>
-    /// Puts Kenney Racing Kit scenery round a track, or asteroids and spacecraft (<see cref="SpaceModels"/>) round one
-    /// in space (design doc §13): <see cref="TrackScenery"/> places it and <see cref="SceneryMesh"/> bakes it into one
+    /// Puts Kenney Racing Kit scenery round a track, asteroids and spacecraft (<see cref="SpaceModels"/>) round one in
+    /// space, or rocks and a lighthouse (<see cref="LakeModels"/>) round one on the water (design doc §13):
+    /// <see cref="TrackScenery"/> places it and <see cref="SceneryMesh"/> bakes it into one
     /// mesh per colour. The models are read from <c>Resources/Models</c>, or made, once. Scenery has no colliders; it
     /// sits behind the walls. Unity doesn't free meshes made in code with their objects, so the caller destroys the
     /// ones it gets back.
@@ -74,7 +76,12 @@ namespace CarRacer.Game.Arenas
                 _models[model] = SpaceModels.Build(model);
             }
 
-            foreach (var pair in SpaceModels.Colours)
+            foreach (string model in LakeModels.All)
+            {
+                _models[model] = LakeModels.Build(model);
+            }
+
+            foreach (var pair in SpaceModels.Colours.Concat(LakeModels.Colours))
             {
                 _colours[pair.Key] = pair.Value;
             }

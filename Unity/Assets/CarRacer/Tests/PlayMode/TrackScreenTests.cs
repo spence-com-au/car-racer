@@ -200,6 +200,25 @@ namespace CarRacer.Tests
         }
 
         [UnityTest]
+        public IEnumerator OnTheWaterACarSwingsItsTailOutAndRidesTheRipples()
+        {
+            var onRoad = (Slide: 0f, Ripple: 0f);
+            yield return MeasureTurn(result => onRoad = result);
+
+            var lagoon = Enumerable.Range(0, TrackCatalog.Count)
+                .First(i => TrackCatalog.Layouts[i].Definition.Setting == TrackSetting.Water);
+            _screen.UseTrack(lagoon);
+            _screen.PlaceLocalCarOnGrid(0);
+            var onWater = (Slide: 0f, Ripple: 0f);
+            yield return MeasureTurn(result => onWater = result);
+
+            Assert.That(onRoad.Slide, Is.LessThan(0.03f), "a car carves through a turn");
+            Assert.That(onWater.Slide, Is.GreaterThan(onRoad.Slide + 0.05f), "a boat swings its tail out");
+            Assert.AreEqual(0f, onRoad.Ripple, "a car sits on the road");
+            Assert.That(onWater.Ripple, Is.GreaterThan(0.01f), "a boat rides the ripples");
+        }
+
+        [UnityTest]
         public IEnumerator ACarThatFallsOffTheWorldIsPutBackAtTheStart()
         {
             yield return new WaitForSeconds(0.5f);
@@ -659,6 +678,36 @@ namespace CarRacer.Tests
             var body = car.GetComponent<Rigidbody>();
             body.position += Vector3.up * height;
             body.linearVelocity = Vector3.zero;
+        }
+
+        /// <summary>
+        /// Drives off and turns hard right, reporting the most the car slid sideways (the sine of the angle between
+        /// its heading and its way) and its body rose or fell from where a car's sits.
+        /// </summary>
+        private IEnumerator MeasureTurn(System.Action<(float Slide, float Ripple)> report)
+        {
+            var body = Car.transform.Find("Body");
+            _input.Input = new CarInput(0f, 1f);
+            yield return new WaitForSeconds(0.6f);
+            _input.Input = new CarInput(1f, 1f);
+            float slide = 0f;
+            float ripple = 0f;
+            for (float t = 0f; t < 0.5f; t += Time.deltaTime)
+            {
+                var way = Car.BodyVelocity;
+                way.y = 0f;
+                var heading = new Vector3(Mathf.Sin(Car.State.Heading), 0f, Mathf.Cos(Car.State.Heading));
+                if (way.magnitude > 5f)
+                {
+                    slide = Mathf.Max(slide, Vector3.Cross(heading, way.normalized).magnitude);
+                }
+
+                ripple = Mathf.Max(ripple, Mathf.Abs(body.localPosition.y + CarController.SphereRadius));
+                yield return null;
+            }
+
+            _input.Input = default;
+            report((slide, ripple));
         }
 
         /// <summary>Puts the car back at the start, drops it from a height and reports how long it was in the air.</summary>

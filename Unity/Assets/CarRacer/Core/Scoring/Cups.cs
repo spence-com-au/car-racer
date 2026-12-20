@@ -48,6 +48,7 @@ namespace CarRacer.Core.Scoring
             CupEvent.Race(7),
             CupEvent.Race(8),
             CupEvent.Race(9),
+            CupEvent.Race(10),
         });
 
         public static readonly Cup MixedCup = new Cup("mixed", "Mixed Cup", new[]
@@ -62,6 +63,7 @@ namespace CarRacer.Core.Scoring
             CupEvent.Race(7),
             CupEvent.Race(8),
             CupEvent.Race(9),
+            CupEvent.Race(10),
             CupEvent.ArenaEvent(GameMode.Battle),
         });
 

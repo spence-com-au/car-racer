@@ -1,6 +1,7 @@
 using CarRacer.Core.Driving;
 using CarRacer.Core.Net;
 using CarRacer.Core.Physics;
+using CarRacer.Core.Track;
 using CarRacer.Game.Driving;
 using CarRacer.Game.Items;
 using UnityEngine;
@@ -99,11 +100,15 @@ namespace CarRacer.Game.Net
 
             _shield.Up = (latest.Flags & CarStateFlags.Shielded) != 0;
             _smoke.Level = DamageFlags.SmokeLevel(latest.Flags);
-            _skids.Slide = SkidMarks.Slide(_heading, _predictor.Velocity, drifting);
+            bool afloat = WaterRules.Contains(transform.position.ToCore());
+            _skids.Slide = afloat
+                ? SkidMarks.Wake(_predictor.Velocity)
+                : SkidMarks.Slide(_heading, _predictor.Velocity, drifting);
             _exhaust.Burning = (latest.Flags & CarStateFlags.Boosting) != 0;
             _driftYaw = Mathf.Lerp(_driftYaw, targetDrift, blend);
             float roll = FlatTyreLook.Roll(CarFlags.FlatSide(latest.Flags));
-            _visual.rotation = Quaternion.Euler(0f, _headingDegrees + _driftYaw, roll);
+            float speedShare = Mathf.Clamp01(_predictor.Velocity.Flattened.Length / CarTuning.BaseMaxSpeed);
+            BoatLook.Pose(_visual, transform.position, _headingDegrees + _driftYaw, roll, speedShare, PlayerId);
             bool squashed = (latest.Flags & CarStateFlags.Squashed) != 0;
             _visual.localScale = SquashLook.Scale(squashed, ref _flatness, deltaSeconds);
         }

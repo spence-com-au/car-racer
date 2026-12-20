@@ -10,8 +10,8 @@ namespace CarRacer.Game.Driving
     /// the silly vehicles (<see cref="CarModel.Build"/>), and painted in each player's colour
     /// (<see cref="PaintRecolour"/>). Each model's mesh, and each paint
     /// strip's material in each colour, are made once and shared. In Monster Jam each body is drawn
-    /// as a monster truck (<see cref="MonsterTruck"/>): the same model raised on big wheels, with
-    /// its own shared mesh.
+    /// as a monster truck (<see cref="MonsterTruck"/>): the same model raised on big wheels, and on
+    /// the water as a boat (<see cref="Boat"/>), each with its own shared mesh.
     /// </summary>
     public static class CarBodies
     {
@@ -31,10 +31,13 @@ namespace CarRacer.Game.Driving
         // and each material keeps its own copy of the palette texture for good.
         private static readonly Dictionary<(UvRect, Color), Material> Materials = new Dictionary<(UvRect, Color), Material>();
 
-        /// <summary>Puts <paramref name="model"/> under <paramref name="visual"/> in <paramref name="colour"/>, as a monster truck if <paramref name="monster"/>; false if its files can't be loaded.</summary>
-        public static bool TryBuild(Transform visual, Color colour, CarModel model, bool monster = false)
+        /// <summary>
+        /// Puts <paramref name="model"/> under <paramref name="visual"/> in <paramref name="colour"/>, drawn in
+        /// <paramref name="style"/>; false if its files can't be loaded.
+        /// </summary>
+        public static bool TryBuild(Transform visual, Color colour, CarModel model, BodyStyle style = BodyStyle.Car)
         {
-            var mesh = MeshFor(model, monster);
+            var mesh = MeshFor(model, style);
             var material = mesh != null ? MaterialFor(model, colour) : null;
             if (material == null)
             {
@@ -49,9 +52,11 @@ namespace CarRacer.Game.Driving
             return true;
         }
 
-        private static Mesh MeshFor(CarModel model, bool monster)
+        private static Mesh MeshFor(CarModel model, BodyStyle style)
         {
-            string key = monster ? model.Name + " truck" : model.Name;
+            string key = style == BodyStyle.MonsterTruck ? model.Name + " truck"
+                : style == BodyStyle.Boat ? model.Name + " boat"
+                : model.Name;
             if (Meshes.TryGetValue(key, out var mesh))
             {
                 return mesh;
@@ -61,7 +66,10 @@ namespace CarRacer.Game.Driving
             if (model.Build != null || asset != null)
             {
                 var obj = model.Build != null ? model.Build() : ObjModel.Parse(asset.text);
-                mesh = Build(monster ? MonsterTruck.Build(obj) : obj, key);
+                var styled = style == BodyStyle.MonsterTruck ? MonsterTruck.Build(obj)
+                    : style == BodyStyle.Boat ? Boat.Build(obj, model.Paint)
+                    : obj;
+                mesh = Build(styled, key);
             }
             else
             {

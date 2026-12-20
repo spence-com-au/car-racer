@@ -217,14 +217,14 @@ namespace CarRacer.Game.Screens
 
         /// <summary>
         /// Builds a track's road, fenced walls, pit lane (walled off until <see cref="ShowPits"/> opens it) and, on
-        /// Earth, its own patch of ground (<see cref="TrackCatalog.Ground"/>) to land on, which
-        /// <see cref="BuildWorldGround"/>'s grass covers. In space there is nothing under the road to land on.
+        /// Earth or the water, its own patch of ground (<see cref="TrackCatalog.Ground"/>) to land on, which
+        /// <see cref="BuildWorldGround"/>'s grass or lake covers. In space there is nothing under the road to land on.
         /// </summary>
         private void BuildTrack(TrackLayout layout)
         {
             string name = layout.Definition.DisplayName;
             var setting = layout.Definition.Setting;
-            if (setting == TrackSetting.Earth)
+            if (setting != TrackSetting.Space)
             {
                 var (minX, maxX, minZ, maxZ) = TrackCatalog.Ground(layout);
 
@@ -397,15 +397,18 @@ namespace CarRacer.Game.Screens
             PlaceLocalCarOnGrid(slot);
         }
 
-        /// <summary>Gives this phone's car another body or colour where it stands (picking a car in the lobby), or makes it a monster truck (Monster Jam).</summary>
-        public void ReplaceLocalCarBody(Color colour, CarModel body, bool monster = false)
+        /// <summary>
+        /// Gives this phone's car another body or colour where it stands (picking a car in the lobby), or makes it a
+        /// monster truck (Monster Jam) or a boat (on the water).
+        /// </summary>
+        public void ReplaceLocalCarBody(Color colour, CarModel body, BodyStyle style = BodyStyle.Car)
         {
             if (Car == null)
             {
                 return;
             }
 
-            CarFactory.ReplaceBody(Car.gameObject, colour, body, monster);
+            CarFactory.ReplaceBody(Car.gameObject, colour, body, style);
             CarColour = colour;
         }
 
@@ -448,18 +451,22 @@ namespace CarRacer.Game.Screens
 
         /// <summary>
         /// Lays grass under the whole scene, out of sight past every track and arena
-        /// (<see cref="TrackCatalog.WorldGround"/>), so the world never ends at the edge of one's own ground. It is
-        /// only drawn: cars land on their track's ground or their arena's floor.
+        /// (<see cref="TrackCatalog.WorldGround"/>), so the world never ends at the edge of one's own ground, and the
+        /// lake round the water tracks (<see cref="TrackCatalog.Lake"/>) the same way. They are only drawn: cars land
+        /// on their track's ground or their arena's floor.
         /// </summary>
         private void BuildWorldGround()
         {
-            var (minX, maxX, minZ, maxZ) = TrackCatalog.WorldGround();
-            var mesh = GroundMeshBuilder.Build(minX, maxX, minZ, maxZ, GrassHeight);
+            // The grid's u and v are metres, so each takes the texture a 1 m patch would.
+            LayGround("World ground", TrackCatalog.WorldGround(), Surfaces.Grass(1f, 1f));
+            LayGround("Lake", TrackCatalog.Lake(), Surfaces.Water(1f, 1f));
+        }
 
-            // The grid's u and v are metres, so it takes the grass a 1 m patch would.
-            var grass = Surfaces.Grass(1f, 1f);
-            _owned.Add(grass);
-            AddSurface(transform, "World ground", mesh, grass, ShadowCastingMode.Off, solid: false);
+        private void LayGround(string name, (float MinX, float MaxX, float MinZ, float MaxZ) extent, Material material)
+        {
+            var mesh = GroundMeshBuilder.Build(extent.MinX, extent.MaxX, extent.MinZ, extent.MaxZ, GrassHeight);
+            _owned.Add(material);
+            AddSurface(transform, name, mesh, material, ShadowCastingMode.Off, solid: false);
         }
 
         private GameObject AddSurface(
