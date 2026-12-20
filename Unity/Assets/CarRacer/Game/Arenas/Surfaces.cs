@@ -20,6 +20,11 @@ namespace CarRacer.Game.Arenas
 
         private const float GrassTileMetres = 12f;
 
+        /// <summary>How far the city's asphalt reaches before it repeats, and its paving, two slabs either way.</summary>
+        private const float StreetTileMetres = 6f;
+
+        private const float PavingTileMetres = 1.2f;
+
         private static Material _road;
         private static Material _wall;
         private static Material _spaceRoad;
@@ -44,6 +49,8 @@ namespace CarRacer.Game.Arenas
         private static Texture2D _water;
         private static Texture2D _concrete;
         private static Texture2D _dirt;
+        private static Texture2D _street;
+        private static Texture2D _paving;
 
         /// <summary>
         /// The road's asphalt for a track in <paramref name="setting"/>, which <c>RoadMeshBuilder</c> maps across the
@@ -104,6 +111,13 @@ namespace CarRacer.Game.Arenas
 
         /// <summary>A new material of the stadium's dirt, to size with <see cref="FitDisc"/> and destroy.</summary>
         public static Material Dirt() => SimpleMaterials.Textured(Floor(ref _dirt, "Dirt", SurfaceTextures.Dirt));
+
+        /// <summary>A new material of the city's asphalt, for its ground's metre-mapped streets, to destroy.</summary>
+        public static Material StreetAsphalt() =>
+            TiledEvery(Floor(ref _street, "Street", SurfaceTextures.StreetAsphalt), StreetTileMetres);
+
+        /// <summary>A new material of the city's paving, for its ground's metre-mapped pavements, to destroy.</summary>
+        public static Material Paving() => TiledEvery(Floor(ref _paving, "Paving", SurfaceTextures.Paving), PavingTileMetres);
 
         /// <summary>The Battle bowl's padded wall, a panel to each face of a wall segment's cube.</summary>
         public static Material BowlWall() => Panel(ref _bowlWall, "Bowl wall", SurfaceTextures.BowlWall);
@@ -319,6 +333,13 @@ namespace CarRacer.Game.Arenas
             }
 
             return texture;
+        }
+
+        private static Material TiledEvery(Texture2D texture, float metres)
+        {
+            var material = SimpleMaterials.Textured(texture);
+            material.mainTextureScale = new Vector2(1f / metres, 1f / metres);
+            return material;
         }
 
         private static Material Panel(ref Material material, string name, Func<byte[]> draw)

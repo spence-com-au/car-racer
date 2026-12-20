@@ -17,6 +17,12 @@ And from Kenney's [Racing Kit](https://kenney.nl/assets/racing-kit), also CC0, u
 `overhead`, `grandStand`, `treeLarge`, `treeSmall`, `bannerTowerRed` and `bannerTowerGreen` (each `.obj.bytes` with its
 `.mtl.bytes`, from `Models/OBJ format`).
 
+And from version 2.1 of Kenney's [City Kit (Commercial)](https://kenney.nl/assets/city-kit-commercial) (also on
+[OpenGameArt](https://opengameart.org/sites/default/files/kenney_city-kit-commercial_2.1.zip)), also CC0, unchanged
+except for the extension, in `Models/City`: `building-a` to `building-i`, `building-k` and `building-skyscraper-a` to
+`building-skyscraper-e` (each `.obj.bytes`, from `Models/OBJ format`), and `colormap.png.bytes` (from
+`Models/OBJ format/Textures/colormap.png`).
+
 ## Sound effects
 
 All released under [CC0 1.0](http://creativecommons.org/publicdomain/zero/1.0/), from these packs on OpenGameArt:

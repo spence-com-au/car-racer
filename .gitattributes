@@ -1,1 +1,4 @@
 * text=auto eol=lf
+
+# Kenney's City Kit, as Kenney ships it: kept byte for byte and left out of diffs, which it would swamp.
+Unity/Assets/CarRacer/Resources/Models/City/*.bytes binary
