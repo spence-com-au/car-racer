@@ -187,15 +187,11 @@ namespace CarRacer.Game.Arenas
         /// </summary>
         private void Drum(string name, Vector3 centre, float radius, float bottom, float height, Material material)
         {
-            var part = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            part.name = name;
-            DestroyImmediate(part.GetComponent<Collider>());
-            part.transform.SetParent(transform, false);
-            part.transform.position = centre + Vector3.up * (bottom + height / 2f);
+            var middle = centre + Vector3.up * (bottom + height / 2f);
 
             // Unity's cylinder is 2 m tall.
-            part.transform.localScale = new Vector3(2f * radius, height / 2f, 2f * radius);
-            part.GetComponent<Renderer>().sharedMaterial = material;
+            var scale = new Vector3(2f * radius, height / 2f, 2f * radius);
+            SimpleMaterials.Part(PrimitiveType.Cylinder, transform, middle, scale, material).name = name;
         }
 
         /// <summary>Reads the kit's models and texture from <c>Resources/Models/City</c> once.</summary>

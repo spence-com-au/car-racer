@@ -5,7 +5,9 @@ using CarRacer.Core.Numerics;
 
 namespace CarRacer.Core.Art
 {
-    /// <summary>One named part of an <see cref="ObjModel"/>, ready to become a mesh: one vertex per triangle corner.</summary>
+    /// <summary>
+    /// One named part of an <see cref="ObjModel"/>, ready to become a mesh: one vertex per distinct corner.
+    /// </summary>
     public sealed class ObjPart
     {
         public string Name = string.Empty;
