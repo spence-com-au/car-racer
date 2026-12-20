@@ -1,11 +1,12 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using CarRacer.Core.Numerics;
 using CarRacer.Core.Track;
 
 namespace CarRacer.Core.Art
 {
-    /// <summary>One Racing Kit or <see cref="SpaceModels"/> piece placed in the world.</summary>
+    /// <summary>One Racing Kit, <see cref="SpaceModels"/> or <see cref="LakeModels"/> piece placed in the world.</summary>
     public struct PropPlacement
     {
         /// <summary>
@@ -27,9 +28,10 @@ namespace CarRacer.Core.Art
     /// Dresses a track with Kenney Racing Kit pieces (design doc §13): a gantry over the start line and the pit lane
     /// beside it, banner towers either side of the gantry, grandstands facing the start straight and trees scattered
     /// outside the walls. A track in space has no ground for stands and trees: asteroids float beside it instead
-    /// (<see cref="SpaceModels"/>), above and below the road, and spacecraft further out fly the way it runs. Nothing
-    /// goes near any part of the road (a figure-eight's crossing, an oval's infield, the pit lane) and nothing
-    /// overlaps. Scenery is for show only, behind the walls.
+    /// (<see cref="SpaceModels"/>), above and below the road, and spacecraft further out fly the way it runs. On the
+    /// water rocks rise out of the lake instead, and a lighthouse (<see cref="LakeModels"/>) stands in its most open
+    /// water. Nothing goes near any part of the road (a figure-eight's crossing, an oval's infield, the pit lane) and
+    /// nothing overlaps. Scenery is for show only, behind the walls.
     /// </summary>
     public static class TrackScenery
     {
@@ -75,10 +77,18 @@ namespace CarRacer.Core.Art
         /// <summary>How far apart spacecraft are tried, along the lap.</summary>
         public const float SpacecraftSpacing = 90f;
 
+        /// <summary>The sizes of the rocks in the lake, from a boulder to one 6 m across.</summary>
+        public const float RockMinScale = 0.15f;
+
+        public const float RockMaxScale = 0.6f;
+
+        /// <summary>How far down a rock's lowest point is, in rock radii, so a little under half of it shows.</summary>
+        public const float RockSink = 1.1f;
+
         /// <param name="modelWidth">A model's width (x extent) before scaling, to fit the gantry across the road.</param>
         /// <param name="treeShare">The share of the trees to keep, from 0 to 1 (fewer on Low quality, design doc §14).</param>
         /// <param name="pit">The track's pit lane, kept clear like the road, if it has one.</param>
-        /// <param name="setting">Where the track is: on the grass, or in space, which gets space's pieces.</param>
+        /// <param name="setting">Where the track is: on the grass, in space or on the water, each with its own pieces.</param>
         public static List<PropPlacement> Place(
             TrackSpline spline,
             Func<string, float> modelWidth,
@@ -86,7 +96,7 @@ namespace CarRacer.Core.Art
             PitLane pit = null,
             TrackSetting setting = TrackSetting.Earth)
         {
-            bool space = setting == TrackSetting.Space;
+            bool earth = setting == TrackSetting.Earth;
             var placements = new List<PropPlacement>();
             var footprints = new List<(Vec3 Centre, float Radius)>();
             var road = spline.SampleEvenly(4f);
@@ -121,7 +131,7 @@ namespace CarRacer.Core.Art
                 TryAdd(placements, footprints, road, side < 0 ? TowerRed : TowerGreen, spot, heading, TowerScale, TowerRadius);
             }
 
-            for (int i = -1; i <= 1 && !space; i++)
+            for (int i = -1; i <= 1 && earth; i++)
             {
                 var s = spline.SampleAtDistance(spline.WrapDistance(i * (StandScale + 1f)));
 
@@ -132,7 +142,7 @@ namespace CarRacer.Core.Art
                 TryAdd(placements, footprints, road, StandModel, spot, Angles.Heading(s.Forward) - MathF.PI / 2f, StandScale, StandRadius);
             }
 
-            for (float d = TreeSpacing / 2f; d < spline.Length && !space; d += TreeSpacing)
+            for (float d = TreeSpacing / 2f; d < spline.Length && earth; d += TreeSpacing)
             {
                 foreach (int side in new[] { -1, 1 })
                 {
@@ -150,9 +160,13 @@ namespace CarRacer.Core.Art
                 }
             }
 
-            if (space)
+            if (setting == TrackSetting.Space)
             {
                 FloatSpaceScenery(spline, placements, footprints, road, random);
+            }
+            else if (setting == TrackSetting.Water)
+            {
+                LakeScenery(spline, placements, footprints, road, random);
             }
 
             return treeShare >= 1f ? placements : KeepShareOfTrees(placements, treeShare);
@@ -217,8 +231,65 @@ namespace CarRacer.Core.Art
         }
 
         /// <summary>
-        /// Keeps an even <paramref name="share"/> of the trees, or of the asteroids in space, so a lower quality's are
-        /// some of the higher one's, in the same spots.
+        /// The lighthouse, as far from the road as anywhere within its extent, its islet's foot under the water; and a
+        /// rock tried every <see cref="TreeSpacing"/> along each side, an asteroid sunk <see cref="RockSink"/> radii in
+        /// the lake, the bigger ones further out.
+        /// </summary>
+        private static void LakeScenery(
+            TrackSpline spline,
+            List<PropPlacement> placements,
+            List<(Vec3 Centre, float Radius)> footprints,
+            List<TrackSample> road,
+            Random random)
+        {
+            float minX = road.Min(s => s.Position.X);
+            float maxX = road.Max(s => s.Position.X);
+            float minZ = road.Min(s => s.Position.Z);
+            float maxZ = road.Max(s => s.Position.Z);
+            var open = Vec3.Zero;
+            float clearest = float.NegativeInfinity;
+            for (float x = minX; x <= maxX; x += 4f)
+            {
+                for (float z = minZ; z <= maxZ; z += 4f)
+                {
+                    var spot = new Vec3(x, 0f, z);
+                    float clear = road.Min(s => (s.Position - spot).Flattened.Length - s.Width / 2f);
+                    if (clear > clearest)
+                    {
+                        clearest = clear;
+                        open = spot;
+                    }
+                }
+            }
+
+            var foot = open - Vec3.Up * LakeModels.IsletDepth;
+            TryFloat(placements, footprints, road, LakeModels.Lighthouse, foot, 0f, 1f, LakeModels.LighthouseRadius);
+
+            for (float d = TreeSpacing / 2f; d < spline.Length; d += TreeSpacing)
+            {
+                foreach (int side in new[] { -1, 1 })
+                {
+                    if (random.NextDouble() > 0.6)
+                    {
+                        continue;
+                    }
+
+                    var s = spline.SampleAtDistance(spline.WrapDistance(d + ((float)random.NextDouble() - 0.5f) * 8f));
+                    float far = (float)random.NextDouble();
+                    float scale = RockMinScale + far * (RockMaxScale - RockMinScale);
+                    float radius = scale * SpaceModels.AsteroidRadius;
+                    float offset = s.Width / 2f + Clearance + radius + 2f + far * 20f;
+                    string model = random.NextDouble() < 0.6 ? SpaceModels.Asteroid : SpaceModels.RoundAsteroid;
+                    float yaw = (float)random.NextDouble() * 2f * MathF.PI;
+                    var spot = s.Position + s.Right.Flattened.Normalized * (side * offset) - Vec3.Up * (RockSink * radius);
+                    TryFloat(placements, footprints, road, model, spot, yaw, scale, radius);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Keeps an even <paramref name="share"/> of the trees, or of the asteroids in space and the rocks on the water,
+        /// so a lower quality's are some of the higher one's, in the same spots.
         /// </summary>
         private static List<PropPlacement> KeepShareOfTrees(List<PropPlacement> placements, float share)
         {

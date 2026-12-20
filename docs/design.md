@@ -844,6 +844,21 @@ effects look is in §13 Art (**Item effects**).
   on Earth, but in the air it feels only 40% of the pull (`CarController` lifts it), so it floats off every crest: one
   at the sharpest change of slope the track checks allow throws a car at top speed (26 m/s) about 30 m through the air
   for 1.1 s rather than half a second, and a boosting one (38 m/s) about 70 m for 1.9 s.
+- **Water** (`WaterRules`, `Boat`): water tracks lie flat on a lake, together past x = −2,500 m, the other way from
+  space and as far from the grass, and anything out there is on the water (no track is yet). Every car there is a boat
+  (`EventCars.StyleAt`, as a car in Monster Jam is a truck): its body, a garage car's or a silly vehicle's, loses its
+  wheels (a silly vehicle's are a part of their own for this) and rides in a speedboat hull painted in its player's
+  colour. The hull's sides rise 15% above where the wheels' tops were, so no empty wheel arch shows, and between them
+  the car sits in an open cockpit whose white deck is at a third of its height, so even a race car, no taller than its
+  wheels, shows from above. A foredeck reaches a quarter of its length ahead, and an outboard motor hangs on the
+  transom. A boat keeps half a car's grip and carries only half its momentum round with it as it turns
+  (`CarModel.Step`'s grip share), so it swings its tail out through a bend, up to about 8°, rather than carving it. Its
+  body rides the ripples, rising and falling 5 cm, rocking 2° and lifting its bow up to 4° at top speed (not with
+  reduced motion on), and it leaves a white foaming wake rather than skid marks whenever it goes faster than 4 m/s,
+  fully from 16 m/s. The course is the lake's water with a line of orange floats on a rope near each edge, and its walls
+  are orange and white floating booms, wet at the foot. Rocks take the trees' place (asteroids sunk so a little under
+  half shows, 0.15–0.6× scale), and a lighthouse in red and white bands stands on its islet in the course's most open
+  water (`LakeModels`). The sky and light are Earth's.
 - **Track checks** (`TrackCatalogTests`, `PitLaneTests`): every track keeps its roads 4 m apart (or 6 m above each
   other), has no slope over 20% or bend under an 11 m radius and bots lap it at every difficulty without leaving the
   road, and its fences stay 1 m below any road over them. A car thrown off any crest at 26 or 38 m/s, in space or on

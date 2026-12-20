@@ -1,4 +1,6 @@
 using CarRacer.Core.Arena;
+using CarRacer.Core.Art;
+using CarRacer.Core.Numerics;
 using CarRacer.Core.Race;
 using Xunit;
 
@@ -29,6 +31,18 @@ namespace CarRacer.Core.Tests
         public void CarsAreTrucksThroughMonsterJamButNotInItsLobby(GameMode mode, RacePhase phase, bool expected)
         {
             Assert.Equal(expected, EventCars.AreTrucks(mode, phase));
+        }
+
+        [Theory]
+        [InlineData(GameMode.Race, RacePhase.Racing, 0f, BodyStyle.Car)]
+        [InlineData(GameMode.Race, RacePhase.Racing, -3000f, BodyStyle.Boat)]
+        [InlineData(GameMode.Race, RacePhase.Lobby, -3000f, BodyStyle.Boat)]
+        [InlineData(GameMode.Race, RacePhase.Lobby, 3000f, BodyStyle.Car)]
+        [InlineData(GameMode.Monster, RacePhase.Racing, 0f, BodyStyle.MonsterTruck)]
+        [InlineData(GameMode.Monster, RacePhase.Lobby, -3000f, BodyStyle.Boat)]
+        public void CarsAreBoatsOnTheWaterAndTrucksThroughMonsterJam(GameMode mode, RacePhase phase, float x, BodyStyle expected)
+        {
+            Assert.Equal(expected, EventCars.StyleAt(mode, phase, new Vec3(x, 0f, 0f)));
         }
 
         [Theory]

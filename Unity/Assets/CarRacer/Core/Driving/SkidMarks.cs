@@ -6,8 +6,9 @@ namespace CarRacer.Core.Driving
 {
     /// <summary>
     /// The tyre marks one car leaves where it slides (design doc §13): a strip behind each of its rear wheels while it
-    /// drifts or skids sideways, darker the harder it slides, fading away some seconds later. The strips are quads in a
-    /// ring of fixed size, ready to draw as one mesh: a long slide overwrites the oldest marks rather than growing it.
+    /// drifts or skids sideways, darker the harder it slides, fading away some seconds later; or on the water a boat's
+    /// foaming wake (<see cref="Wake"/>). The strips are quads in a ring of fixed size, ready to draw as one mesh: a
+    /// long slide overwrites the oldest marks rather than growing it.
     /// </summary>
     public sealed class SkidMarks
     {
@@ -42,6 +43,9 @@ namespace CarRacer.Core.Driving
 
         /// <summary>How hard a drift marks the ground however little it slips: a kart drift is a slide.</summary>
         public const float DriftSlide = 0.6f;
+
+        /// <summary>How fast a boat must go to foam its wake fully, in m/s.</summary>
+        public const float WakeSpeed = 16f;
 
         /// <summary>Where the rear wheels sit: shares of a footprint's half length behind and half width out.</summary>
         private const float RearAxleShare = 0.55f;
@@ -116,6 +120,14 @@ namespace CarRacer.Core.Driving
             float slide = Math.Clamp((sideways - SlipFrom) / (SlipTo - SlipFrom), 0f, 1f);
             return drifting ? Math.Max(slide, DriftSlide) : slide;
         }
+
+        /// <summary>
+        /// How strongly a boat moving at <paramref name="velocity"/> foams the water behind it, 0 to 1, for
+        /// <see cref="Roll"/> as a slide: whenever it is under way rather than only when it slides, from nothing at
+        /// <see cref="MinSpeed"/> to fully at <see cref="WakeSpeed"/>.
+        /// </summary>
+        public static float Wake(Vec3 velocity) =>
+            Math.Clamp((velocity.Flattened.Length - MinSpeed) / (WakeSpeed - MinSpeed), 0f, 1f);
 
         /// <summary>
         /// Where the rear wheels of a car with <paramref name="footprint"/> meet the ground, left then right, when the

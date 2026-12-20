@@ -260,6 +260,11 @@ namespace CarRacer.Core.Driving
         /// The most the car may do in m/s, boosts included: the pit lane's limit, or 0 while the pit crew holds it
         /// (design doc §13). Above it the car brakes as hard as its brakes would.
         /// </param>
+        /// <param name="gripShare">
+        /// The share of its tyres' grip the car has: 1 on a road, less for a boat on the water
+        /// (<see cref="Track.WaterRules.GripShare"/>). With less, a slide wears off more slowly and a turn takes only
+        /// that share of the car's momentum round with it, so it swings its tail out through every bend.
+        /// </param>
         public static CarState Step(
             CarState state,
             CarInput input,
@@ -267,7 +272,8 @@ namespace CarRacer.Core.Driving
             float deltaSeconds,
             CarTuning tuning,
             float performance = 1f,
-            float speedLimit = float.PositiveInfinity)
+            float speedLimit = float.PositiveInfinity,
+            float gripShare = 1f)
         {
             state.FlatSecondsLeft = Math.Max(0f, state.FlatSecondsLeft - deltaSeconds);
             if (!state.FlatTyre)
@@ -350,9 +356,9 @@ namespace CarRacer.Core.Driving
                 * performance * bite;
             state.Heading = Angles.WrapPositive(state.Heading + yawRate * Math.Sign(forwardSpeed) * deltaSeconds);
 
-            float grip = state.Drifting ? tuning.DriftGrip : tuning.Grip;
+            float grip = (state.Drifting ? tuning.DriftGrip : tuning.Grip) * gripShare;
             float loose = Math.Min(1f, Math.Abs(state.KnockYawRate) / tuning.KnockLooseYawRate);
-            grip = Interpolation.Lerp(grip, Math.Min(grip, tuning.DriftGrip), loose);
+            grip = Interpolation.Lerp(grip, Math.Min(grip, tuning.DriftGrip * gripShare), loose);
             float gripped = sideSpeed * MathF.Exp(-grip * deltaSeconds);
             if (slipping)
             {
@@ -366,10 +372,11 @@ namespace CarRacer.Core.Driving
             sideSpeed = Math.Sign(sideSpeed) * Math.Max(Math.Abs(gripped), sliding);
 
             // Re-express the kept momentum along the new heading so the car carves rather than skids; slipping tyres
-            // can't carve, so a slipping car's momentum keeps its way.
+            // can't carve, so a slipping car's momentum keeps its way, and looser ones carve only their share of it.
             Vec3 newForward = slipping ? forward : state.Forward;
             Vec3 newRight = new Vec3(newForward.Z, 0f, -newForward.X);
-            state.Velocity = newForward * forwardSpeed + newRight * sideSpeed;
+            Vec3 carved = newForward * forwardSpeed + newRight * sideSpeed;
+            state.Velocity = Vec3.Lerp(forward * forwardSpeed + right * sideSpeed, carved, gripShare);
             return state;
         }
 
