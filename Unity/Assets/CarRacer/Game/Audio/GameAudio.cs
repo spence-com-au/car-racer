@@ -6,9 +6,9 @@ using UnityEngine;
 namespace CarRacer.Game.Audio
 {
     /// <summary>
-    /// Sound effects (design doc §13): CC0 clips in <c>Resources/Audio</c> (<c>docs/credits.md</c>), played
-    /// where they happen or, for this phone's own car, straight to the speaker; the menu ticks made
-    /// in code (<see cref="UiTone"/>); and the sound-effects volume, remembered.
+    /// Sound effects (design doc §13): CC0 clips in <c>Resources/Audio</c> (<c>docs/credits.md</c>), played where they
+    /// happen or, for this phone's own car, straight to the speaker; the menu ticks made in code
+    /// (<see cref="UiTone"/>); and the sound-effects volume, remembered.
     /// </summary>
     public static class GameAudio
     {
