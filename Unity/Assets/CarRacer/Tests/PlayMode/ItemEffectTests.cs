@@ -99,28 +99,30 @@ namespace CarRacer.Tests
         }
 
         [UnityTest]
-        public IEnumerator AnExplosionScorchesTheGroundUnderItAndTheScorchFades()
+        public IEnumerator AnExplosionScorchesTheGroundUnderItLyingAlongItAndTheScorchFades()
         {
             var ground = GameObject.CreatePrimitive(PrimitiveType.Plane);
             ground.transform.SetParent(_root, false);
+            ground.transform.rotation = Quaternion.Euler(20f, 0f, 0f);
             Physics.SyncTransforms();
-            var scorches = new ScorchMarks(_root);
+            var particles = new ItemParticles(_root);
 
             // Too high above the ground to reach it.
-            scorches.Leave(new Vector3(0f, 10f, 0f), 2f);
-            Assert.IsNull(_root.Find("Scorch"));
+            particles.Scorch(new Vector3(0f, 10f, 0f), 2f);
+            Assert.AreEqual(0, Count("Scorches"));
 
-            scorches.Leave(new Vector3(0f, 0.6f, 0f), 2f);
-            var scorch = _root.Find("Scorch").GetComponent<MeshRenderer>();
-            Assert.IsTrue(scorch.enabled);
-            Assert.AreEqual(0f, scorch.bounds.center.y, 0.05f);
-            Assert.Less(scorch.bounds.size.y, 0.01f);
+            particles.Scorch(new Vector3(0f, 0.6f, 0f), 2f);
+            var scorch = new ParticleSystem.Particle[1];
+            Assert.AreEqual(1, System("Scorches").GetParticles(scorch));
+            Assert.AreEqual(0f, scorch[0].position.y, 0.05f);
+            Assert.AreEqual(4f, scorch[0].startSize, 0.001f);
 
-            // A square 4 m across, turned any way about the upright.
-            Assert.That(scorch.bounds.size.x, Is.InRange(3.9f, 5.7f));
+            // Drawn as a quad facing the world's z, turned to lie along the slope.
+            var facing = Quaternion.Euler(scorch[0].rotation3D) * Vector3.forward;
+            Assert.Greater(Mathf.Abs(Vector3.Dot(facing, ground.transform.up)), 0.99f);
 
-            scorches.Tick(60f);
-            Assert.IsFalse(scorch.enabled);
+            System("Scorches").Simulate(13f, false, false);
+            Assert.AreEqual(0, Count("Scorches"));
             yield return null;
         }
 

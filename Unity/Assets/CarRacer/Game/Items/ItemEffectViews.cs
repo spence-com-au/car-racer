@@ -43,7 +43,6 @@ namespace CarRacer.Game.Items
         private readonly HashSet<ushort> _seen = new HashSet<ushort>();
         private readonly List<ushort> _gone = new List<ushort>();
         private ItemParticles _particles;
-        private ScorchMarks _scorches;
         private IItemView _items;
 
         public void Initialise(IItemView items)
@@ -53,7 +52,6 @@ namespace CarRacer.Game.Items
             _items.ProjectileEnded += OnProjectileEnded;
             _items.HazardCaught += OnHazardCaught;
             _particles = new ItemParticles(transform);
-            _scorches = new ScorchMarks(transform);
         }
 
         private void OnDestroy()
@@ -71,7 +69,7 @@ namespace CarRacer.Game.Items
             if (used.Item == ItemKind.Shockwave)
             {
                 // It goes off from the car, which rides a little above the ground.
-                ScorchMarks.FindGround(used.Position.ToUnity(), out var ground, out _);
+                ItemParticles.FindGround(used.Position.ToUnity(), out var ground, out _);
                 _particles.KickUpDust(ground, ItemEffects.ShockwaveRadius);
             }
 
@@ -133,7 +131,7 @@ namespace CarRacer.Game.Items
         private void Explode(Vector3 centre, float fire)
         {
             _particles.Explode(centre, fire);
-            _scorches.Leave(centre, fire);
+            _particles.Scorch(centre, fire);
         }
 
         private void Update()
@@ -145,7 +143,6 @@ namespace CarRacer.Game.Items
 
             SyncHazards();
             SyncProjectiles();
-            _scorches.Tick(Time.deltaTime);
         }
 
         private void SyncProjectiles()

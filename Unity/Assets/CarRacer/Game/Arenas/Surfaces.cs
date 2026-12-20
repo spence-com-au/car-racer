@@ -149,7 +149,7 @@ namespace CarRacer.Game.Arenas
             return _glow;
         }
 
-        /// <summary>The scorch an explosion leaves, darkening the ground under it by its vertices' colour.</summary>
+        /// <summary>The scorch an explosion leaves, darkening the ground under it by each one's colour.</summary>
         public static Material Scorch()
         {
             if (_scorch == null)
