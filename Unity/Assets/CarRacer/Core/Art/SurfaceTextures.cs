@@ -6,9 +6,10 @@ namespace CarRacer.Core.Art
     /// <summary>
     /// The tracks' and arenas' surface textures (design doc §13), drawn in code so no image files ship: asphalt with
     /// white edge lines, grass, the red and white painted blocks of the barrier walls, the arenas' floors and their
-    /// padded walls, and the marks tyres leave; and a puff of a damaged car's smoke. Each is RGBA bytes, 4 a pixel with
-    /// rows from the bottom up as Unity loads them; each is the same every time, and each tiles without a seam but the
-    /// wall panels, the skid mark, which repeats only along its length, and the puff, which never repeats.
+    /// padded walls, and the marks tyres leave; a puff of a damaged car's smoke or of an explosion's fire; a glow for
+    /// sparks, flames and flashes; and the scorch an explosion leaves. Each is RGBA bytes, 4 a pixel with rows from the
+    /// bottom up as Unity loads them; each is the same every time, and each tiles without a seam but the wall panels,
+    /// the skid mark, which repeats only along its length, and the puff, glow and scorch, which never repeat.
     /// </summary>
     public static class SurfaceTextures
     {
@@ -22,6 +23,8 @@ namespace CarRacer.Core.Art
         public const int SkidMarkWidth = 32;
         public const int SkidMarkHeight = 64;
         public const int SmokeSize = 64;
+        public const int GlowSize = 32;
+        public const int ScorchSize = 64;
 
         /// <summary>Where each white edge line runs, as a share of the road's width in from that edge.</summary>
         public const float EdgeLineFrom = 0.025f;
@@ -39,6 +42,7 @@ namespace CarRacer.Core.Art
         private const int BowlWallSeed = 131;
         private const int StadiumWallSeed = 151;
         private const int SmokeSeed = 173;
+        private const int ScorchSeed = 191;
 
         private static readonly Vec3 Lush = new Vec3(0.23f, 0.39f, 0.13f);
         private static readonly Vec3 Meadow = new Vec3(0.32f, 0.48f, 0.17f);
@@ -260,6 +264,73 @@ namespace CarRacer.Core.Art
             }
 
             return rgba;
+        }
+
+        /// <summary>
+        /// A soft round glow, for sparks, a rocket's flame and an explosion's flash, which add their light to what is
+        /// behind them: white, as each particle's colour tints it, with its alpha how bright: full in the middle,
+        /// falling away smoothly to nothing before the texture's edge.
+        /// </summary>
+        public static byte[] Glow()
+        {
+            const int size = GlowSize;
+            var rgba = new byte[size * size * 4];
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float fromMiddle = FromMiddle(x, y, size);
+                    float glow = 1f - SmoothStep(0f, 0.95f, fromMiddle);
+                    int i = (y * size + x) * 4;
+                    rgba[i] = rgba[i + 1] = rgba[i + 2] = 255;
+                    rgba[i + 3] = (byte)Math.Round(255f * glow * glow);
+                }
+            }
+
+            return rgba;
+        }
+
+        /// <summary>
+        /// The scorch an explosion leaves on the ground, for <c>ScorchMarks</c> to lay flat and darken it by: white, as
+        /// the mark's own colour darkens, with its alpha how strongly. It is darkest in the middle, thinning outwards
+        /// in streaks flung out from the blast and grained by the ground, and clear before the texture's edge.
+        /// </summary>
+        public static byte[] Scorch()
+        {
+            const int size = ScorchSize;
+            var rgba = new byte[size * size * 4];
+            for (int y = 0; y < size; y++)
+            {
+                float v = (y + 0.5f) / size;
+                for (int x = 0; x < size; x++)
+                {
+                    float u = (x + 0.5f) / size;
+                    float fromMiddle = FromMiddle(x, y, size);
+                    float around = (float)(Math.Atan2(v - 0.5f, u - 0.5f) / (2 * Math.PI)) + 0.5f;
+                    float streaks = Fractal(around, fromMiddle, 16, 1, 2, ScorchSeed);
+                    float lumps = Fractal(u, v, 4, 4, 2, ScorchSeed + 1);
+                    float reach = fromMiddle + 0.9f * (0.5f - streaks) * fromMiddle + 0.15f * (lumps - 0.5f);
+                    float strength = 1f - SmoothStep(0.1f, 0.85f, reach);
+                    strength *= 1f - SmoothStep(0.8f, 0.97f, fromMiddle);
+                    strength *= 0.8f + 0.2f * Hash(x, y, size, size, ScorchSeed + 2);
+                    int i = (y * size + x) * 4;
+                    rgba[i] = rgba[i + 1] = rgba[i + 2] = 255;
+                    rgba[i + 3] = (byte)Math.Round(255f * strength);
+                }
+            }
+
+            return rgba;
+        }
+
+        /// <summary>
+        /// How far pixel (x, y)'s middle is from the middle of a square <paramref name="size"/> across, as a share of
+        /// half of it.
+        /// </summary>
+        private static float FromMiddle(int x, int y, int size)
+        {
+            float u = (x + 0.5f) / size - 0.5f;
+            float v = (y + 0.5f) / size - 0.5f;
+            return 2f * (float)Math.Sqrt(u * u + v * v);
         }
 
         /// <summary>

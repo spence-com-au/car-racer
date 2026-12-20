@@ -510,7 +510,8 @@ to leave running on a phone on a stand.
 
 Ten items: **Boost**, **Shield**, **Shockwave** (radial bump), **Homing missile**, **Oil slick / mine** (dropped
 hazard), **Bouncing bomb** (lobbed projectile), **Lightning** (strikes every car ahead), **Fake box** (a hazard that
-looks like an item box), **Seeker** (hunts the leader) and **Nails** (a dropped hazard that pops a tyre).
+looks like an item box), **Seeker** (hunts the leader) and **Nails** (a dropped hazard that pops a tyre). How their
+effects look is in §13 Art (**Item effects**).
 
 | Who             | Responsibility                                                                                                                                                                                                            |
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -542,7 +543,8 @@ looks like an item box), **Seeker** (hunts the leader) and **Nails** (a dropped 
   everyone ahead.
 - **Fake box** drops behind like an Oil slick (3 m back, harmless for 0.5 s, gone after 20 s or once it catches a car,
   its dropper included) but is drawn as a spinning item box, a shade more orange than the real ones, and catches a car
-  at a real box's reach (1.6 m). It goes off with twice the pop of oil, then the spin-out.
+  at a real box's reach (1.6 m). It goes off with twice the pop of oil, then the spin-out, and every phone sees it
+  explode, the host when it decides the catch and guests from its `HazardGone` (`IItemView.HazardCaught`).
 - **Nails** drop behind like an Oil slick (3 m back, harmless for 0.5 s, gone after 20 s or once they catch a car, their
   dropper included, at oil's 2 m reach) and are drawn as a scatter of steel spikes. They don't spin a car out: they pop
   a tyre at once (`CarModel.PopTyre`), on a side the victim's phone picks at random. For 5 s the car limps on the flat:
@@ -848,7 +850,7 @@ looks like an item box), **Seeker** (hunts the leader) and **Nails** (a dropped 
     shrinking Sumo platform's stays put; their walls are padded panels, orange in the bowl and blue in the stadium,
     scuffed with tyre rubber at bumper height, a panel to each wall segment. Neighbouring segments overlap, so each
     panel spans only the part of its segment's face that shows, its dark seams where the faces meet. Ramps, scenery and
-    items keep flat colours, lit by the same sky.
+    items keep flat colours, lit by the same sky, but for what items throw about (**Item effects**, below).
   - **The ground** (`TrackCatalog.WorldGround`, `GroundMeshBuilder`): one grass grid under the whole scene, reaching as
     far past every track's ground and every arena's as the cameras see (600 m), so wherever the camera is the grass runs
     into the haze rather than ending where a track's or arena's own ground does. Each track's own patch is only a
@@ -872,6 +874,20 @@ looks like an item box), **Seeker** (hunts the leader) and **Nails** (a dropped 
     far to near. The built-in pipeline's alpha-blended particle shader draws them, unlit and fading into the haze, and
     no puff is drawn bigger than about a third of the screen, so the chase camera flying through its own car's plume
     costs a phone little.
+  - **Item effects** (`ItemEffectViews`, `ItemParticles`): every phone draws what items throw about with a few shared
+    particle systems, each burst emitted where it happens and left in the world, so it costs no new objects. An
+    **explosion**, where a Missile or Seeker ends, a Bomb goes off or a Fake box catches a car, is a flash, a billow of
+    flames that burns from white through orange to dark red as it rises, sparks that streak out and arc down, clods of
+    dirt and then dark smoke that climbs, swells and drifts away over 2.5–4 s; its fireball reaches about 2 m for a
+    Missile, 3 m for a Seeker, 4 m for a Bomb and 1.6 m for a Fake box. It leaves a **scorch** (`ScorchMarks`,
+    `SurfaceTextures.Scorch`) on the ground under it, tilted with it, streaked outwards from the middle, which lasts 12
+    s and fades over the last 4; there are at most 12, the oldest giving way. A **Shockwave** throws a ring of dust out
+    across the ground that slows to a stop at its 9 m reach. A **Missile** or **Seeker** (`ProjectileView`) is a red or
+    blue finned rocket with a white nose, pointing along its flight and rolling slowly, with a flickering flame at its
+    tail and a pale trail of exhaust left behind it, a puff every 0.7 m. A **Bomb** is a black iron ball with a steel
+    cap that rolls as it goes, its fuse burning down over the 2.5 s it takes to go off and spitting sparks. Fire,
+    sparks, flames and flashes are a soft glow (`SurfaceTextures.Glow`) or the smoke's billow drawn with the built-in
+    pipeline's additive particle shader, so they light up what is behind them.
   - **Cars** are Kenney's race car (`CarModels`), read from its OBJ in `Resources/Models` by the game itself
     (`ObjModel`, mirroring x for Unity) rather than a model importer, so nothing depends on import settings or the
     pipeline's default shader. The kit's cars share one palette texture; each player's copy has the bodywork's strip of
@@ -889,8 +905,9 @@ looks like an item box), **Seeker** (hunts the leader) and **Nails** (a dropped 
     with no colliders: it is all behind the walls.
 - **Audio:** CC0 sound effects (Kenney's Impact, Sci-fi and Interface packs, mono 22 kHz in `Resources/Audio`; see
   `docs/credits.md`), a crunch scaled by impact (light, medium or heavy, on the same range as the bump's haptic pulse),
-  per-item sounds where each is used, a bang where a Missile ends or a Bomb goes off, a chime on picking up an item, a
-  whoosh on each boost, and separate music and sound-effects volume (Off, Low, Medium, High; music starts at Medium).
+  per-item sounds where each is used, a bang where a Missile ends, a Bomb goes off or a Fake box catches a car, a chime
+  on picking up an item, a whoosh on each boost, and separate music and sound-effects volume (Off, Low, Medium, High;
+  music starts at Medium).
   - **Music** (`MusicChoice`): CC0 tunes from OpenGameArt in `Resources/Music`, streamed. The menus and a session's
     lobby play the menu tune; each track has its own tune while racing or practising on it, and every arena shares one.
     A change of tune fades out and in over 0.6 s, and the music carries on across screens.
@@ -915,9 +932,9 @@ looks like an item box), **Seeker** (hunts the leader) and **Nails** (a dropped 
   build, under the uncommitted `Assets/Rendering`, like the rest of the project settings. Builds keep only the shaders
   and variants their assets use, and every material is made in code (`SimpleMaterials`), so a template of each shader's,
   with the keywords the game turns on, goes into that folder's `Resources` for builds to keep. Only the sun lights the
-  scene, and HDR is off. The sky's shader is always included in builds. The skid marks keep the built-in pipeline's
-  multiply particle shader, and the smoke its alpha-blended one, which URP draws as unlit passes; its own particle
-  shader blends the same ways, but only once its blend is set up by hand.
+  scene, and HDR is off. The sky's shader is always included in builds. The skid marks and scorches keep the built-in
+  pipeline's multiply particle shader, the smoke its alpha-blended one and the items' fire its additive one, which URP
+  draws as unlit passes; its own particle shader blends the same ways, but only once its blend is set up by hand.
 - Vulkan by default, GLES3 as the fallback. **Not built yet:** steering Adreno 5xx to GLES3 with a Vulkan device filter
   list, so for now the Pixel 2 XL runs Vulkan.
 - Frame rate capped at 60. Quality preset is picked automatically on first launch, with a manual override. Built
@@ -986,6 +1003,7 @@ looks like an item box), **Seeker** (hunts the leader) and **Nails** (a dropped 
 | **M22: Pit stops**                            | A pit lane on every track, opened by a Pit stops rule: damage then mends only in the pits, where the crew stop the car and mend it, and bots pit when badly damaged (protocol 34).                                                                                                                                    |
 | **M23: Steering**                             | A gauge under the steering thumb and a steering sensitivity setting for the thumb's drag and the tilt.                                                                                                                                                                                                                |
 | **M24: Demo**                                 | A Demo button on the main menu: bots race offline with nobody driving, one race after another on each track in turn, with the camera cutting from car to car.                                                                                                                                                         |
+| **M25: Realistic items**                      | Explosions with fire, smoke, sparks and scorches, finned rockets with flames and exhaust trails, a Bomb with a burning fuse and a Shockwave that throws up dust.                                                                                                                                                      |
 | Later                                         | A custom Cast receiver drawing the viewer on the TV.                                                                                                                                                                                                                                                                  |
 
 Not planned: internet play, accounts, analytics, host migration, publishing to Google Play (releases go to GitHub

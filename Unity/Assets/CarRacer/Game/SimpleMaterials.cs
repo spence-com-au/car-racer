@@ -34,6 +34,13 @@ namespace CarRacer.Game
         /// </summary>
         public const string BlendedShaderName = "Legacy Shaders/Particles/Alpha Blended";
 
+        /// <summary>
+        /// Fire's and sparks' shader: it adds its particles' colour, times the texture's and as strongly as their
+        /// alpha says, to what is already drawn, so they glow. It is the built-in pipeline's too, for the same reason
+        /// as <see cref="DarkeningShaderName"/>.
+        /// </summary>
+        public const string GlowingShaderName = "Legacy Shaders/Particles/Additive";
+
         /// <summary>Every shader these materials use.</summary>
         public static readonly string[] ShaderNames =
         {
@@ -41,6 +48,7 @@ namespace CarRacer.Game
             GlossyShaderName,
             DarkeningShaderName,
             BlendedShaderName,
+            GlowingShaderName,
         };
 
         private static readonly Dictionary<Color, Material> Cache = new Dictionary<Color, Material>();
@@ -75,6 +83,13 @@ namespace CarRacer.Game
         /// </summary>
         public static Material Blended(Texture2D texture) =>
             new Material(Template(BlendedShaderName)) { name = texture.name, mainTexture = texture };
+
+        /// <summary>
+        /// A new material that adds <paramref name="texture"/>, tinted by its vertices' colour, to what is drawn under
+        /// it, as strongly as their alpha and the texture's say, e.g. an explosion's fire.
+        /// </summary>
+        public static Material Glowing(Texture2D texture) =>
+            new Material(Template(GlowingShaderName)) { name = texture.name + " glowing", mainTexture = texture };
 
         /// <summary>
         /// A new material showing <paramref name="texture"/> untinted, as smooth as <paramref name="smoothness"/> (0–1)

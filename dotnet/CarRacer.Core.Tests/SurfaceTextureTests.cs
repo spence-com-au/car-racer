@@ -17,6 +17,8 @@ namespace CarRacer.Core.Tests
         private const int SkidMarkWidth = SurfaceTextures.SkidMarkWidth;
         private const int SkidMarkHeight = SurfaceTextures.SkidMarkHeight;
         private const int SmokeSize = SurfaceTextures.SmokeSize;
+        private const int GlowSize = SurfaceTextures.GlowSize;
+        private const int ScorchSize = SurfaceTextures.ScorchSize;
 
         private static readonly byte[] Asphalt = SurfaceTextures.Asphalt();
         private static readonly byte[] Grass = SurfaceTextures.Grass();
@@ -28,6 +30,8 @@ namespace CarRacer.Core.Tests
         private static readonly byte[] StadiumWall = SurfaceTextures.StadiumWall();
         private static readonly byte[] SkidMark = SurfaceTextures.SkidMark();
         private static readonly byte[] SmokePuff = SurfaceTextures.SmokePuff();
+        private static readonly byte[] Glow = SurfaceTextures.Glow();
+        private static readonly byte[] Scorch = SurfaceTextures.Scorch();
 
         [Fact]
         public void EachTextureIsOpaqueAndTheSizeItSays()
@@ -64,6 +68,8 @@ namespace CarRacer.Core.Tests
             Assert.Equal(StadiumWall, SurfaceTextures.StadiumWall());
             Assert.Equal(SkidMark, SurfaceTextures.SkidMark());
             Assert.Equal(SmokePuff, SurfaceTextures.SmokePuff());
+            Assert.Equal(Glow, SurfaceTextures.Glow());
+            Assert.Equal(Scorch, SurfaceTextures.Scorch());
         }
 
         // The road repeats along its length and the grass and arena floors both ways; a seam would show every few
@@ -214,6 +220,67 @@ namespace CarRacer.Core.Tests
                 .Select(angle => Alpha(middle + halfway * Math.Cos(angle), middle + halfway * Math.Sin(angle)))
                 .ToArray();
             Assert.True(ring.Max() - ring.Min() > 0.3, $"halfway out {ring.Min():F2} to {ring.Max():F2}");
+        }
+
+        [Fact]
+        public void TheGlowIsWhiteBrightestInTheMiddleAndFadesEvenlyToNothingAtTheBorder()
+        {
+            Assert.Equal(GlowSize * GlowSize * 4, Glow.Length);
+            Assert.True(Enumerable.Range(0, Glow.Length).Where(i => i % 4 != 3).All(i => Glow[i] == 255));
+
+            double Alpha(double x, double y) => Glow[((int)y * GlowSize + (int)x) * 4 + 3] / 255.0;
+            AssertClearBorder(Alpha, GlowSize);
+
+            const double middle = GlowSize / 2.0;
+            Assert.InRange(Alpha(middle, middle), 0.95, 1.0);
+
+            // Round, and dimmer at every step out from the middle.
+            double previous = 1.0;
+            foreach (double fraction in new[] { 0.2, 0.4, 0.6, 0.8 })
+            {
+                var ring = Ring(Alpha, GlowSize, fraction);
+                Assert.True(ring.Max() - ring.Min() < 0.1, $"at {fraction}: {ring.Min():F2} to {ring.Max():F2}");
+                Assert.True(ring.Max() < previous, $"at {fraction}: {ring.Max():F2}, inside {previous:F2}");
+                previous = ring.Min();
+            }
+        }
+
+        [Fact]
+        public void TheScorchIsWhiteStrongestInTheMiddleStreakedOutwardsAndClearAtTheBorder()
+        {
+            Assert.Equal(ScorchSize * ScorchSize * 4, Scorch.Length);
+            Assert.True(Enumerable.Range(0, Scorch.Length).Where(i => i % 4 != 3).All(i => Scorch[i] == 255));
+
+            double Alpha(double x, double y) => Scorch[((int)y * ScorchSize + (int)x) * 4 + 3] / 255.0;
+            AssertClearBorder(Alpha, ScorchSize);
+
+            const double middle = ScorchSize / 2.0;
+            Assert.InRange(Alpha(middle, middle), 0.75, 1.0);
+
+            // Flung out in streaks: halfway out, it reaches further in some directions than others.
+            var halfway = Ring(Alpha, ScorchSize, 0.5);
+            Assert.True(halfway.Max() - halfway.Min() > 0.3, $"halfway out {halfway.Min():F2} to {halfway.Max():F2}");
+            Assert.True(Ring(Alpha, ScorchSize, 0.2).Average() > halfway.Average());
+        }
+
+        /// <summary>Asserts a texture drawn turned any way shows no square: its outermost pixels are clear.</summary>
+        private static void AssertClearBorder(Func<double, double, double> alpha, int size)
+        {
+            for (int i = 0; i < size; i++)
+            {
+                Assert.Equal(0, alpha(i, 0) + alpha(i, size - 1) + alpha(0, i) + alpha(size - 1, i));
+            }
+        }
+
+        /// <summary>The alpha at 64 points round a circle <paramref name="fraction"/> of the way out.</summary>
+        private static double[] Ring(Func<double, double, double> alpha, int size, double fraction)
+        {
+            double middle = size / 2.0;
+            double radius = fraction * middle;
+            return Enumerable.Range(0, 64)
+                .Select(k => k * Math.PI / 32)
+                .Select(angle => alpha(middle + radius * Math.Cos(angle), middle + radius * Math.Sin(angle)))
+                .ToArray();
         }
 
         /// <summary>
