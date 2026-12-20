@@ -55,6 +55,12 @@ namespace CarRacer.Game.Menu
         private string _shownHosts;
         private float _nextHostRefresh;
 
+        /// <summary>
+        /// The silly vehicle the garage is showing, or <see cref="CarChoice.OwnCar"/> for the garage car: only looked
+        /// at, as the lobby is where one is picked (design doc §11).
+        /// </summary>
+        private byte _sillyShown = CarChoice.OwnCar;
+
         /// <summary>A join link that arrived before the player had a name; joined once they choose one.</summary>
         public static (string Address, ushort Port)? PendingJoin { get; set; }
 
@@ -100,6 +106,7 @@ namespace CarRacer.Game.Menu
             {
                 _preview = new GameObject(nameof(GaragePreview)).AddComponent<GaragePreview>();
                 _preview.transform.SetParent(transform, false);
+                _sillyShown = CarChoice.OwnCar;
             }
             else if (page != Page.Garage && _preview != null)
             {
@@ -267,14 +274,15 @@ namespace CarRacer.Game.Menu
         /// <summary>
         /// The garage (design doc §11): a turning preview of the car, the body to step through and
         /// a swatch per colour. The choice is remembered at once and used when hosting, joining or
-        /// practising.
+        /// practising. The arrows step on through the silly vehicles, in the lobby's order, to show
+        /// them off; stepping onto one leaves the garage car as it was.
         /// </summary>
         private void BuildGaragePage()
         {
             var panel = NewPage(760f, 24f);
             Header(panel, "Garage", Page.Main);
 
-            var model = Garage.Model;
+            var model = SillyVehicles.BodyFor(Garage.Body, _sillyShown, silly: true);
             var colour = CarColours.ForIndex(Garage.Colour);
             if (_preview != null)
             {
@@ -286,11 +294,11 @@ namespace CarRacer.Game.Menu
             }
 
             var bodies = UiKit.Row();
-            var back = UiKit.Button("<", () => ChangeGarage(Garage.Body - 1, Garage.Colour));
+            var back = UiKit.Button("<", () => StepGarage(-1));
             back.style.width = 90f;
             var name = UiKit.Centred(UiKit.Heading(CarModels.DisplayName(model)));
             name.style.flexGrow = 1f;
-            var next = UiKit.Button(">", () => ChangeGarage(Garage.Body + 1, Garage.Colour));
+            var next = UiKit.Button(">", () => StepGarage(1));
             next.style.width = 90f;
             bodies.Add(back);
             bodies.Add(name);
@@ -306,7 +314,17 @@ namespace CarRacer.Game.Menu
             }
 
             panel.Add(swatches);
-            panel.Add(UiKit.Hint("Each car trades top speed, steering and acceleration; none is better overall. If someone in the game already has your colour, you get the next free one."));
+            panel.Add(UiKit.Hint(_sillyShown == CarChoice.OwnCar
+                ? "Each car trades top speed, steering and acceleration; none is better overall. If someone in the game already has your colour, you get the next free one."
+                : "Silly vehicles come out when the host turns on Vehicles: pick one in the lobby then. Your garage car stays as it was."));
+        }
+
+        private void StepGarage(int by)
+        {
+            var stepped = new CarChoice((byte)Garage.Body, (byte)Garage.Colour, _sillyShown).Step(by, silly: true);
+            Garage.Body = stepped.Body;
+            _sillyShown = stepped.SillyVehicle;
+            Refresh();
         }
 
         private void ChangeGarage(int body, int colour)
