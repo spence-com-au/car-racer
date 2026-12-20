@@ -17,7 +17,7 @@ namespace CarRacer.Game.Menu
 {
     /// <summary>
     /// The menus before a game (design doc §11): your name on first launch, then Host game, Join game,
-    /// Practice, Garage and Settings (with its Accessibility page). The Join page lists the games
+    /// Practice, Demo, Garage and Settings (with its Accessibility page). The Join page lists the games
     /// announced on this Wi-Fi as cards, and takes an IP address for networks that block discovery.
     /// Discovery and the Android multicast lock run only while the Join page is open (design doc §1.1).
     /// Each page is a UI Toolkit element tree, rebuilt whenever something on it changes.
@@ -253,7 +253,8 @@ namespace CarRacer.Game.Menu
             panel.Add(UiKit.Space(20f));
             panel.Add(UiKit.Button("Host game", () => Bootstrap.HostGame(_name), primary: true));
             panel.Add(UiKit.Button("Join game", () => GoTo(Page.Join)));
-            panel.Add(UiKit.Button("Practice", Bootstrap.ShowPractice));
+            var practice = UiKit.Button("Practice", Bootstrap.ShowPractice);
+            panel.Add(UiKit.EvenRow(practice, UiKit.Button("Demo", Bootstrap.ShowDemo)));
             panel.Add(UiKit.Space(12f));
             panel.Add(UiKit.Button("Change name", () =>
             {

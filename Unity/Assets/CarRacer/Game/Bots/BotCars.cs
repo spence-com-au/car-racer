@@ -124,6 +124,9 @@ namespace CarRacer.Game.Bots
             return false;
         }
 
+        /// <summary>A bot's car, for the demo's camera to follow (design doc §7.3); null for anyone else's.</summary>
+        public CarController CarOf(byte playerId) => _bots.TryGetValue(playerId, out var bot) ? bot.Car : null;
+
         /// <summary>Adds every bot's car but <paramref name="car"/> to <paramref name="others"/>, for a bump monitor to check <paramref name="car"/> against.</summary>
         public void AddCarsBesides(CarController car, List<OtherCar> others)
         {

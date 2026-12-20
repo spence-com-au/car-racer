@@ -46,8 +46,13 @@ namespace CarRacer.Game.Net
 
         public bool IsHost { get; private set; }
 
-        /// <summary>True on a dedicated host (a server, design doc §2.3): hosting with no player, car or screens of its own.</summary>
+        /// <summary>
+        /// True on a host with no player or car of its own: a server (design doc §2.3), or the demo (§7.3).
+        /// </summary>
         public bool IsDedicated => IsHost && HostSide.IsDedicated;
+
+        /// <summary>True for the demo (design doc §7.3): an offline host whose every car is a bot.</summary>
+        public bool IsDemo { get; private set; }
 
         public HostSession HostSide { get; private set; }
         public GuestSession GuestSide { get; private set; }
@@ -255,6 +260,21 @@ namespace CarRacer.Game.Net
             var session = Create();
             session.HostSide = HostSession.Dedicated(session, DiscoveryConstants.ProtocolVersion, () => NowMs);
             return session.Host(serverName, port);
+        }
+
+        /// <summary>
+        /// Hosts the demo (design doc §7.3): with no player of its own, as a server does, but offline. No network is
+        /// started and nothing is announced, so nobody can find or join it, and every message it sends goes nowhere.
+        /// </summary>
+        public static NetworkSession StartDemo()
+        {
+            var session = new GameObject("Demo session").AddComponent<NetworkSession>();
+            _live++;
+            session.IsHost = true;
+            session.IsDemo = true;
+            session.HostSide = HostSession.Dedicated(session, DiscoveryConstants.ProtocolVersion, () => NowMs);
+            session.Status = "Demo";
+            return session;
         }
 
         private NetworkSession Host(string name, ushort port)
