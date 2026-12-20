@@ -238,10 +238,7 @@ namespace CarRacer.Core.Tests
             bool airborne = false;
             for (float d = 0f; d < spline.Length; d += 1f)
             {
-                float y0 = spline.SampleAtDistance(d - 4f).Position.Y;
-                float y1 = spline.SampleAtDistance(d).Position.Y;
-                float y2 = spline.SampleAtDistance(d + 4f).Position.Y;
-                float curvature = -(y0 - 2f * y1 + y2) / 16f;
+                float curvature = DownwardCurvature(spline, d);
                 airborne |= speed * speed * curvature > 9.81f;
             }
 
@@ -257,10 +254,7 @@ namespace CarRacer.Core.Tests
             var takeOffs = new List<float>();
             for (float d = 0f; d < spline.Length; d += 1f)
             {
-                float y0 = spline.SampleAtDistance(d - 4f).Position.Y;
-                float y1 = spline.SampleAtDistance(d).Position.Y;
-                float y2 = spline.SampleAtDistance(d + 4f).Position.Y;
-                float curvature = -(y0 - 2f * y1 + y2) / 16f;
+                float curvature = DownwardCurvature(spline, d);
                 if (speed * speed * curvature > 9.81f && (takeOffs.Count == 0 || d - takeOffs[takeOffs.Count - 1] > 100f))
                 {
                     takeOffs.Add(d);
