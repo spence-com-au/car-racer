@@ -109,9 +109,11 @@ namespace CarRacer.Core.Bots
             var heading = forward.Flattened.Normalized;
             int best = -1;
             float bestAlignment = -1f;
+            float bestOffset = float.MaxValue;
             for (int i = 0; i < CityLayout.Roads.Count; i++)
             {
-                if (Offset(i, point, out float t) > nearest + AlongsideSlack)
+                float offset = Offset(i, point, out float t);
+                if (offset > nearest + AlongsideSlack)
                 {
                     continue;
                 }
@@ -119,9 +121,13 @@ namespace CarRacer.Core.Bots
                 var road = CityLayout.Roads[i];
                 var direction = (CityLayout.Nodes[road.To] - CityLayout.Nodes[road.From]).Flattened.Normalized;
                 float alignment = Math.Abs(Vec3.Dot(heading, direction));
-                if (alignment > bestAlignment)
+
+                // Two stretches of one street, meeting at a node, lie the same way: the car is on the nearer.
+                bool sameWay = Math.Abs(alignment - bestAlignment) < 1e-3f;
+                if (sameWay ? offset < bestOffset : alignment > bestAlignment)
                 {
                     bestAlignment = alignment;
+                    bestOffset = offset;
                     best = i;
                     along = t;
                 }

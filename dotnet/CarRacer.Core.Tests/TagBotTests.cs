@@ -53,6 +53,17 @@ namespace CarRacer.Core.Tests
         }
 
         [Fact]
+        public void ACarJustPastWhereTwoStretchesOfAStreetMeetIsOnTheOneAhead()
+        {
+            // The street east of the plaza meets the alley's mouth halfway along.
+            var south = CityLayout.Nodes[CityLayout.Junction(2, 1)];
+            var north = CityLayout.Nodes[CityLayout.Junction(2, 2)];
+            var heading = (north - south).Flattened.Normalized;
+            var road = CityLayout.Roads[CityRoutes.RoadAlong((south + north) / 2f + heading * 4f, heading, out _)];
+            Assert.Contains(CityLayout.Junction(2, 2), new[] { road.From, road.To });
+        }
+
+        [Fact]
         public void PointsAreApartByRoadNotAsTheCrowFlies()
         {
             // Either side of a block: round it by road, either way.
