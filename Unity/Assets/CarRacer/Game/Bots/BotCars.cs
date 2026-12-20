@@ -54,7 +54,7 @@ namespace CarRacer.Game.Bots
             public int TrackIndex;
             public readonly Shield Shield = new Shield();
             public BumpMonitor Bumps;
-            public Transform ShieldRing;
+            public ShieldBubble ShieldBubble;
             public Vector3 LastPosition;
             public float HeldSeconds;
             public uint Sequence;
@@ -163,7 +163,10 @@ namespace CarRacer.Game.Bots
             foreach (var bot in _bots.Values)
             {
                 bot.Shield.Tick(Time.deltaTime);
-                ShieldRing.Show(bot.ShieldRing, bot.Shield.IsUp);
+                if (bot.ShieldBubble != null)
+                {
+                    bot.ShieldBubble.Up = bot.Shield.IsUp;
+                }
             }
 
             SendStates();
@@ -522,7 +525,7 @@ namespace CarRacer.Game.Bots
                         Owner = this,
                         Bumps = new BumpMonitor(_bumpSettings),
                     };
-                    bot.ShieldRing = ShieldRing.Build(car.transform);
+                    bot.ShieldBubble = ShieldBubble.Build(car.transform);
                     car.InputSource = bot;
                     car.PlayerId = player.PlayerId;
                     car.Landed += seconds => OnBotLanded(bot, seconds);

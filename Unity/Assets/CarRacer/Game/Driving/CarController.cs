@@ -90,6 +90,9 @@ namespace CarRacer.Game.Driving
         /// <summary>The marks its tyres leave where it slides, if it leaves any.</summary>
         public CarSkids Skids;
 
+        /// <summary>The flame out of its exhaust while it boosts, if it has one.</summary>
+        public CarExhaust Exhaust;
+
         /// <summary>Its body's handling ratings (design doc §4), applied unless the host turns car stats off.</summary>
         public CarStats BodyStats = CarStats.Balanced;
 
@@ -325,6 +328,14 @@ namespace CarRacer.Game.Driving
         }
 
         /// <summary>
+        /// Oils its tyres (an Oil slick): the car skates on, slewing round to a random side, until they bite again.
+        /// </summary>
+        public void Slip()
+        {
+            _state = CarModel.Slip(_state, Tuning, Random.value < 0.5f ? -1 : 1);
+        }
+
+        /// <summary>
         /// Pops a tyre on a random side (Nails): the car limps on the flat for a while, pulling towards it.
         /// </summary>
         public void PopTyre()
@@ -491,6 +502,11 @@ namespace CarRacer.Game.Driving
             if (Skids != null)
             {
                 Skids.Slide = Grounded ? SkidMarks.Slide(_state.Heading, _state.Velocity, _state.Drifting) : 0f;
+            }
+
+            if (Exhaust != null)
+            {
+                Exhaust.Burning = _state.BoostSecondsLeft > 0f;
             }
         }
 

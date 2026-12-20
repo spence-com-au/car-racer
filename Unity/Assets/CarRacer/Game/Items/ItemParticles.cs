@@ -390,35 +390,14 @@ namespace CarRacer.Game.Items
         }
 
         /// <summary>
-        /// A rocket's flame, under <paramref name="rocket"/> at <paramref name="tail"/> and blowing backwards: a
-        /// flickering jet of glowing puffs, white-hot at the nozzle and orange at its tip, that moves with it.
+        /// A rocket's flame, under <paramref name="rocket"/> at <paramref name="tail"/> and blowing backwards:
+        /// white-hot at the nozzle and orange at its tip.
         /// </summary>
         public static ParticleSystem Flame(Transform rocket, Vector3 tail)
         {
-            var flame = System(rocket, "Flame", Surfaces.Glow(), 40, 2);
+            var flame = Jet(rocket, "Flame", 0.375f, 150f, Burn());
             flame.transform.localPosition = tail;
             flame.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
-
-            var main = flame.main;
-            main.simulationSpace = ParticleSystemSimulationSpace.Local;
-            main.startLifetime = new ParticleSystem.MinMaxCurve(0.06f, 0.12f);
-            main.startSpeed = new ParticleSystem.MinMaxCurve(8f, 12f);
-            main.startSize = new ParticleSystem.MinMaxCurve(0.3f, 0.45f);
-
-            var emission = flame.emission;
-            emission.enabled = true;
-            emission.rateOverTime = 150f;
-
-            var shape = flame.shape;
-            shape.enabled = true;
-            shape.shapeType = ParticleSystemShapeType.Cone;
-            shape.angle = 4f;
-            shape.radius = 0.05f;
-
-            var shrink = flame.sizeOverLifetime;
-            shrink.enabled = true;
-            shrink.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 1f, 1f, 0.3f));
-            Fade(flame, Burn(), Alphas((1f, 0f), (0f, 1f)));
             return flame;
         }
 

@@ -618,10 +618,13 @@ namespace CarRacer.Tests
             session.SendHit(hit);
             Assert.IsTrue(car.State.SpunOut);
 
-            // Nails pop a tyre instead; a hit that lands, whichever, costs a Battle life.
+            // Nails pop a tyre instead, and oil makes its tyres slip; a hit that lands, whichever, costs a Battle life.
             hit.Item = ItemKind.Nails;
             Assert.IsTrue(NetworkedCars.TakeHit(car, new Shield(), new BumpMonitor(), me, hit));
             Assert.IsTrue(car.State.FlatTyre);
+            hit.Item = ItemKind.OilSlick;
+            Assert.IsTrue(NetworkedCars.TakeHit(car, new Shield(), new BumpMonitor(), me, hit));
+            Assert.IsTrue(car.State.Slipping);
         }
 
         [UnityTest]

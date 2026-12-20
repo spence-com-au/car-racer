@@ -48,6 +48,7 @@ namespace CarRacer.Game.Driving
             car.Handle(body ?? CarModels.Race);
             car.Smoke = CarSmoke.Build(root.transform, visual, car.Footprint);
             car.Skids = CarSkids.Build(root.transform, visual, car.Footprint);
+            car.Exhaust = CarExhaust.Build(root.transform, visual, car.Footprint);
             car.WreckedNow += () => GameAudio.PlayAt(Sfx.Wreck, car.transform.position, 0.8f);
             if (haptics)
             {
@@ -118,6 +119,12 @@ namespace CarRacer.Game.Driving
             if (smoke != null)
             {
                 smoke.Footprint = footprint;
+            }
+
+            var exhaust = car.GetComponent<CarExhaust>();
+            if (exhaust != null)
+            {
+                exhaust.Footprint = footprint;
             }
         }
 
