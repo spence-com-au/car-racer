@@ -1,10 +1,12 @@
 using System;
 using System.Collections.Generic;
 using CarRacer.Core.Arena;
+using CarRacer.Core.Art;
 using CarRacer.Core.Items;
 using CarRacer.Core.Net;
 using CarRacer.Core.Numerics;
 using CarRacer.Core.Session;
+using CarRacer.Core.Track;
 
 namespace CarRacer.Core.Race
 {
@@ -657,7 +659,7 @@ namespace CarRacer.Core.Race
 
     /// <summary>
     /// How a car this phone drives follows the event under way (design doc §7), the same for its own car and, on the
-    /// host, the bots: when it lines up and when it is a monster truck.
+    /// host, the bots: when it lines up and when it is a monster truck or a boat.
     /// </summary>
     public static class EventCars
     {
@@ -670,6 +672,17 @@ namespace CarRacer.Core.Race
 
         /// <summary>Whether the cars are monster trucks in <paramref name="phase"/> of a <paramref name="mode"/> event: through Monster Jam, and cars again in the lobby.</summary>
         public static bool AreTrucks(GameMode mode, RacePhase phase) => mode == GameMode.Monster && phase != RacePhase.Lobby;
+
+        /// <summary>
+        /// How a car at <paramref name="position"/> is drawn in <paramref name="phase"/> of a <paramref name="mode"/>
+        /// event: as a monster truck through Monster Jam (<see cref="AreTrucks"/>), as a boat wherever it is on the
+        /// water (<see cref="WaterRules.Contains"/>), in a race there or in the lobby after one, and otherwise as
+        /// itself.
+        /// </summary>
+        public static BodyStyle StyleAt(GameMode mode, RacePhase phase, Vec3 position) =>
+            AreTrucks(mode, phase) ? BodyStyle.MonsterTruck
+            : WaterRules.Contains(position) ? BodyStyle.Boat
+            : BodyStyle.Car;
 
         /// <summary>
         /// Whether the track's ramps and boost pads are out (design doc §13) in <paramref name="phase"/> of a

@@ -188,7 +188,7 @@ namespace CarRacer.Core.Art
             }
         }
 
-        private static ObjPart Part(ObjModel model, string material)
+        internal static ObjPart Part(ObjModel model, string material)
         {
             var part = new ObjPart { Name = material, Material = material };
             model.Parts.Add(part);
@@ -235,7 +235,7 @@ namespace CarRacer.Core.Art
         /// Adds a flat-shaded triangle facing away from <paramref name="inside"/>: its corners clockwise seen from
         /// outside, Unity's front face, which is the way the cross product of its first two edges points.
         /// </summary>
-        private static void AddTriangle(ObjPart part, Vec3 a, Vec3 b, Vec3 c, Vec3 inside)
+        internal static void AddTriangle(ObjPart part, Vec3 a, Vec3 b, Vec3 c, Vec3 inside)
         {
             var normal = Vec3.Cross(b - a, c - a);
             if (normal.LengthSquared < 1e-8f)

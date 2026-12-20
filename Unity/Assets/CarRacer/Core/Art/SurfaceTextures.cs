@@ -7,11 +7,12 @@ namespace CarRacer.Core.Art
     /// <summary>
     /// The tracks' and arenas' surface textures (design doc §13), drawn in code so no image files ship: asphalt with
     /// white edge lines, grass, the red and white painted blocks of the barrier walls (and space's bluer road and
-    /// violet and ice walls), the arenas' floors and their padded walls, and the marks tyres leave; a puff of a damaged
-    /// car's smoke or of an explosion's fire; a glow for sparks, flames and flashes; the scorch an explosion leaves;
-    /// and an oil slick and its sheen. Each is RGBA bytes, 4 a pixel with rows from the bottom up as Unity loads them;
-    /// each is the same every time, and each tiles without a seam but the wall panels, the skid mark, which repeats
-    /// only along its length, and the puff, glow, scorch and slick, which never repeat.
+    /// violet and ice walls, and the lake's water, buoy lines and floating booms), the arenas' floors and their padded
+    /// walls, and the marks tyres leave; a puff of a damaged car's smoke or of an explosion's fire; a glow for sparks,
+    /// flames and flashes; the scorch an explosion leaves; and an oil slick and its sheen. Each is RGBA bytes, 4 a
+    /// pixel with rows from the bottom up as Unity loads them; each is the same every time, and each tiles without a
+    /// seam but the wall panels, the skid mark, which repeats only along its length, and the puff, glow, scorch and
+    /// slick, which never repeat.
     /// </summary>
     public static class SurfaceTextures
     {
@@ -46,6 +47,7 @@ namespace CarRacer.Core.Art
         private const int SmokeSeed = 173;
         private const int ScorchSeed = 191;
         private const int OilSeed = 211;
+        private const int WaterSeed = 229;
 
         private static readonly Vec3 Lush = new Vec3(0.23f, 0.39f, 0.13f);
         private static readonly Vec3 Meadow = new Vec3(0.32f, 0.48f, 0.17f);
@@ -62,14 +64,25 @@ namespace CarRacer.Core.Art
         private static readonly Vec3 PaddingBlue = new Vec3(0.15f, 0.33f, 0.68f);
         private static readonly Vec3 Rubber = new Vec3(0.07f, 0.07f, 0.07f);
         private static readonly Vec3 SkyGlint = new Vec3(0.55f, 0.6f, 0.7f);
+        private static readonly Vec3 DeepWater = new Vec3(0.05f, 0.24f, 0.36f);
+        private static readonly Vec3 ShallowWater = new Vec3(0.1f, 0.4f, 0.5f);
+        private static readonly Vec3 Sparkle = new Vec3(0.8f, 0.92f, 0.97f);
+        private static readonly Vec3 BuoyOrange = new Vec3(0.95f, 0.42f, 0.08f);
+        private static readonly Vec3 Rope = new Vec3(0.85f, 0.78f, 0.45f);
 
         /// <summary>
         /// A square of asphalt as wide as the road: <c>RoadMeshBuilder</c> maps u across the road and v along it, a
         /// tile every road width. Fine grain over broader blotches, dustier near the edges where fewer tyres run, and a
-        /// worn white line near each edge; in space a bluer grey, and a glowing cyan line.
+        /// worn white line near each edge; in space a bluer grey, and a glowing cyan line. On the water the course is
+        /// the lake's own water (<see cref="Water"/>), with a line of orange floats on a rope near each edge.
         /// </summary>
         public static byte[] Asphalt(TrackSetting setting = TrackSetting.Earth)
         {
+            if (setting == TrackSetting.Water)
+            {
+                return Course();
+            }
+
             bool space = setting == TrackSetting.Space;
             const int size = AsphaltSize;
             var rgba = new byte[size * size * 4];
@@ -125,13 +138,35 @@ namespace CarRacer.Core.Art
         }
 
         /// <summary>
-        /// Two painted concrete blocks side by side, red then white (violet then ice in space), for the wall material
-        /// to repeat along the wall (u); v runs from the foot of the wall to its top. Weathering stains the paint, road
-        /// grime darkens the foot, and a dark joint separates the blocks.
+        /// The lake (design doc §13): deep and lighter blue-green swells some metres across, ripples running across
+        /// them, and the sun glinting off the ripples' crests.
+        /// </summary>
+        public static byte[] Water()
+        {
+            const int size = GrassSize;
+            var rgba = new byte[size * size * 4];
+            for (int y = 0; y < size; y++)
+            {
+                float v = (y + 0.5f) / size;
+                for (int x = 0; x < size; x++)
+                {
+                    Put(rgba, (y * size + x) * 4, WaterAt((x + 0.5f) / size, v));
+                }
+            }
+
+            return rgba;
+        }
+
+        /// <summary>
+        /// Two painted concrete blocks side by side, red then white (violet then ice in space, orange then white
+        /// floating booms on the water), for the wall material to repeat along the wall (u); v runs from the foot of
+        /// the wall to its top. Weathering stains the paint, road grime darkens the foot (the lake wets it), and a dark
+        /// joint separates the blocks.
         /// </summary>
         public static byte[] Barrier(TrackSetting setting = TrackSetting.Earth)
         {
             bool space = setting == TrackSetting.Space;
+            bool water = setting == TrackSetting.Water;
             const int width = BarrierWidth;
             const int height = BarrierHeight;
             var rgba = new byte[width * height * 4];
@@ -141,11 +176,13 @@ namespace CarRacer.Core.Art
                 for (int x = 0; x < width; x++)
                 {
                     float u = (x + 0.5f) / width;
-                    var colour = u < 0.5f ? (space ? BarrierViolet : BarrierRed) : (space ? BarrierIce : BarrierWhite);
+                    var colour = u < 0.5f
+                        ? (space ? BarrierViolet : water ? BuoyOrange : BarrierRed)
+                        : (space ? BarrierIce : BarrierWhite);
                     colour *= 0.8f + 0.12f * Fractal(u, v, 16, 4, 3, BarrierSeed) + 0.08f * Hash(x, y, width, height, BarrierSeed + 2);
 
                     float grime = (1f - SmoothStep(0f, 0.35f, v)) * (0.6f + 0.4f * Fractal(u, v, 16, 4, 2, BarrierSeed + 1));
-                    colour *= 1f - 0.45f * grime;
+                    colour = water ? Vec3.Lerp(colour, DeepWater, 0.6f * grime) : colour * (1f - 0.45f * grime);
 
                     // The joints at the ends of each block, two pixels wide.
                     float joint = Math.Min(Math.Abs(x + 0.5f - width / 2f), Math.Min(x + 0.5f, width - x - 0.5f));
@@ -159,6 +196,58 @@ namespace CarRacer.Core.Art
             }
 
             return rgba;
+        }
+
+        /// <summary>
+        /// The course on the water, as <see cref="Asphalt"/> maps it: the lake's water, and near each edge a rope with
+        /// an orange float on it every quarter of a road width.
+        /// </summary>
+        private static byte[] Course()
+        {
+            const int size = AsphaltSize;
+            const float line = (EdgeLineFrom + EdgeLineTo) / 2f;
+            const float radius = EdgeLineTo - EdgeLineFrom;
+            var rgba = new byte[size * size * 4];
+            for (int y = 0; y < size; y++)
+            {
+                float v = (y + 0.5f) / size;
+                for (int x = 0; x < size; x++)
+                {
+                    float u = (x + 0.5f) / size;
+                    float across = Math.Abs(Math.Min(u, 1f - u) - line);
+                    float along = Math.Abs(v * 4f - (float)Math.Floor(v * 4f) - 0.5f) / 4f;
+                    float buoy = (float)Math.Sqrt(across * across + along * along) / radius;
+                    var colour = WaterAt(u, v);
+                    if (across < 0.002f)
+                    {
+                        colour = Rope;
+                    }
+
+                    if (buoy < 1f)
+                    {
+                        // Lit from above: brightest on top, darker towards its waterline.
+                        colour = BuoyOrange * (1.1f - 0.35f * buoy);
+                    }
+
+                    Put(rgba, (y * size + x) * 4, colour);
+                }
+            }
+
+            return rgba;
+        }
+
+        /// <summary>
+        /// The colour of the water at <paramref name="u"/>, <paramref name="v"/> of a tile, which repeats.
+        /// </summary>
+        private static Vec3 WaterAt(float u, float v)
+        {
+            float swell = Fractal(u, v, 4, 4, 3, WaterSeed);
+            float ripples = Fractal(u, v, 12, 48, 2, WaterSeed + 1);
+            var colour = Vec3.Lerp(DeepWater, ShallowWater, SmoothStep(0.25f, 0.75f, swell));
+            colour *= 0.8f + 0.4f * ripples;
+            float flecks = SmoothStep(0.68f, 0.8f, Fractal(u, v, 24, 96, 2, WaterSeed + 2));
+            float glint = flecks * SmoothStep(0.5f, 0.7f, ripples);
+            return Vec3.Lerp(colour, Sparkle, 0.8f * glint);
         }
 
         /// <summary>

@@ -157,20 +157,26 @@ namespace CarRacer.Core.Tests
         [MemberData(nameof(Vehicles))]
         public void EveryFaceFacesOutwardAsTheFilesDo(string name)
         {
+            // Its wheels are a part of their own, which a boat leaves off.
             var model = SillyVehicles.All.Single(v => v.Name == name).Build();
-            var part = Assert.Single(model.Parts);
-            Assert.Equal(part.Positions.Count, part.Normals.Count);
-            Assert.Equal(part.Positions.Count, part.Uvs.Count);
-            Assert.Equal(0, part.Triangles.Count % 3);
-            for (int i = 0; i < part.Triangles.Count; i += 3)
+            Assert.Equal(new[] { "body", "wheels" }, model.Parts.Select(p => p.Name));
+            foreach (var part in model.Parts)
             {
-                var a = part.Positions[part.Triangles[i]];
-                var b = part.Positions[part.Triangles[i + 1]];
-                var c = part.Positions[part.Triangles[i + 2]];
+                Assert.Equal(part.Positions.Count, part.Normals.Count);
+                Assert.Equal(part.Positions.Count, part.Uvs.Count);
+                Assert.Equal(0, part.Triangles.Count % 3);
+                for (int i = 0; i < part.Triangles.Count; i += 3)
+                {
+                    var a = part.Positions[part.Triangles[i]];
+                    var b = part.Positions[part.Triangles[i + 1]];
+                    var c = part.Positions[part.Triangles[i + 2]];
 
-                // Clockwise seen from outside, as ObjModelTests.RewindsTrianglesSoTheyStillFaceOutward has it.
-                var facing = Vec3.Cross(b - a, c - a);
-                Assert.True(Vec3.Dot(facing, part.Normals[part.Triangles[i]]) > 0f, $"triangle {i / 3} of {name}");
+                    // Clockwise seen from outside, as ObjModelTests.RewindsTrianglesSoTheyStillFaceOutward has it.
+                    var facing = Vec3.Cross(b - a, c - a);
+                    Assert.True(
+                        Vec3.Dot(facing, part.Normals[part.Triangles[i]]) > 0f,
+                        $"triangle {i / 3} of {name}'s {part.Name}");
+                }
             }
         }
 

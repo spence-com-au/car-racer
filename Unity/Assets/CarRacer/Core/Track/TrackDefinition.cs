@@ -36,6 +36,9 @@ namespace CarRacer.Core.Track
 
         /// <summary>Out among the stars, where a car in the air floats (<see cref="SpaceRules"/>).</summary>
         Space,
+
+        /// <summary>On a lake, where every car is a boat (<see cref="WaterRules"/>).</summary>
+        Water,
     }
 
     /// <summary>

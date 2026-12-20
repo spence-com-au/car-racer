@@ -1,4 +1,3 @@
-using System;
 using CarRacer.Core.Driving;
 using CarRacer.Core.Numerics;
 using CarRacer.Core.Physics;
@@ -17,20 +16,18 @@ namespace CarRacer.Core.Art
     /// </summary>
     public static class SillyVehicles
     {
-        private const int CylinderSides = 12;
-
         // The paint strip the garage's race car uses, recoloured to each player's colour; and flat cells of the
         // palette.
         private static readonly UvRect Paint = UvRect.Cells(CarModels.PaletteCells, 13, 4, 1, 4);
-        private static readonly Vec2 PaintLight = Cell(13, 4);
-        private static readonly Vec2 PaintDark = Cell(13, 6);
-        private static readonly Vec2 Glass = Cell(0, 0);
-        private static readonly Vec2 Seat = Cell(2, 4);
-        private static readonly Vec2 Tyre = Cell(2, 8);
-        private static readonly Vec2 Steel = Cell(8, 8);
-        private static readonly Vec2 Chrome = Cell(10, 8);
-        private static readonly Vec2 White = Cell(12, 8);
-        private static readonly Vec2 Red = Cell(4, 12);
+        private static readonly Vec2 PaintLight = Blocks.Cell(13, 4);
+        private static readonly Vec2 PaintDark = Blocks.Cell(13, 6);
+        private static readonly Vec2 Glass = Blocks.Cell(0, 0);
+        private static readonly Vec2 Seat = Blocks.Cell(2, 4);
+        private static readonly Vec2 Tyre = Blocks.Cell(2, 8);
+        private static readonly Vec2 Steel = Blocks.Cell(8, 8);
+        private static readonly Vec2 Chrome = Blocks.Cell(10, 8);
+        private static readonly Vec2 White = Blocks.Cell(12, 8);
+        private static readonly Vec2 Red = Blocks.Cell(4, 12);
 
         public static readonly CarModel GolfBuggy = new CarModel(
             "golf-buggy", Paint, 1f, new CarStats(topSpeed: 1, steering: 5, acceleration: 3), "Golf buggy",
@@ -81,7 +78,8 @@ namespace CarRacer.Core.Art
                 model.Box(new Vec3(post - 0.03f, 0.65f, -0.8f), new Vec3(post + 0.03f, 1.48f, -0.74f), White);
                 foreach (float z in new[] { -0.75f, 0.75f })
                 {
-                    model.Cylinder(new Vec3(side * 0.5f, 0.28f, z), new Vec3(side * 0.7f, 0.28f, z), 0.28f, Tyre);
+                    model.Cylinder(
+                        new Vec3(side * 0.5f, 0.28f, z), new Vec3(side * 0.7f, 0.28f, z), 0.28f, Tyre, wheel: true);
                 }
             }
 
@@ -103,10 +101,11 @@ namespace CarRacer.Core.Art
             var model = new Blocks();
             foreach (float side in new[] { -1f, 1f })
             {
-                model.Box(new Vec3(side * 0.55f, 0f, -1.45f), new Vec3(side * 0.85f, 0.5f, 1.45f), Tyre);
+                model.Box(new Vec3(side * 0.55f, 0f, -1.45f), new Vec3(side * 0.85f, 0.5f, 1.45f), Tyre, wheel: true);
                 foreach (float z in new[] { -1.05f, -0.35f, 0.35f, 1.05f })
                 {
-                    model.Cylinder(new Vec3(side * 0.85f, 0.26f, z), new Vec3(side * 0.9f, 0.26f, z), 0.2f, Steel);
+                    model.Cylinder(
+                        new Vec3(side * 0.85f, 0.26f, z), new Vec3(side * 0.9f, 0.26f, z), 0.2f, Steel, wheel: true);
                 }
             }
 
@@ -144,8 +143,8 @@ namespace CarRacer.Core.Art
             model.Box(new Vec3(-0.69f, 0.85f, -2.65f), new Vec3(0.69f, 1.0f, 0.35f), PaintDark);
             foreach (float z in new[] { 2.0f, 0.1f, -0.55f, -1.8f, -2.35f })
             {
-                model.Cylinder(new Vec3(-0.72f, 0.3f, z), new Vec3(-0.5f, 0.3f, z), 0.3f, Tyre);
-                model.Cylinder(new Vec3(0.5f, 0.3f, z), new Vec3(0.72f, 0.3f, z), 0.3f, Tyre);
+                model.Cylinder(new Vec3(-0.72f, 0.3f, z), new Vec3(-0.5f, 0.3f, z), 0.3f, Tyre, wheel: true);
+                model.Cylinder(new Vec3(0.5f, 0.3f, z), new Vec3(0.72f, 0.3f, z), 0.3f, Tyre, wheel: true);
             }
 
             return model.Finish();
@@ -164,7 +163,8 @@ namespace CarRacer.Core.Art
             {
                 foreach (float z in new[] { -0.8f, 0.8f })
                 {
-                    model.Cylinder(new Vec3(side * 0.5f, 0.2f, z), new Vec3(side * 0.68f, 0.2f, z), 0.2f, Tyre);
+                    model.Cylinder(
+                        new Vec3(side * 0.5f, 0.2f, z), new Vec3(side * 0.68f, 0.2f, z), 0.2f, Tyre, wheel: true);
                 }
             }
 
@@ -211,107 +211,14 @@ namespace CarRacer.Core.Art
                 model.Box(new Vec3(side * 0.42f, 0.5f, 2.5f), new Vec3(side * 0.66f, 0.62f, 2.53f), White);
                 foreach (float z in new[] { -1.55f, 1.3f })
                 {
-                    model.Cylinder(new Vec3(side * 0.6f, 0.32f, z), new Vec3(side * 0.82f, 0.32f, z), 0.32f, Tyre);
+                    model.Cylinder(
+                        new Vec3(side * 0.6f, 0.32f, z), new Vec3(side * 0.82f, 0.32f, z), 0.32f, Tyre, wheel: true);
                 }
             }
 
             model.Box(new Vec3(-0.78f, 0.25f, 2.5f), new Vec3(0.78f, 0.4f, 2.58f), Chrome);
             model.Box(new Vec3(-0.78f, 0.25f, -2.58f), new Vec3(0.78f, 0.4f, -2.5f), Chrome);
             return model.Finish();
-        }
-
-        /// <summary>
-        /// The middle of a palette cell, counted from the top-left as <see cref="UvRect.Cells"/> counts them.
-        /// </summary>
-        private static Vec2 Cell(int column, int row) =>
-            new Vec2((column + 0.5f) / CarModels.PaletteCells, 1f - (row + 0.5f) / CarModels.PaletteCells);
-
-        /// <summary>
-        /// A model made of boxes and cylinders in one part, each face flat-shaded in one palette cell and wound
-        /// clockwise seen from outside, as <see cref="ObjModel"/> leaves a file's.
-        /// </summary>
-        private sealed class Blocks
-        {
-            private readonly ObjPart _part = new ObjPart { Name = "body" };
-
-            /// <summary>
-            /// A box between opposite corners <paramref name="a"/> and <paramref name="b"/>, its top in
-            /// <paramref name="top"/> if given.
-            /// </summary>
-            public void Box(Vec3 a, Vec3 b, Vec2 sides, Vec2? top = null)
-            {
-                var min = new Vec3(Math.Min(a.X, b.X), Math.Min(a.Y, b.Y), Math.Min(a.Z, b.Z));
-                var max = new Vec3(Math.Max(a.X, b.X), Math.Max(a.Y, b.Y), Math.Max(a.Z, b.Z));
-                Vec3 Corner(int x, int y, int z) =>
-                    new Vec3(x == 0 ? min.X : max.X, y == 0 ? min.Y : max.Y, z == 0 ? min.Z : max.Z);
-
-                Quad(Corner(0, 1, 0), Corner(1, 1, 0), Corner(1, 1, 1), Corner(0, 1, 1), Vec3.Up, top ?? sides);
-                Quad(Corner(0, 0, 0), Corner(1, 0, 0), Corner(1, 0, 1), Corner(0, 0, 1), -Vec3.Up, sides);
-                Quad(Corner(1, 0, 0), Corner(1, 1, 0), Corner(1, 1, 1), Corner(1, 0, 1), Vec3.Right, sides);
-                Quad(Corner(0, 0, 0), Corner(0, 1, 0), Corner(0, 1, 1), Corner(0, 0, 1), -Vec3.Right, sides);
-                Quad(Corner(0, 0, 1), Corner(1, 0, 1), Corner(1, 1, 1), Corner(0, 1, 1), Vec3.Forward, sides);
-                Quad(Corner(0, 0, 0), Corner(1, 0, 0), Corner(1, 1, 0), Corner(0, 1, 0), -Vec3.Forward, sides);
-            }
-
-            /// <summary>
-            /// A closed cylinder of <paramref name="radius"/> from <paramref name="from"/> to <paramref name="to"/>. A
-            /// level one, like a wheel, has a corner straight down, so a wheel at its radius's height touches the
-            /// ground.
-            /// </summary>
-            public void Cylinder(Vec3 from, Vec3 to, float radius, Vec2 cell)
-            {
-                var axis = (to - from).Normalized;
-                var across = Vec3.Cross(axis, Math.Abs(axis.Y) < 0.9f ? Vec3.Up : Vec3.Right).Normalized;
-                var other = Vec3.Cross(axis, across);
-                var ring = new Vec3[CylinderSides];
-                for (int i = 0; i < CylinderSides; i++)
-                {
-                    float angle = 2f * MathF.PI * i / CylinderSides;
-                    ring[i] = (across * MathF.Cos(angle) + other * MathF.Sin(angle)) * radius;
-                }
-
-                for (int i = 0; i < CylinderSides; i++)
-                {
-                    var a = ring[i];
-                    var b = ring[(i + 1) % CylinderSides];
-                    Quad(from + a, from + b, to + b, to + a, (a + b).Normalized, cell);
-                    Triangle(from, from + a, from + b, -axis, cell);
-                    Triangle(to, to + a, to + b, axis, cell);
-                }
-            }
-
-            public ObjModel Finish()
-            {
-                var model = new ObjModel();
-                model.Parts.Add(_part);
-                (model.Min, model.Max) = ObjModel.BoundsOf(_part.Positions);
-                return model;
-            }
-
-            private void Quad(Vec3 a, Vec3 b, Vec3 c, Vec3 d, Vec3 outward, Vec2 cell)
-            {
-                Triangle(a, b, c, outward, cell);
-                Triangle(a, c, d, outward, cell);
-            }
-
-            /// <summary>
-            /// One flat triangle facing <paramref name="outward"/>, whichever way round its corners come.
-            /// </summary>
-            private void Triangle(Vec3 a, Vec3 b, Vec3 c, Vec3 outward, Vec2 cell)
-            {
-                if (Vec3.Dot(Vec3.Cross(b - a, c - a), outward) < 0f)
-                {
-                    (b, c) = (c, b);
-                }
-
-                foreach (var corner in new[] { a, b, c })
-                {
-                    _part.Triangles.Add(_part.Positions.Count);
-                    _part.Positions.Add(corner);
-                    _part.Normals.Add(outward);
-                    _part.Uvs.Add(cell);
-                }
-            }
         }
     }
 }
