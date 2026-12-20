@@ -507,7 +507,7 @@ namespace CarRacer.Core.Tests
             Assert.Equal(ItemKind.Shockwave, hit.Item);
             Assert.Equal(_host.HostPlayerId, hit.AttackerId);
             Assert.True(hit.Impulse.X > 0f, "pushed away from the user");
-            Assert.Equal(ItemEffects.HitPop, hit.Impulse.Y, 3);
+            Assert.Equal(ItemEffects.ShockwaveImpulse(user, _cars[GuestId]), hit.Impulse);
             Assert.Empty(_hostHits); // never the user
         }
 

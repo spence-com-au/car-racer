@@ -361,6 +361,41 @@ namespace CarRacer.Core.Tests
         }
 
         [Fact]
+        public void OilSendsTheCarSkatingOnTheWayItWasGoingAndSlewingRoundUntilItsTyresBiteAgain()
+        {
+            var s = new CarState { Velocity = new Vec3(0f, 0f, 20f), BoostSpeed = 8f, BoostSecondsLeft = 1f, Drifting = true, DriftDirection = 1, DriftSeconds = 2f };
+            s = CarModel.Slip(s, Tuning, 1);
+            Assert.True(s.Slipping);
+            Assert.False(s.Drifting);
+            Assert.Equal(0f, s.BoostSecondsLeft);
+
+            // Braking hard all the way, it skates on the way it was going, slewing round to the right as it goes, where
+            // on good tyres it would have stopped and be backing away.
+            var braking = new CarInput(0f, -1f);
+            Assert.True(Run(Moving(20f), braking, Tuning.SlipSeconds - 0.1f).Velocity.Z < 0f);
+            s = Run(s, braking, Tuning.SlipSeconds - 0.1f);
+            Assert.True(s.Slipping);
+            Assert.True(s.Velocity.Z > 10f, $"skated on at {s.Velocity}");
+            Assert.True(MathF.Abs(s.Velocity.X) < 0.2f * s.Velocity.Z, $"the way it was going: {s.Velocity}");
+            Assert.True(Angles.WrapSigned(s.Heading) > 0.5f, $"slewed round to the right, to {s.Heading}");
+
+            // Then its tyres bite: its slide is soon gripped away, and it goes where it points.
+            s = Run(s, default, 0.6f);
+            Assert.False(s.Slipping);
+            float sideways = Vec3.Dot(s.Velocity, new Vec3(s.Forward.Z, 0f, -s.Forward.X));
+            Assert.True(MathF.Abs(sideways) < 0.1f * s.Velocity.Length, $"gripping again at {s.Velocity}");
+        }
+
+        [Fact]
+        public void OilSlewsTheCarToTheSideItIsGiven()
+        {
+            var left = Run(CarModel.Slip(Moving(20f), Tuning, -1), default, Tuning.SlipSeconds);
+            var right = Run(CarModel.Slip(Moving(20f), Tuning, 1), default, Tuning.SlipSeconds);
+            Assert.True(Angles.WrapSigned(left.Heading) < -0.5f);
+            Assert.Equal(-Angles.WrapSigned(left.Heading), Angles.WrapSigned(right.Heading), 4);
+        }
+
+        [Fact]
         public void SteeringAgainstAFlatTyreHoldsTheLine()
         {
             var s = CarModel.PopTyre(Moving(15f), Tuning, 1);

@@ -299,9 +299,19 @@ namespace CarRacer.Core.Tests
         {
             var shield = new Shield();
             shield.Raise();
-            var hit = new HitMessage { Item = ItemKind.OilSlick };
+            var hit = new HitMessage { Item = ItemKind.Missile };
             Assert.Equal(ItemHitOutcome.Blocked, ItemHitResponse.Resolve(hit, shield, inPits: false));
             Assert.Equal(ItemHitOutcome.SpinOut, ItemHitResponse.Resolve(hit, shield, inPits: false));
+        }
+
+        [Fact]
+        public void OilMakesTheTyresSlipRatherThanSpinTheCarOutUnlessAShieldBlocksIt()
+        {
+            var shield = new Shield();
+            shield.Raise();
+            var hit = new HitMessage { Item = ItemKind.OilSlick };
+            Assert.Equal(ItemHitOutcome.Blocked, ItemHitResponse.Resolve(hit, shield, inPits: false));
+            Assert.Equal(ItemHitOutcome.Slip, ItemHitResponse.Resolve(hit, shield, inPits: false));
         }
 
         [Fact]
@@ -340,15 +350,24 @@ namespace CarRacer.Core.Tests
         }
 
         [Fact]
-        public void AShockwavePushesStraightAwayWithAPop()
+        public void AShockwavePushesStraightAwayAndThrowsUpHardestNearTheUser()
         {
-            var impulse = ItemEffects.ShockwaveImpulse(new Vec3(0f, 0f, 0f), new Vec3(3f, 5f, 4f));
-            Assert.Equal(ItemEffects.ShockwavePush * 0.6f, impulse.X, 3);
-            Assert.Equal(ItemEffects.ShockwavePush * 0.8f, impulse.Z, 3);
-            Assert.Equal(ItemEffects.HitPop, impulse.Y, 3);
+            // At its reach: the edge share of the push straight away, and just the pop.
+            var edge = ItemEffects.ShockwaveImpulse(Vec3.Zero, new Vec3(0.6f, 5f, 0.8f) * ItemEffects.ShockwaveRadius);
+            float edgePush = ItemEffects.ShockwavePush * ItemEffects.BlastEdgeShare;
+            Assert.Equal(edgePush * 0.6f, edge.X, 3);
+            Assert.Equal(edgePush * 0.8f, edge.Z, 3);
+            Assert.Equal(ItemEffects.HitPop, edge.Y, 3);
 
-            // A car right on top of the user still gets pushed somewhere.
-            Assert.Equal(ItemEffects.ShockwavePush, ItemEffects.ShockwaveImpulse(Vec3.Zero, Vec3.Zero).Flattened.Length, 3);
+            // Half way out: half way between the edge's push and throw and the full ones.
+            var half = ItemEffects.ShockwaveImpulse(Vec3.Zero, new Vec3(ItemEffects.ShockwaveRadius / 2f, 0f, 0f));
+            Assert.Equal((edgePush + ItemEffects.ShockwavePush) / 2f, half.X, 3);
+            Assert.Equal(ItemEffects.HitPop + ItemEffects.BlastThrow / 2f, half.Y, 3);
+
+            // A car right on top of the user still gets pushed somewhere, as hard as any and thrown up highest.
+            var under = ItemEffects.ShockwaveImpulse(Vec3.Zero, Vec3.Zero);
+            Assert.Equal(ItemEffects.ShockwavePush, under.Flattened.Length, 3);
+            Assert.Equal(ItemEffects.HitPop + ItemEffects.BlastThrow, under.Y, 3);
         }
 
         [Fact]
@@ -512,10 +531,14 @@ namespace CarRacer.Core.Tests
             var m = ProjectileRules.LaunchMissile(Used(ItemKind.Missile, MathF.PI / 2f), 1, 0);
             var push = ProjectileRules.MissileImpulse(m);
             Assert.Equal(ProjectileRules.MissilePush, push.X, 3);
-            Assert.Equal(ItemEffects.HitPop, push.Y, 3);
+            Assert.Equal(ItemEffects.HitPop + ItemEffects.BlastThrow, push.Y, 3);
 
-            var blast = ProjectileRules.BlastImpulse(Vec3.Zero, new Vec3(0f, 0f, -2f));
-            Assert.Equal(-ProjectileRules.BombPush, blast.Z, 3);
+            // A Bomb's blast falls off with distance, out to the edge share at its reach.
+            var half = ProjectileRules.BlastImpulse(Vec3.Zero, new Vec3(0f, 0f, -ProjectileRules.BombBlastRadius / 2f));
+            var far = ProjectileRules.BlastImpulse(Vec3.Zero, new Vec3(0f, 0f, -ProjectileRules.BombBlastRadius));
+            Assert.Equal(-ProjectileRules.BombPush * (1f + ItemEffects.BlastEdgeShare) / 2f, half.Z, 3);
+            Assert.Equal(-ProjectileRules.BombPush * ItemEffects.BlastEdgeShare, far.Z, 3);
+            Assert.True(half.Y > far.Y);
         }
     }
 }

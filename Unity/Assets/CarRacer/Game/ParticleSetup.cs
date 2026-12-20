@@ -1,3 +1,4 @@
+using CarRacer.Game.Arenas;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -95,6 +96,43 @@ namespace CarRacer.Game
             }
 
             return alphas;
+        }
+
+        /// <summary>
+        /// A jet of flame from a new emitter under <paramref name="parent"/>, blowing out along the emitter's +Z: a
+        /// flickering stream of <paramref name="perSecond"/> glowing puffs a second, each about
+        /// <paramref name="size"/> across, that shoots a metre out and shrinks as it cools through
+        /// <paramref name="colours"/>. The puffs move in the emitter's own space, so the flame stays on its nozzle
+        /// however fast that goes, as a jet's does.
+        /// </summary>
+        public static ParticleSystem Jet(
+            Transform parent, string name, float size, float perSecond, GradientColorKey[] colours)
+        {
+            var emitter = new GameObject(name);
+            emitter.transform.SetParent(parent, false);
+            var jet = emitter.AddComponent<ParticleSystem>();
+            var main = jet.main;
+            main.loop = true;
+            main.maxParticles = 40;
+            main.simulationSpace = ParticleSystemSimulationSpace.Local;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.06f, 0.12f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(8f, 12f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.8f * size, 1.2f * size);
+
+            var emission = jet.emission;
+            emission.rateOverTime = perSecond;
+
+            var shape = jet.shape;
+            shape.shapeType = ParticleSystemShapeType.Cone;
+            shape.angle = 4f;
+            shape.radius = 0.05f;
+
+            var shrink = jet.sizeOverLifetime;
+            shrink.enabled = true;
+            shrink.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 1f, 1f, 0.3f));
+            Fade(jet, colours, Alphas((1f, 0f), (0f, 1f)));
+            Draw(jet, Surfaces.Glow(), 0.4f).sortingOrder = 2;
+            return jet;
         }
 
         /// <summary>

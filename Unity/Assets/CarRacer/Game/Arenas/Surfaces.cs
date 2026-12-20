@@ -7,9 +7,10 @@ namespace CarRacer.Game.Arenas
     /// <summary>
     /// The tracks' and arenas' textured surfaces (design doc §13), drawn by <see cref="SurfaceTextures"/>: asphalt, the
     /// painted barrier walls, grass, the arenas' clay, concrete and dirt floors and padded walls, and the marks tyres
-    /// and explosions leave on them all; and the puffs of smoke and fire and the glow of sparks and flames that cars
-    /// and items give off. Each texture is made once, mipmapped and filtered at grazing angles so it stays smooth into
-    /// the distance, and each material scales its texture to the size it should be in metres.
+    /// and explosions leave on them all and the oil spilt on them; and the puffs of smoke and fire and the glow of
+    /// sparks, flames and lightning that cars and items give off. Each texture is made once, mipmapped and filtered at
+    /// grazing angles so it stays smooth into the distance, and each material scales its texture to the size it should
+    /// be in metres.
     /// </summary>
     public static class Surfaces
     {
@@ -27,6 +28,10 @@ namespace CarRacer.Game.Arenas
         private static Material _firePuff;
         private static Material _glow;
         private static Material _scorch;
+        private static Material _oil;
+        private static Material _oilSheen;
+        private static Material _bolt;
+        private static Material _shield;
         private static Texture2D _puff;
         private static Texture2D _grass;
         private static Texture2D _clay;
@@ -159,6 +164,69 @@ namespace CarRacer.Game.Arenas
             }
 
             return _scorch;
+        }
+
+        /// <summary>A puddle of spilt oil, darkening the ground under it.</summary>
+        public static Material Oil()
+        {
+            if (_oil == null)
+            {
+                const int size = SurfaceTextures.OilSize;
+                _oil = SimpleMaterials.Darkening(Make("Oil slick", SurfaceTextures.OilSlick(), size, size));
+            }
+
+            return _oil;
+        }
+
+        /// <summary>The sky's glint and the rainbow on <see cref="Oil"/>'s puddle, added over it.</summary>
+        public static Material OilSheen()
+        {
+            if (_oilSheen == null)
+            {
+                const int size = SurfaceTextures.OilSize;
+                _oilSheen = SimpleMaterials.Glowing(Make("Oil sheen", SurfaceTextures.OilSheen(), size, size));
+            }
+
+            return _oilSheen;
+        }
+
+        /// <summary>
+        /// A lightning bolt's glow, for a line drawn along the bolt and tinted by its colour: <see cref="Glow"/>'s
+        /// texture read only across its middle, so it is bright along the line and fades out to either side, all the
+        /// way along.
+        /// </summary>
+        public static Material Bolt()
+        {
+            if (_bolt == null)
+            {
+                _bolt = new Material(Glow())
+                {
+                    name = "Bolt",
+                    mainTextureScale = new Vector2(0f, 1f),
+                    mainTextureOffset = new Vector2(0.5f, 0f),
+                };
+            }
+
+            return _bolt;
+        }
+
+        /// <summary>
+        /// A Shield's bubble, glowing by each vertex's colour: <see cref="Glow"/>'s texture read only at its middle, so
+        /// it is the same everywhere.
+        /// </summary>
+        public static Material Shield()
+        {
+            if (_shield == null)
+            {
+                _shield = new Material(Glow())
+                {
+                    name = "Shield",
+                    mainTextureScale = Vector2.zero,
+                    mainTextureOffset = new Vector2(0.5f, 0.5f),
+                };
+            }
+
+            return _shield;
         }
 
         private static Texture2D Puff()
