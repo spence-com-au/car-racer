@@ -9,9 +9,9 @@ description: >-
 
 Releases come from the `Release` workflow (`.github/workflows/release.yaml`; background in `docs/ci-setup.md` §4). You
 start it by hand on `master` with a version. It tags the tip of `master`, or an earlier commit on it, builds the
-release-signed APK and the Linux server, uploads them to a **draft** release, pushes the Docker image and then publishes
-the release. The repository's releases are **immutable**: once published, a release can't take assets and its version
-can't be reused.
+release-signed APK and the Linux server side by side, uploads them to a **draft** release, pushes the Docker image and
+then publishes the release, moving the image's `:latest` with it. The repository's releases are **immutable**: once
+published, a release can't take assets and its version can't be reused.
 
 ## 1. Pick the version
 
@@ -67,9 +67,9 @@ an older one.
 
 ## 4. Follow it through
 
-A healthy run takes about 30–40 minutes: `check` → `android` (~20 min) → `linux-server` → `publish`. Don't poll in a
-tight loop: run `gh run watch <run-id> --exit-status --interval 60 --compact` in the background, which returns when the
-run finishes, non-zero if it failed.
+A healthy run takes about 15–20 minutes: `check`, then `android` (~15 min) beside `linux-server` (~5 min), then
+`publish`. Don't poll in a tight loop: run `gh run watch <run-id> --exit-status --interval 60 --compact` in the
+background, which returns when the run finishes, non-zero if it failed.
 
 - **Success:** the release page `https://github.com/spence-com-au/car-racer/releases/tag/<version>` lists `CarRacer.apk`
   and `CarRacer-server-<version>-linux-x86_64.tar.gz`, and it is marked Latest. Tell the user it's out.

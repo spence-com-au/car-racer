@@ -96,10 +96,10 @@ and its tag must be on a commit `master` has, or the workflow stops before build
 before releasing its version again.
 
 Don't create the release on the Releases page. The repository's releases are immutable, so assets can only be attached
-while a release is a draft: the workflow uploads the APK and the server tarball to a draft and publishes it once both
-are up. A release published by hand already exists when its tag fires the workflow, so the workflow stops early; that
-version can't take assets, so release the next one. A failed run leaves a draft behind, which a re-run fills in and
-publishes.
+while a release is a draft: the workflow drafts the release, builds the APK and the server side by side, uploads them to
+the draft and publishes it once both are up. A release published by hand already exists when its tag fires the workflow,
+so the workflow stops early; that version can't take assets, so release the next one. A failed run leaves a draft
+behind, which a re-run fills in and publishes.
 
 The tag becomes the app version (`0.1.0`), and the Android version code is derived from it. The APK is published as
 `CarRacer.apk` on the repository's Releases page, so
@@ -108,9 +108,9 @@ Friends can install it from there, or get updates automatically through Obtainiu
 [the README](../README.md#installing) describes.
 
 The same release carries the Linux server as `CarRacer-server-v0.1.0-linux-x86_64.tar.gz`, and the image
-`ghcr.io/spence-com-au/car-racer:v0.1.0` (and `:latest`) goes to GitHub's container registry using the workflow's own
-token. The first time, the package is private: make it public under **GitHub → the spence-com-au organisation → Packages
-→ car-racer → Package settings** so servers can pull it without logging in.
+`ghcr.io/spence-com-au/car-racer:v0.1.0` goes to GitHub's container registry using the workflow's own token, becoming
+`:latest` as the release publishes. The first time, the package is private: make it public under **GitHub → the
+spence-com-au organisation → Packages → car-racer → Package settings** so servers can pull it without logging in.
 
 ## 5. First-time Unity editor setup (local)
 

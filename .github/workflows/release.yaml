@@ -82,15 +82,12 @@ jobs:
           androidKeyaliasName: '${{ secrets.ANDROID_KEYALIAS_NAME }}'
           androidKeyaliasPass: '${{ secrets.ANDROID_KEYALIAS_PASS }}'
 
-      # Unversioned, so `releases/latest/download/CarRacer.apk` always points at the newest build. A draft: the
-      # repository's releases are immutable, so nothing can be attached once it is published. The `publish` job
-      # publishes it after every asset is up.
-      - uses: 'softprops/action-gh-release@v2.6.2'
-        with:
-          tag_name: '${{ env.TAG }}'
-          files: 'build/Android/CarRacer.apk'
-          generate_release_notes: true
-          draft: true
+      # Unversioned, so `releases/latest/download/CarRacer.apk` always points at the newest build. `--clobber` replaces
+      # the one a failed run left on the draft.
+      - name: 'Upload the APK'
+        env:
+          GH_TOKEN: '${{ github.token }}'
+        run: 'gh release upload "${TAG}" build/Android/CarRacer.apk --repo "${GITHUB_REPOSITORY}" --clobber'
 
   # A release made on the Releases page is already published (and so immutable) when its tag fires this workflow, and
   # the assets could never be attached. Fail before the long build.
@@ -171,13 +168,24 @@ jobs:
             exit 1
           fi
 
+      # The build jobs run side by side and both upload to this draft, so it is made here, once: GitHub takes any
+      # number of drafts for one tag, so two jobs each creating it would split the assets between two. A re-run reuses
+      # the draft a failed run left. A draft, because the repository's releases are immutable, so nothing can be
+      # attached once it is published; the `publish` job publishes it after every asset is up.
+      - name: 'Draft the release'
+        env:
+          GH_TOKEN: '${{ github.token }}'
+        run: |
+          if ! gh release view "${TAG}" --repo "${GITHUB_REPOSITORY}" > /dev/null 2>&1; then
+            gh release create "${TAG}" --repo "${GITHUB_REPOSITORY}" --title "${TAG}" \
+              --draft --verify-tag --generate-notes
+          fi
+
   linux-server:
     name: 'Linux Server Tarball and Docker Image'
+    needs: 'check'
     runs-on: 'ubuntu-latest'
     timeout-minutes: 60
-
-    # After the APK job, which creates the release, so the two don't race to create it.
-    needs: 'android'
 
     steps:
       - uses: 'actions/checkout@v4.4.0'
@@ -216,11 +224,12 @@ jobs:
           sudo chown -R "$(id -u):$(id -g)" build
           server/package.sh "CarRacer-server-${TAG}-linux-x86_64.tar.gz"
 
-      - uses: 'softprops/action-gh-release@v2.6.2'
-        with:
-          tag_name: '${{ env.TAG }}'
-          files: 'CarRacer-server-${{ env.TAG }}-linux-x86_64.tar.gz'
-          draft: true
+      - name: 'Upload the server'
+        env:
+          GH_TOKEN: '${{ github.token }}'
+        run: |
+          gh release upload "${TAG}" "CarRacer-server-${TAG}-linux-x86_64.tar.gz" \
+            --repo "${GITHUB_REPOSITORY}" --clobber
 
       - uses: 'docker/login-action@v3.7.0'
         with:
@@ -232,14 +241,14 @@ jobs:
         id: 'image'
         run: 'echo "name=ghcr.io/${GITHUB_REPOSITORY,,}" >> "${GITHUB_OUTPUT}"'
 
+      # Only the version's tag: the `publish` job moves `:latest`, so an APK build that fails beside this one can't
+      # leave `:latest` on a version that never published.
       - uses: 'docker/build-push-action@v6.19.2'
         with:
           context: 'build/StandaloneLinux64'
           file: 'build/StandaloneLinux64/Dockerfile'
           push: true
-          tags: |
-            ${{ steps.image.outputs.name }}:${{ env.TAG }}
-            ${{ steps.image.outputs.name }}:latest
+          tags: '${{ steps.image.outputs.name }}:${{ env.TAG }}'
           # The version replaces the `ubuntu` base image's own (`22.04`), which the image would otherwise inherit.
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
@@ -251,6 +260,19 @@ jobs:
     needs: ['android', 'linux-server']
     runs-on: 'ubuntu-latest'
     steps:
+      - uses: 'docker/login-action@v3.7.0'
+        with:
+          registry: 'ghcr.io'
+          username: '${{ github.actor }}'
+          password: '${{ secrets.GITHUB_TOKEN }}'
+
+      # Points `:latest` at the image `linux-server` pushed, copying its manifest so both tags share one digest. Before
+      # publishing, so a failure here leaves a draft that a re-run can finish.
+      - name: 'Tag the image latest'
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          docker buildx imagetools create --prefer-index=false --tag "${image}:latest" "${image}:${TAG}"
+
       - name: 'Publish'
         env:
           GH_TOKEN: '${{ github.token }}'
