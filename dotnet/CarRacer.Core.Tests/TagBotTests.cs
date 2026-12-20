@@ -1,0 +1,335 @@
+using System;
+using System.Linq;
+using CarRacer.Core.Arena;
+using CarRacer.Core.Bots;
+using CarRacer.Core.Driving;
+using CarRacer.Core.Numerics;
+using Xunit;
+
+namespace CarRacer.Core.Tests
+{
+    public class CityRoutesTests
+    {
+        private static Vec3 At(float x, float z) => CityLayout.Centre + new Vec3(x, 0f, z);
+
+        [Fact]
+        public void RoutesFollowTheRoadsAndNeverBeatTheCrowFlies()
+        {
+            var nodes = CityLayout.Nodes;
+            for (int a = 0; a < nodes.Count; a++)
+            {
+                for (int b = 0; b < nodes.Count; b++)
+                {
+                    float between = CityRoutes.Between(a, b);
+                    Assert.Equal(between, CityRoutes.Between(b, a), 3);
+                    Assert.True(between >= Vec3.Distance(nodes[a], nodes[b]) - 1e-3f);
+
+                    float walked = 0f;
+                    int at = a;
+                    for (int steps = 0; at != b; steps++)
+                    {
+                        Assert.True(steps < nodes.Count, $"no way from {a} to {b}");
+                        int from = at;
+                        int next = CityRoutes.Neighbours(from).FirstOrDefault(n =>
+                            Math.Abs(Vec3.Distance(nodes[from], nodes[n]) + CityRoutes.Between(n, b)
+                                - CityRoutes.Between(from, b)) < 1e-2f, -1);
+                        Assert.NotEqual(-1, next);
+                        walked += Vec3.Distance(nodes[at], nodes[next]);
+                        at = next;
+                    }
+
+                    Assert.Equal(between, walked, 2);
+                }
+            }
+        }
+
+        [Fact]
+        public void ThePlazaIsAShortCutAcrossTheCity()
+        {
+            int southWest = CityLayout.Junction(0, 0);
+            int northEast = CityLayout.Junction(3, 3);
+            Assert.Equal(CityLayout.StreetPitch, CityRoutes.Between(southWest, CityLayout.Junction(1, 0)), 3);
+            Assert.True(CityRoutes.Between(southWest, northEast) < 6f * CityLayout.StreetPitch);
+        }
+
+        [Fact]
+        public void ACarJustPastWhereTwoStretchesOfAStreetMeetIsOnTheOneAhead()
+        {
+            // The street east of the plaza meets the alley's mouth halfway along.
+            var south = CityLayout.Nodes[CityLayout.Junction(2, 1)];
+            var north = CityLayout.Nodes[CityLayout.Junction(2, 2)];
+            var heading = (north - south).Flattened.Normalized;
+            var road = CityLayout.Roads[CityRoutes.RoadAlong((south + north) / 2f + heading * 4f, heading, out _)];
+            Assert.Contains(CityLayout.Junction(2, 2), new[] { road.From, road.To });
+        }
+
+        [Fact]
+        public void PointsAreApartByRoadNotAsTheCrowFlies()
+        {
+            // Either side of a block: round it by road, either way.
+            Assert.Equal(88f, CityRoutes.Apart(At(-66f, -44f), At(-22f, -44f)), 2);
+            Assert.Equal(10f, CityRoutes.Apart(At(-66f, -60f), At(-66f, -50f)), 2);
+            Assert.Equal(
+                CityRoutes.Apart(At(-66f, -44f), At(-22f, -44f)), CityRoutes.Apart(At(-22f, -44f), At(-66f, -44f)), 2);
+        }
+    }
+
+    public class TagBotDriverTests
+    {
+        private const float Step = 0.02f;
+
+        private static Vec3 At(float x, float z) => CityLayout.Centre + new Vec3(x, 0f, z);
+
+        private static CarState Facing(Vec3 forward) => new CarState { Heading = MathF.Atan2(forward.X, forward.Z) };
+
+        private static TagBotDriver Bot(int seed = 0) =>
+            new TagBotDriver(BotSkill.For(BotDifficulty.Normal), new CarTuning(), seed);
+
+        [Fact]
+        public void ItGoesForTheRunnerNearestByRoadNotAsTheCrowFlies()
+        {
+            var it = At(-22f, -44f);
+            var state = Facing(Vec3.Forward);
+            var behindABlock = At(-66f, -50f);
+            var upTheStreet = At(-22f, 20f);
+            Assert.True(Vec3.Distance(it, behindABlock) < Vec3.Distance(it, upTheStreet));
+
+            var bot = Bot();
+            bot.Chase(state, it, Step, new[] { behindABlock, upTheStreet });
+            Assert.Equal(CityLayout.Junction(1, 1), bot.NextNode);
+
+            bot = Bot();
+            bot.Chase(state, it, Step, new[] { behindABlock });
+            Assert.Equal(CityLayout.Junction(1, 0), bot.NextNode);
+        }
+
+        [Fact]
+        public void ItGoesStraightForARunnerCloseByInTheOpen()
+        {
+            var input = Bot().Chase(Facing(Vec3.Forward), At(-22f, -44f), Step, new[] { At(-18f, -30f) });
+            Assert.True(input.Steer > 0f, "turns right for the runner ahead and to the right");
+            Assert.Equal(1f, input.Throttle);
+        }
+
+        [Fact]
+        public void ARunnerCruisesUntilItIsCloseThenFlees()
+        {
+            var start = CityLayout.StartSlot(1);
+            var tuning = new CarTuning();
+            var bot = Bot();
+            var state = Facing(start.Forward);
+            var position = start.Position;
+            float cruise =
+                tuning.MaxSpeed * BotSkill.For(BotDifficulty.Normal).TopSpeedFactor * TagBotDriver.CruiseSpeedFactor;
+            float fastest = 0f;
+            for (float t = 0f; t < 6f; t += Step)
+            {
+                var input = bot.Flee(state, position, Step, At(66f, 66f));
+                state = CarModel.Step(state, input, grounded: true, Step, tuning);
+                position += state.Velocity * Step;
+                fastest = Math.Max(fastest, state.Velocity.Length);
+            }
+
+            Assert.InRange(fastest, cruise * 0.8f, cruise + 1f);
+            for (float t = 0f; t < 3f; t += Step)
+            {
+                var it = position - state.Forward * 20f;
+                state = CarModel.Step(state, bot.Flee(state, position, Step, it), grounded: true, Step, tuning);
+                position += state.Velocity * Step;
+                fastest = Math.Max(fastest, state.Velocity.Length);
+            }
+
+            Assert.True(fastest > cruise + 2f, $"flees at {fastest:0.0} m/s, cruising at {cruise:0.0}");
+        }
+
+        [Fact]
+        public void ARunnerTurnsAtAJunctionForTheWayFurthestFromIt()
+        {
+            var tuning = new CarTuning();
+            var bot = Bot();
+            var state = Facing(Vec3.Right);
+            var position = At(-36f, -22f);
+            var it = At(-60f, -22f);
+            int junction = CityLayout.Junction(1, 1);
+            for (float t = 0f; t < 5f && bot.NextNode != junction; t += Step)
+            {
+                state = CarModel.Step(state, bot.Flee(state, position, Step, it), grounded: true, Step, tuning);
+                position += state.Velocity * Step;
+            }
+
+            Assert.Equal(junction, bot.NextNode);
+            for (float t = 0f; t < 5f && bot.NextNode == junction; t += Step)
+            {
+                state = CarModel.Step(state, bot.Flee(state, position, Step, it), grounded: true, Step, tuning);
+                position += state.Velocity * Step;
+            }
+
+            // South, where It would have to go round a block; east and north it would only have to cut through the
+            // plaza.
+            Assert.Equal(CityLayout.Junction(1, 0), bot.NextNode);
+        }
+
+        [Fact]
+        public void AStuckBotBacksOff()
+        {
+            var bot = Bot();
+            var state = Facing(Vec3.Forward);
+            var position = At(-22f, -44f);
+            var runner = new[] { At(-22f, 20f) };
+            CarInput input = default;
+            for (float t = 0f; t <= TagBotDriver.StuckSeconds + 0.1f; t += Step)
+            {
+                input = bot.Chase(state, position, Step, runner);
+            }
+
+            Assert.Equal(-1f, input.Throttle);
+        }
+
+        /// <summary>A street at least 40 m long: the road, its From node and the way along it.</summary>
+        private static (CityRoad Road, Vec3 From, Vec3 Along) LongStreet()
+        {
+            var road = CityLayout.Roads.First(r => r.Width >= CityLayout.StreetWidth && CityRoutes.Length(r) >= 40f);
+            var from = CityLayout.Nodes[road.From];
+            return (road, from, (CityLayout.Nodes[road.To] - from).Flattened.Normalized);
+        }
+
+        [Fact]
+        public void AStillRunnerSetsOffAlongItsStreetAwayFromIt()
+        {
+            var (road, from, along) = LongStreet();
+            var bot = Bot();
+            bot.Flee(Facing(along), from + along * 8f, Step, from + along * 20f);
+            Assert.Equal(road.From, bot.NextNode);
+        }
+
+        [Fact]
+        public void AStillItSetsOffAlongItsStreetTowardsARunnerOnIt()
+        {
+            var (road, from, along) = LongStreet();
+            var bot = Bot();
+
+            // Facing away, so it finds its way along the street rather than going straight for the runner.
+            bot.Chase(Facing(-along), from + along * 8f, Step, new[] { from + along * 20f });
+            Assert.Equal(road.To, bot.NextNode);
+        }
+
+        /// <summary>
+        /// A car 20 m south of the plaza's south-west corner, heading north for it, where the two ways on round the
+        /// plaza are half a street long and the way west a whole one.
+        /// </summary>
+        private static (CarState State, Vec3 Position, Vec3 West) SouthOfThePlazaCorner(float speed)
+        {
+            int corner = CityLayout.Junction(1, 1);
+            var at = CityLayout.Nodes[corner];
+            var north = (at - CityLayout.Nodes[CityLayout.Junction(1, 0)]).Flattened.Normalized;
+            var state = Facing(north);
+            state.Velocity = north * speed;
+            return (state, at - north * 20f, (CityLayout.Nodes[CityLayout.Junction(0, 1)] - at).Flattened.Normalized);
+        }
+
+        [Fact]
+        public void ItTurnsAtAJunctionOntoTheRoadARunnerIsOn()
+        {
+            var (state, position, west) = SouthOfThePlazaCorner(0f);
+
+            // Far enough round the corner that It can't go straight for it until it has turned.
+            var runner = CityLayout.Nodes[CityLayout.Junction(1, 1)] + west * 15f;
+
+            var tuning = new CarTuning();
+            var bot = Bot();
+            float closest = float.MaxValue;
+            for (float t = 0f; t < 5f; t += Step)
+            {
+                var input = bot.Chase(state, position, Step, new[] { runner });
+                state = CarModel.Step(state, input, grounded: true, Step, tuning);
+                position += state.Velocity * Step;
+                closest = Math.Min(closest, (runner - position).Flattened.Length);
+            }
+
+            Assert.True(closest < 3f, $"It came no closer than {closest} m");
+        }
+
+        [Fact]
+        public void ARunnerTurnsAtAJunctionAwayFromTheRoadItIsOn()
+        {
+            var (state, position, west) = SouthOfThePlazaCorner(10f);
+            var it = CityLayout.Nodes[CityLayout.Junction(1, 1)] + west * 9f;
+            var tuning = new CarTuning();
+            var bot = Bot();
+            float closest = float.MaxValue;
+            for (float t = 0f; t < 4f; t += Step)
+            {
+                state = CarModel.Step(state, bot.Flee(state, position, Step, it), grounded: true, Step, tuning);
+                position += state.Velocity * Step;
+                closest = Math.Min(closest, (it - position).Flattened.Length);
+            }
+
+            Assert.True(closest > 5f, $"the runner came within {closest} m of It");
+        }
+
+        /// <summary>
+        /// Four bots play Tag by the rules, from the starting spots, with cars' handling but no collisions: It tags a
+        /// car it gets within a car's length of. Every car keeps to open ground, and It changes hands.
+        /// </summary>
+        [Theory]
+        [InlineData(BotDifficulty.Normal)]
+        [InlineData(BotDifficulty.Hard)]
+        [InlineData(BotDifficulty.VeryEasy)]
+        public void BotsPassItRoundTheCityWithoutDrivingIntoAnything(BotDifficulty difficulty)
+        {
+            const int cars = 4;
+            var tuning = new CarTuning();
+            var tags = new TagTracker(Enumerable.Range(0, cars), 0);
+            var bots = Enumerable.Range(0, cars)
+                .Select(i => new TagBotDriver(BotSkill.For(difficulty), tuning, i))
+                .ToArray();
+            var states = new CarState[cars];
+            var positions = new Vec3[cars];
+            for (int i = 0; i < cars; i++)
+            {
+                var start = CityLayout.StartSlot(i);
+                states[i] = Facing(start.Forward);
+                positions[i] = start.Position;
+            }
+
+            int handed = 0;
+            for (long ms = 0; ms < TagRules.TimeLimitMs; ms += 20)
+            {
+                int it = tags.ItId;
+                for (int i = 0; i < cars; i++)
+                {
+                    CarInput input;
+                    if (i != it)
+                    {
+                        input = bots[i].Flee(states[i], positions[i], Step, positions[it]);
+                    }
+                    else if (ms < TagRules.StartHoldMs)
+                    {
+                        input = default;
+                    }
+                    else
+                    {
+                        var others = positions.Where((_, j) => j != i).ToList();
+                        input = bots[i].Chase(states[i], positions[i], Step, others);
+                    }
+
+                    states[i] = CarModel.Step(states[i], input, grounded: true, Step, tuning);
+                    positions[i] += states[i].Velocity * Step;
+                    Assert.True(CityLayout.IsOpen(positions[i]), $"car {i} at {positions[i]} after {ms} ms");
+                }
+
+                for (int i = 0; i < cars; i++)
+                {
+                    float apart = Vec3.Distance(positions[it], positions[i]);
+                    if (i != it && apart < 2.5f && tags.Touch(it, i, ms, apart))
+                    {
+                        handed++;
+                        break;
+                    }
+                }
+            }
+
+            Assert.True(handed >= 2, $"It changed hands {handed} times");
+        }
+    }
+}
