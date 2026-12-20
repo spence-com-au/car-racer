@@ -34,6 +34,7 @@ namespace CarRacer.Game.Screens
         private static readonly Color MissileColour = new Color(1f, 0.2f, 0.15f);
         private static readonly Color WrongWayColour = new Color(1f, 0.25f, 0.2f);
         private static readonly Color PitColour = new Color(1f, 0.85f, 0.2f);
+        private static readonly Color MapBackgroundColour = new Color(0f, 0f, 0f, 0.35f);
         private static readonly Color StreetColour = new Color(0.6f, 0.6f, 0.64f, 0.55f);
         private static readonly Color LotColour = new Color(0.12f, 0.12f, 0.16f, 0.85f);
         private static readonly Color FountainColour = new Color(0.4f, 0.7f, 1f);
@@ -472,17 +473,19 @@ namespace CarRacer.Game.Screens
 
             float width = UiMetrics.Width(Screen.width, Screen.height);
 
-            // The track's map means nothing in an arena, which has the overhead camera instead, the Monster Jam stadium
-            // or Tag's city, which has its own.
             // Opposite Look back, which moves top-right with left-handed controls (design doc §5).
             bool left = Accessibility.LeftHanded;
             float mapX = left ? 24f : width - MapSize - 24f;
             float mapY = left ? 184f + SessionOverlay.LeftCornerDrop : 184f;
             var mapArea = new Rect(mapX, mapY, MapSize, MapSize);
+
+            // The track's map means nothing in an arena, which has the overhead camera instead, the Monster Jam stadium
+            // or Tag's city, which has its own.
             var race = _screen.Session != null ? _screen.Session.Race : null;
             if (OnTrack)
             {
-                DrawMiniMap(paint, mapArea);
+                Box(paint, mapArea, MapBackgroundColour);
+                DrawMiniMap(paint, mapArea, _map);
             }
             else if (race != null && EventCars.InCity(race.Mode, race.Phase))
             {
@@ -548,11 +551,14 @@ namespace CarRacer.Game.Screens
             }
         }
 
-        private void DrawMiniMap(Painter2D paint, Rect area)
+        /// <summary>
+        /// <paramref name="map"/>'s outline, if it has one, and a dot for every car, over whatever is drawn in
+        /// <paramref name="area"/> already.
+        /// </summary>
+        private void DrawMiniMap(Painter2D paint, Rect area, MiniMap map)
         {
-            Box(paint, area, new Color(0f, 0f, 0f, 0.35f));
             var outline = new Color(1f, 1f, 1f, 0.8f);
-            foreach (var point in _map.Outline)
+            foreach (var point in map.Outline)
             {
                 Dot(paint, area, point, 3f, outline);
             }
@@ -560,11 +566,11 @@ namespace CarRacer.Game.Screens
             // The rivals were gathered this frame by CollectRivalArrows, which runs whenever the map does.
             for (int i = 0; i < _rivalPositions.Count; i++)
             {
-                Dot(paint, area, _map.ToMap(_rivalPositions[i]), 10f, _rivalColours[i]);
+                Dot(paint, area, map.ToMap(_rivalPositions[i]), 10f, _rivalColours[i]);
             }
 
             // This phone's car on top, with a white ring so it stands out.
-            Vec2 me = _map.ToMap(_screen.Car.BodyPosition.ToCore());
+            Vec2 me = map.ToMap(_screen.Car.BodyPosition.ToCore());
             Dot(paint, area, me, 14f, Color.white);
             Dot(paint, area, me, 10f, _screen.CarColour);
         }
@@ -575,7 +581,7 @@ namespace CarRacer.Game.Screens
         /// </summary>
         private void DrawCityMap(Painter2D paint, Rect area, byte it)
         {
-            Box(paint, area, new Color(0f, 0f, 0f, 0.35f));
+            Box(paint, area, MapBackgroundColour);
             Box(paint, OnMap(area, CityLayout.Fenced), StreetColour);
             foreach (var lot in CityLayout.Buildings)
             {
@@ -585,14 +591,7 @@ namespace CarRacer.Game.Screens
             float r = CityLayout.FountainRadius;
             var fountain = OnMap(area, new GroundRect(-r, r, -r, r).Moved(CityLayout.Centre));
             Disc(paint, fountain.center, fountain.width / 2f, FountainColour);
-            for (int i = 0; i < _rivalPositions.Count; i++)
-            {
-                Dot(paint, area, _cityMap.ToMap(_rivalPositions[i]), 10f, _rivalColours[i]);
-            }
-
-            Vec2 me = _cityMap.ToMap(_screen.Car.BodyPosition.ToCore());
-            Dot(paint, area, me, 14f, Color.white);
-            Dot(paint, area, me, 10f, _screen.CarColour);
+            DrawMiniMap(paint, area, _cityMap);
             if (_cars != null && _cars.TryGetCarPosition(it, out var itPosition))
             {
                 paint.lineWidth = 3f;
