@@ -33,10 +33,12 @@ namespace CarRacer.Core.Tests
         }
 
         [Fact]
-        public void ArenasShareATune()
+        public void BattleAndMonsterJamShareATuneAndTagHasItsOwn()
         {
             Assert.Equal(MusicChoice.Arena, MusicChoice.For(true, GameMode.Battle, 2));
             Assert.Equal(MusicChoice.Arena, MusicChoice.For(true, GameMode.Monster, 1));
+            Assert.Equal(MusicChoice.City, MusicChoice.For(true, GameMode.Tag, 0));
+            Assert.Equal(MusicChoice.Menu, MusicChoice.For(false, GameMode.Tag, 0));
         }
 
         [Fact]

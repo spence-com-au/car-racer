@@ -496,10 +496,8 @@ Sumo (a floating platform that shrank until one car was left on it) was dropped:
     route along the streets (§9): It chases the runner nearest by road, and a runner cruises until It is within about 40
     m, then turns at each junction for the way furthest from It. A dropped or backgrounded player's car is driven by a
     bot as in any event, still It if it was, and its time as It counts for that player. Tag stays out of the cups, and
-    Car stats and Vehicles apply as in any event. The TV shows the city from above with It ringed, and Tag has its own
-    tune.
-  - **Built so far:** everything but the TV view and the tune (M26): until they come, the TV draws a track and Tag plays
-    the arenas' tune.
+    Car stats and Vehicles apply as in any event. The TV shows the city from above with It ringed and each standing's
+    time as It, and Tag has its own tune (`MusicChoice.City`).
 - **Placings** (`EliminationTracker`): survivors first (most lives first), then everyone else in reverse order of going
   out, each with the time they lasted. An event with one player lasts until they are out.
 - **Start:** cars start evenly round a circle at 70% of the arena's radius, facing the centre.
@@ -1055,8 +1053,9 @@ effects look is in §13 Art (**Item effects**).
     bass-heavy ones have their sub-bass rolled off, so the mids take the headroom it took, and the Shockwave's low thump
     is layered with a whoosh a phone can play.
   - **Music** (`MusicChoice`): CC0 tunes from OpenGameArt in `Resources/Music`, streamed. The menus and a session's
-    lobby play the menu tune; each track has its own tune while racing or practising on it, and every arena shares one.
-    A change of tune fades out and in over 0.6 s, and the music carries on across screens.
+    lobby play the menu tune; each track has its own tune while racing or practising on it, Battle and Monster Jam share
+    one and Tag's city has its own. A change of tune fades out and in over 0.6 s, and the music carries on across
+    screens.
   - **Engines** are a recording of a real engine's steady idle, firing at about 120 Hz (`engine.wav`): a 0.8 s loop
     whose start is crossfaded with what followed its end, so it wraps without a click. It stays a WAV so Unity encodes
     it from those exact samples, as a Vorbis file's length rests on how the decoder trims its last page. Every car has
