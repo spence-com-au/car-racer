@@ -4,6 +4,7 @@ using CarRacer.Core.Art;
 using CarRacer.Core.Audio;
 using CarRacer.Core.Items;
 using CarRacer.Core.Net;
+using CarRacer.Core.Numerics;
 using CarRacer.Core.Physics;
 using CarRacer.Core.Race;
 using CarRacer.Core.Track;
@@ -35,9 +36,12 @@ namespace CarRacer.Game.Net
 
         private readonly Dictionary<byte, RemoteCar> _remotes = new Dictionary<byte, RemoteCar>();
 
-        /// <summary>The body and colour each car was last built with, and whether as a truck, to notice a change of car or of event.</summary>
-        private readonly Dictionary<byte, (CarModel Body, byte Colour, bool Truck)> _looks =
-            new Dictionary<byte, (CarModel, byte, bool)>();
+        /// <summary>
+        /// The body and colour each car was last built with, and in what style, to notice a change of car, event or
+        /// setting.
+        /// </summary>
+        private readonly Dictionary<byte, (CarModel Body, byte Colour, BodyStyle Style)> _looks =
+            new Dictionary<byte, (CarModel, byte, BodyStyle)>();
         private readonly HashSet<byte> _inRoster = new HashSet<byte>();
         private readonly List<byte> _gone = new List<byte>();
         private readonly BumpSettings _bumpSettings = new BumpSettings();
@@ -604,13 +608,20 @@ namespace CarRacer.Game.Net
         private void SyncRoster()
         {
             var race = _session.Race;
-            bool truck = race != null && EventCars.AreTrucks(race.Mode, race.Phase);
             bool silly = race != null
                 && EventCars.SillyVehiclesOut(race.Mode, race.Phase, race.Rules, _session.Settings.Rules);
             foreach (var player in _session.Players)
             {
                 var body = SillyVehicles.BodyFor(player.BodyIndex, player.SillyVehicle, silly);
-                var look = (body, player.ColourIndex, truck);
+
+                // A truck through Monster Jam, and a boat wherever the car is on the water; one not yet built is drawn
+                // again once it is placed.
+                Transform car = player.PlayerId == _me
+                    ? (_screen.Car != null ? _screen.Car.transform : null)
+                    : (_remotes.TryGetValue(player.PlayerId, out var built) ? built.transform : null);
+                var at = car != null ? car.position.ToCore() : Vec3.Zero;
+                var style = race != null ? EventCars.StyleAt(race.Mode, race.Phase, at) : BodyStyle.Car;
+                var look = (body, player.ColourIndex, style);
                 var colour = CarColours.ForIndex(player.ColourIndex);
                 bool restyled = _looks.TryGetValue(player.PlayerId, out var had) && had != look;
                 if (player.PlayerId == _me)
@@ -620,16 +631,21 @@ namespace CarRacer.Game.Net
                         _screen.SpawnLocalCar(player.PlayerId, colour, body);
                         _screen.Car.PlayerId = player.PlayerId;
                         _screen.Car.Landed += OnLanded;
-                        if (truck)
+                        if (style != BodyStyle.Car)
                         {
-                            _screen.ReplaceLocalCarBody(colour, body, true);
+                            _screen.ReplaceLocalCarBody(colour, body, style);
                         }
 
                         _spawned = true;
                     }
                     else if (restyled)
                     {
-                        _screen.ReplaceLocalCarBody(colour, body, truck);
+                        // A new body brings its own handling, which the event may not allow (as BotCars.FollowEvent).
+                        _screen.ReplaceLocalCarBody(colour, body, style);
+                        if (race != null)
+                        {
+                            _screen.Car.UseBodyStats(race.Rules.CarStatsIn(race.Phase));
+                        }
                     }
                 }
                 else if (_session.IsHost && player.IsBot)
@@ -638,17 +654,18 @@ namespace CarRacer.Game.Net
                 }
                 else if (!_remotes.TryGetValue(player.PlayerId, out var remote))
                 {
-                    var built = CarFactory.BuildRemote($"Remote car {player.PlayerId}", player.PlayerId, colour, _screen.transform, body);
-                    if (truck)
+                    var added = CarFactory.BuildRemote(
+                        $"Remote car {player.PlayerId}", player.PlayerId, colour, _screen.transform, body);
+                    if (style != BodyStyle.Car)
                     {
-                        CarFactory.ReplaceBody(built.gameObject, colour, body, true);
+                        CarFactory.ReplaceBody(added.gameObject, colour, body, style);
                     }
 
-                    _remotes[player.PlayerId] = built;
+                    _remotes[player.PlayerId] = added;
                 }
                 else if (restyled)
                 {
-                    CarFactory.ReplaceBody(remote.gameObject, colour, body, truck);
+                    CarFactory.ReplaceBody(remote.gameObject, colour, body, style);
                     remote.Colour = colour;
                 }
 

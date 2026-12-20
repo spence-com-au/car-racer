@@ -43,10 +43,11 @@ namespace CarRacer.Game.Bots
             public MonsterBotDriver MonsterDriver;
 
             /// <summary>
-            /// The body the car is drawn with now (its garage body or a silly vehicle), and whether as a monster truck.
+            /// The body the car is drawn with now (its garage body or a silly vehicle), and in what style: as itself, a
+            /// monster truck or a boat.
             /// </summary>
             public Core.Art.CarModel Body;
-            public bool Truck;
+            public BodyStyle Style;
             public BotSkill Skill;
             public CheckpointDetector Detector;
 
@@ -160,6 +161,12 @@ namespace CarRacer.Game.Bots
             FollowRacePhase();
             foreach (var bot in _bots.Values)
             {
+                // A boat once it is put on the water, and a car again off it.
+                if (Dress(bot))
+                {
+                    FollowEvent(bot);
+                }
+
                 bot.Shield.Tick(Time.deltaTime);
                 if (bot.ShieldBubble != null)
                 {
@@ -421,24 +428,25 @@ namespace CarRacer.Game.Bots
         }
 
         /// <summary>
-        /// Draws the bot's car as the event has it: its garage body, or the silly vehicle dealt it, and as a monster
-        /// truck through Monster Jam, with the handling that goes with it. True if that changed the car.
+        /// Draws the bot's car as the event has it: its garage body, or the silly vehicle dealt it, as a monster truck
+        /// through Monster Jam, with the handling that goes with it, and as a boat on the water. True if that changed
+        /// the car.
         /// </summary>
         private bool Dress(Bot bot)
         {
             var race = _session.Race;
-            bool truck = EventCars.AreTrucks(race.Mode, race.Phase);
+            var style = EventCars.StyleAt(race.Mode, race.Phase, bot.Car.transform.position.ToCore());
             bool silly = EventCars.SillyVehiclesOut(race.Mode, race.Phase, race.Rules, _session.Settings.Rules);
             var body = SillyVehicles.BodyFor(bot.BodyIndex, bot.SillyVehicle, silly);
-            bot.Car.MonsterTruck = truck;
-            if (body == bot.Body && truck == bot.Truck)
+            bot.Car.MonsterTruck = style == BodyStyle.MonsterTruck;
+            if (body == bot.Body && style == bot.Style)
             {
                 return false;
             }
 
-            CarFactory.ReplaceBody(bot.Car.gameObject, bot.Colour, body, truck);
+            CarFactory.ReplaceBody(bot.Car.gameObject, bot.Colour, body, style);
             bot.Body = body;
-            bot.Truck = truck;
+            bot.Style = style;
             return true;
         }
 

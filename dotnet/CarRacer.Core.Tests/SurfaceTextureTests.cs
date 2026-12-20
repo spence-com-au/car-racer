@@ -33,6 +33,9 @@ namespace CarRacer.Core.Tests
         private static readonly byte[] SmokePuff = SurfaceTextures.SmokePuff();
         private static readonly byte[] SpaceRoad = SurfaceTextures.Asphalt(TrackSetting.Space);
         private static readonly byte[] SpaceBarrier = SurfaceTextures.Barrier(TrackSetting.Space);
+        private static readonly byte[] Lake = SurfaceTextures.Water();
+        private static readonly byte[] WaterCourse = SurfaceTextures.Asphalt(TrackSetting.Water);
+        private static readonly byte[] Boom = SurfaceTextures.Barrier(TrackSetting.Water);
         private static readonly byte[] Glow = SurfaceTextures.Glow();
         private static readonly byte[] Scorch = SurfaceTextures.Scorch();
         private static readonly byte[] OilSlick = SurfaceTextures.OilSlick();
@@ -122,6 +125,36 @@ namespace CarRacer.Core.Tests
             Assert.True(violet.B > violet.R && violet.R > 1.5 * violet.G, $"violet block {violet}");
             var ice = MeanColour(SpaceBarrier, BarrierWidth, half, BarrierWidth, top, BarrierHeight);
             Assert.True(ice.B > ice.G && ice.G > ice.R && ice.R > 0.4, $"ice block {ice}");
+        }
+
+        [Fact]
+        public void TheLakeIsBlueGreenWaterThatTilesAndTheCourseOnItHasALineOfOrangeFloatsNearEachEdge()
+        {
+            Assert.Equal(Lake, SurfaceTextures.Water());
+            Assert.Equal(WaterCourse, SurfaceTextures.Asphalt(TrackSetting.Water));
+            AssertSeamless(Lake, GrassSize, GrassSize);
+            AssertSeamless(Transpose(Lake, GrassSize, GrassSize), GrassSize, GrassSize);
+            AssertSeamless(WaterCourse, AsphaltSize, AsphaltSize);
+
+            var lake = MeanColour(Lake, GrassSize, 0, GrassSize, 0, GrassSize);
+            Assert.True(lake.B > lake.G && lake.G > 2 * lake.R && lake.B < 0.6, $"lake {lake}");
+            var course = MeanColour(WaterCourse, AsphaltSize, AsphaltSize / 4, AsphaltSize * 3 / 4, 0, AsphaltSize);
+            Assert.True(course.B > course.G && course.G > 2 * course.R, $"course {course}");
+
+            // A float sits on each line every quarter of the tile, the first an eighth of the way along.
+            int line = (int)((SurfaceTextures.EdgeLineFrom + SurfaceTextures.EdgeLineTo) / 2f * AsphaltSize);
+            foreach (int x in new[] { line, AsphaltSize - 1 - line })
+            {
+                var buoy = MeanColour(WaterCourse, AsphaltSize, x - 1, x + 2, AsphaltSize / 8 - 1, AsphaltSize / 8 + 2);
+                Assert.True(buoy.R > 0.7 && buoy.R > 1.5 * buoy.G && buoy.G > 2 * buoy.B, $"float at {x}: {buoy}");
+            }
+
+            int half = BarrierWidth / 2;
+            int top = BarrierHeight / 2;
+            var orange = MeanColour(Boom, BarrierWidth, 0, half, top, BarrierHeight);
+            Assert.True(orange.R > 1.5 * orange.G && orange.G > 2 * orange.B, $"orange boom {orange}");
+            var white = MeanColour(Boom, BarrierWidth, half, BarrierWidth, top, BarrierHeight);
+            Assert.True(white.R > 0.7 && white.G > 0.7 && white.B > 0.7, $"white boom {white}");
         }
 
         [Fact]

@@ -11,7 +11,7 @@ namespace CarRacer.Core.Track
         public static TrackDefinition[] All() => new[]
         {
             Oval(), Canyon(), FigureEight(), Sweepers(), Switchbacks(), Dunes(), Carousel(), Ridge(),
-            Corkscrew(), Skyway(),
+            Corkscrew(), Skyway(), Lagoon(),
         };
 
         /// <summary>A gentle rounded-rectangle circuit (about 386 m), driven clockwise when viewed from above.</summary>
@@ -396,6 +396,59 @@ namespace CarRacer.Core.Track
                 new TrackPoint(-11f, 0f, -80f, 14f),
                 new TrackPoint(-2f, 0f, -66f, 14f),
                 new TrackPoint(0f, 0f, -50f, 14f),
+            },
+        };
+
+        /// <summary>
+        /// A lake circuit for boats (about 690 m): a long right-hand sweep round the top, a slalom down the far side,
+        /// a hairpin round a buoy in the middle of the lake and back.
+        /// </summary>
+        public static TrackDefinition Lagoon() => new TrackDefinition
+        {
+            Id = "lagoon",
+            DisplayName = "Lighthouse Lagoon",
+            Setting = TrackSetting.Water,
+            CheckpointCount = 12,
+            WallHeight = 1.2f,
+            ItemBoxRows = new[] { 0.3f, 0.75f },
+            PitEntry = -26f,
+            PitExit = 44f,
+            Points = new[]
+            {
+                new TrackPoint(0f, 0f, 0f),
+                new TrackPoint(0f, 0f, 30f),
+                new TrackPoint(0f, 0f, 58f),
+                new TrackPoint(7.4f, 0f, 85.5f),
+                new TrackPoint(27.5f, 0f, 105.6f),
+                new TrackPoint(55f, 0f, 113f),
+                new TrackPoint(82.5f, 0f, 105.6f),
+                new TrackPoint(102.6f, 0f, 85.5f),
+                new TrackPoint(110f, 0f, 58f),
+                new TrackPoint(108f, 0f, 43f),
+                new TrackPoint(110f, 0f, 28f),
+                new TrackPoint(115f, 0f, 13f),
+                new TrackPoint(110f, 0f, -2f),
+                new TrackPoint(105f, 0f, -17f),
+                new TrackPoint(110f, 0f, -32f),
+                new TrackPoint(115f, 0f, -47f),
+                new TrackPoint(110f, 0f, -62f),
+                new TrackPoint(103.8f, 0f, -76.8f),
+                new TrackPoint(89f, 0f, -83f),
+                new TrackPoint(74.2f, 0f, -76.8f),
+                new TrackPoint(68f, 0f, -62f),
+                new TrackPoint(68f, 0f, -40f),
+                new TrackPoint(68f, 0f, -16f),
+                new TrackPoint(63.2f, 0f, -4.3f),
+                new TrackPoint(51.5f, 0f, 0.5f),
+                new TrackPoint(39.8f, 0f, -4.3f),
+                new TrackPoint(35f, 0f, -16f),
+                new TrackPoint(35f, 0f, -45f),
+                new TrackPoint(35f, 0f, -70f),
+                new TrackPoint(29.9f, 0f, -82.4f),
+                new TrackPoint(17.5f, 0f, -87.5f),
+                new TrackPoint(5.1f, 0f, -82.4f),
+                new TrackPoint(0f, 0f, -70f),
+                new TrackPoint(0f, 0f, -35f),
             },
         };
     }

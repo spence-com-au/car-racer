@@ -27,6 +27,7 @@ namespace CarRacer.Core.Tests
                 models[name] = SpaceModels.Build(name);
             }
 
+            models[LakeModels.Lighthouse] = LakeModels.Build(LakeModels.Lighthouse);
             return models;
         }
 
@@ -36,6 +37,8 @@ namespace CarRacer.Core.Tests
 
         private static bool InSpace(int track) => TrackCatalog.Layouts[track].Definition.Setting == TrackSetting.Space;
 
+        private static bool OnWater(int track) => TrackCatalog.Layouts[track].Definition.Setting == TrackSetting.Water;
+
         /// <summary>The scenery of track <paramref name="track"/>, in its own setting.</summary>
         private static List<PropPlacement> Place(int track, float treeShare = 1f, bool pit = false)
         {
@@ -44,7 +47,9 @@ namespace CarRacer.Core.Tests
                 layout.Spline, Width, treeShare, pit ? layout.PitLane : null, layout.Definition.Setting);
         }
 
-        /// <summary>The pieces scattered round a track, fewer on Low quality: trees, or asteroids in space.</summary>
+        /// <summary>
+        /// The pieces scattered round a track, fewer on Low quality: trees, asteroids in space or rocks on the water.
+        /// </summary>
         private static bool Scattered(PropPlacement p) => p.Model is TrackScenery.TreeLarge or TrackScenery.TreeSmall
             or SpaceModels.Asteroid or SpaceModels.RoundAsteroid;
 
@@ -120,6 +125,8 @@ namespace CarRacer.Core.Tests
                     return p.Scale * SpaceModels.AsteroidRadius;
                 case var model when SpaceModels.Spacecraft.Contains(model):
                     return SpaceModels.SpacecraftRadius;
+                case LakeModels.Lighthouse:
+                    return LakeModels.LighthouseRadius;
                 default:
                     return p.Scale * TrackScenery.TreeRadiusPerScale;
             }
@@ -214,7 +221,12 @@ namespace CarRacer.Core.Tests
             var models = placements.Select(p => p.Model).ToList();
             if (!InSpace(track))
             {
-                Assert.DoesNotContain(models, m => SpaceModels.All.Contains(m));
+                Assert.DoesNotContain(models, m => SpaceModels.Spacecraft.Contains(m));
+                if (!OnWater(track))
+                {
+                    Assert.DoesNotContain(models, m => SpaceModels.All.Contains(m) || LakeModels.All.Contains(m));
+                }
+
                 return;
             }
 
@@ -239,6 +251,56 @@ namespace CarRacer.Core.Tests
             }
         }
 
+        [Theory]
+        [InlineData(-1)]
+        [MemberData(nameof(Tracks))]
+        public void OnTheWaterRocksRiseOutOfTheLakeAndALighthouseStandsInItsMostOpenWater(int track)
+        {
+            // Each water track, and the oval with its bends levelled (-1), laid out on the water.
+            TrackSpline spline;
+            if (track < 0)
+            {
+                var flat = SampleTracks.Oval();
+                flat.Points = flat.Points
+                    .Select(p => new TrackPoint(p.Position.X, 0f, p.Position.Z, p.Width))
+                    .ToArray();
+                spline = new TrackLayout(flat).Spline;
+            }
+            else if (OnWater(track))
+            {
+                spline = TrackCatalog.Layouts[track].Spline;
+            }
+            else
+            {
+                return;
+            }
+
+            Assert.All(spline.SampleEvenly(1f), s => Assert.Equal(0f, s.Position.Y, 3));
+            var placements = TrackScenery.Place(spline, Width, 1f, null, TrackSetting.Water);
+            Assert.DoesNotContain(
+                placements,
+                p => p.Model is TrackScenery.TreeLarge or TrackScenery.TreeSmall or TrackScenery.StandModel);
+
+            // Each rock is sunk with only its top showing above the water.
+            var rocks = placements.Where(Scattered).ToList();
+            Assert.NotEmpty(rocks);
+            foreach (var rock in rocks)
+            {
+                var model = Models[rock.Model];
+                float top = rock.Position.Y + (model.Max.Y - model.Min.Y) * rock.Scale;
+                Assert.True(
+                    rock.Position.Y < 0f && top > 0.2f && top < -rock.Position.Y, $"{rock.Position}, top {top}");
+            }
+
+            // The lighthouse's islet is under the water at its foot, and the road is nowhere near it.
+            var lighthouse = Assert.Single(placements, p => p.Model == LakeModels.Lighthouse);
+            Assert.Equal(-LakeModels.IsletDepth, lighthouse.Position.Y);
+            float clear = spline.SampleEvenly(1f)
+                .Min(s => (s.Position - lighthouse.Position).Flattened.Length - s.Width / 2f);
+            Assert.True(clear > 30f, $"{clear:0.0} m from the road");
+            Assert.True(Models[LakeModels.Lighthouse].Max.Y > 12f);
+        }
+
         [Fact]
         public void PlacementIsTheSameEveryTime()
         {
@@ -257,9 +319,9 @@ namespace CarRacer.Core.Tests
                 ObjMaterials.Parse(File.ReadAllText(ModelFiles.Resolve(name + ".mtl.bytes")), colours);
             }
 
-            foreach (var pair in SpaceModels.Colours)
+            foreach (var pair in SpaceModels.Colours.Concat(LakeModels.Colours))
             {
-                Assert.True(colours.TryAdd(pair.Key, pair.Value), $"{pair.Key} is a Racing Kit material too");
+                Assert.True(colours.TryAdd(pair.Key, pair.Value), $"{pair.Key} is another model's material too");
             }
 
             foreach (var model in Models.Values)

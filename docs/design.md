@@ -677,7 +677,7 @@ effects look is in §13 Art (**Item effects**).
 
 ## 10. Championship (`Championship`)
 
-- Cups: **Grand Prix** (a race on every track: 10) and **Mixed Cup** (the same 10 races + Battle), or custom.
+- Cups: **Grand Prix** (a race on every track: 11) and **Mixed Cup** (the same 11 races + Battle), or custom.
 - Points for 1st to 6th: **10 / 8 / 6 / 4 / 2 / 1**, the same for races and arenas. Arena order is last car standing
   first, then reverse elimination order.
 - **Reverse grid** (leader starts last) is on by default as a host toggle.
@@ -809,7 +809,8 @@ effects look is in §13 Art (**Item effects**).
   same height, even where it climbs either side of them; and a banked road is raised, where it must be, so its low edge
   stays on the ground and its high one is lifted. Between two points banked opposite ways it eases from one's rise to
   the other's rather than drop to the ground and straight back up where the bank turns over.
-- Content: **10 tracks**, two of them in space, and **2 arenas** (Battle bowl, Monster Jam stadium):
+- Content: **11 tracks**, two of them in space and one on the water, and **2 arenas** (Battle bowl, Monster Jam
+  stadium):
   - **Pebble Oval** (`oval`, ~390 m): an easy rounded rectangle.
   - **Canyon Hairpins** (`canyon`, ~590 m): a jump over a crest on the opening straight, two hairpins, a chicane and a
     fast sweeper.
@@ -831,6 +832,9 @@ effects look is in §13 Art (**Item effects**).
   - **Moonhop Skyway** (`skyway`, ~770 m, in space): a double-decker. A hairpin climbs to a skybridge that runs back
     over the start straight 18–24 m up, its crest throwing cars into a long, floating jump and a second crest a short
     one, then a banked hairpin and a long dive to the ground.
+  - **Lighthouse Lagoon** (`lagoon`, ~700 m, on the water): flat on a lake round a lighthouse, with a long sweep round
+    the top, a slalom down the far side and a hairpin out into the middle of the lake and back. Every car on it is a
+    boat.
   - Each track has its own tune (credits).
   - Both cups race every track, so a new track joins them (a test enforces it).
 - **In the scene** (`TrackCatalog`): every track is built at once, each moved to its own patch of ground clear of the
@@ -889,13 +893,31 @@ effects look is in §13 Art (**Item effects**).
   on Earth, but in the air it feels only 40% of the pull (`CarController` lifts it), so it floats off every crest: one
   at the sharpest change of slope the track checks allow throws a car at top speed (26 m/s) about 30 m through the air
   for 1.1 s rather than half a second, and a boosting one (38 m/s) about 70 m for 1.9 s.
+- **Water** (`WaterRules`, `Boat`): a water track lies flat on a lake that reaches the horizon. They sit together past x
+  = −2,500 m, the other way from space and as far from the grass, and anything out there is on the water. Every car
+  there is a boat (`EventCars.StyleAt`, as a car in Monster Jam is a truck), so each phone swaps a car's body as it
+  reaches the water or leaves it: its body, a garage car's or a silly vehicle's, loses its wheels (a silly vehicle's are
+  a part of their own for this) and rides in a speedboat hull painted in its player's colour. The hull's sides rise 15%
+  above where the wheels' tops were, so no empty wheel arch shows, and between them the car sits in an open cockpit
+  whose white deck is at a third of its height, so even a race car, no taller than its wheels, shows from above. A
+  foredeck reaches a quarter of its length ahead, and an outboard motor hangs on the transom. A boat keeps half a car's
+  grip and carries only half its momentum round with it as it turns (`CarModel.Step`'s grip share), so it swings its
+  tail out through a bend, up to about 8°, rather than carving it, and bots lap half a second slower. Its body rides the
+  ripples, rising and falling 5 cm, rocking 2° and lifting its bow up to 4° at top speed (not with reduced motion on),
+  and it leaves a white foaming wake rather than skid marks whenever it goes faster than 4 m/s, fully from 16 m/s. The
+  course is the lake's water with a line of orange floats on a rope near each edge, its walls are orange and white
+  floating booms, wet at the foot, and one lake grid reaches the horizon round it as the grass does round the Earth
+  tracks (`TrackCatalog.Lake`), with the track's own patch only a collider. Rocks take the trees' place (asteroids sunk
+  so a little under half shows, 0.15–0.6× scale), a lighthouse in red and white bands stands on its islet in the
+  course's most open water (`LakeModels`), and the gorillas stand on rocks out of the lake. The sky and light are
+  Earth's.
 - **Track checks** (`TrackCatalogTests`, `PitLaneTests`): every track keeps its roads 4 m apart (or 6 m above each
   other), has no slope over 20% or bend under an 11 m radius and bots lap it at every difficulty without leaving the
-  road, and its fences stay 1 m below any road over them. A car thrown off any crest at 26 or 38 m/s, in space or on
-  Earth, is never higher above the road than its fences reach before it lands. Every pit lane is level, 10 m clear of
-  the rest of the road and out of reach of anyone on the road. Bots at every difficulty pit in it, are mended and rejoin
-  without touching a wall, and so does a player coming in flat out who steers a fifth of a second late and never past
-  half lock; bots that don't want to pit drive past it.
+  road (with a boat's grip on the water), and its fences stay 1 m below any road over them. A car thrown off any crest
+  at 26 or 38 m/s, in space or on Earth, is never higher above the road than its fences reach before it lands. Every pit
+  lane is level, 10 m clear of the rest of the road and out of reach of anyone on the road. Bots at every difficulty pit
+  in it, are mended and rejoin without touching a wall, and so does a player coming in flat out who steers a fifth of a
+  second late and never past half lock; bots that don't want to pit drive past it.
 - **Crossovers:** `FindNearestDistance` measures in 3D, so a car under the bridge matches its own road, and checkpoint
   gates only reach 2 m below and 5 m above the road, so a car on the bridge doesn't cross the gate below it.
 - **Art:** CC0 low-poly packs (Kenney Car Kit, Racing Kit) out in the open on a clear afternoon: a real sky and sun,

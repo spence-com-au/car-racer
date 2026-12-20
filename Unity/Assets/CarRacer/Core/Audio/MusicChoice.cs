@@ -16,7 +16,7 @@ namespace CarRacer.Core.Audio
         public static readonly string[] TrackTunes =
         {
             "oval", "canyon", "figure_eight", "sweepers", "switchbacks", "dunes", "carousel", "ridge",
-            "corkscrew", "skyway",
+            "corkscrew", "skyway", "lagoon",
         };
 
         /// <summary>Every tune in <c>Resources/Music</c>, so a test can check they all load.</summary>

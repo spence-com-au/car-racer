@@ -123,6 +123,34 @@ namespace CarRacer.Core.Tests
                 Assert.True(ground.MinX - world.MaxX >= TrackCatalog.ViewDistance, layout.Definition.Id);
             }
         }
+
+        [Fact]
+        public void TheWaterTracksAreFlatOnTheLakeOutOfSightOfTheGrass()
+        {
+            var world = TrackCatalog.WorldGround();
+            Assert.False(WaterRules.Contains(new Vec3(world.MinX, 0f, 0f)));
+            var water = TrackCatalog.Layouts.Where(l => l.Definition.Setting == TrackSetting.Water).ToList();
+            Assert.NotEmpty(water);
+            foreach (var layout in water)
+            {
+                var ground = TrackCatalog.Ground(layout);
+                Assert.True(WaterRules.Contains(new Vec3(ground.MaxX, 0f, 0f)), layout.Definition.Id);
+                Assert.True(world.MinX - ground.MaxX >= TrackCatalog.ViewDistance, layout.Definition.Id);
+
+                // Boats float, so the course lies on the lake's surface all the way round.
+                Assert.All(layout.Spline.SampleEvenly(1f), s => Assert.Equal(0f, s.Position.Y, 3));
+            }
+
+            // The lake reaches the horizon round them but stops short of the grass, so the two never overlap.
+            var lake = TrackCatalog.Lake();
+            Assert.True(lake.MaxX < world.MinX, $"{lake} meets {world}");
+            Assert.All(water, l => Assert.True(
+                TrackCatalog.Ground(l).MinX - lake.MinX >= TrackCatalog.ViewDistance, l.Definition.Id));
+
+            Assert.All(
+                TrackCatalog.Layouts.Where(l => l.Definition.Setting != TrackSetting.Water),
+                l => Assert.False(WaterRules.Contains(new Vec3(TrackCatalog.Ground(l).MinX, 0f, 0f)), l.Definition.Id));
+        }
     }
 
     public class TrackChoiceTests
