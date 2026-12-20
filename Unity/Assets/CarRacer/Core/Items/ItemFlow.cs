@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using CarRacer.Core.Arena;
 using CarRacer.Core.Net;
 using CarRacer.Core.Numerics;
 using CarRacer.Core.Race;
@@ -62,6 +63,8 @@ namespace CarRacer.Core.Items
         private readonly Func<long> _clockMs;
         private readonly Func<double> _random01;
         private readonly CarPositionLookup _carPositions;
+        private readonly Func<GameMode, int, ProjectileCourse> _courses;
+
         /// <summary>How often the host tells everyone where the projectiles are.</summary>
         public const long ProjectileBroadcastMs = 50;
 
@@ -73,13 +76,20 @@ namespace CarRacer.Core.Items
 
         /// <param name="random01">Uniform random numbers in [0, 1) for item rolls.</param>
         /// <param name="carPositions">Where the host sees each player's car, for deciding hits.</param>
-        public HostItems(HostSession session, HostRace race, IReadOnlyList<Vec3> boxPositions, Func<long> clockMs, Func<double> random01, CarPositionLookup carPositions)
+        /// <param name="courses">
+        /// The ground and walls projectiles keep to in an event of a mode on a track, as
+        /// <see cref="ProjectileCourse.For"/> gives them, or null to fly them over open ground.
+        /// </param>
+        public HostItems(
+            HostSession session, HostRace race, IReadOnlyList<Vec3> boxPositions, Func<long> clockMs,
+            Func<double> random01, CarPositionLookup carPositions, Func<GameMode, int, ProjectileCourse> courses = null)
         {
             _session = session;
             _race = race;
             _clockMs = clockMs;
             _random01 = random01;
             _carPositions = carPositions;
+            _courses = courses;
             Boxes = new ItemBoxField(boxPositions);
             _session.ItemMessageReceived += OnMessage;
             _session.PlayerLeft += (playerId, name) => Slots.Remove(playerId);
@@ -295,13 +305,14 @@ namespace CarRacer.Core.Items
                 return;
             }
 
+            var course = _courses?.Invoke(_race.Mode, _race.TrackIndex);
             for (int i = _flying.Count - 1; i >= 0; i--)
             {
                 var p = _flying[i];
                 var targetPosition = default(Vec3);
                 bool hasTarget = p.TargetId != ProjectileRules.NoTarget && _carPositions(p.TargetId, out targetPosition);
 
-                p = ProjectileRules.Step(p, dt, hasTarget, targetPosition);
+                p = ProjectileRules.Step(p, dt, hasTarget, targetPosition, course);
                 _flying[i] = p;
                 bool done = p.Kind == ItemKind.Missile ? MissileDone(p, now)
                     : p.Kind == ItemKind.Seeker ? SeekerDone(p, now)

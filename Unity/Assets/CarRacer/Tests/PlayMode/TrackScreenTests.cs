@@ -207,6 +207,32 @@ namespace CarRacer.Tests
         }
 
         [UnityTest]
+        public IEnumerator ACarThrownOverAWallIsCaughtByItsFenceAndComesDownOnTheRoad()
+        {
+            yield return new WaitForSeconds(0.5f);
+            var spline = _screen.Track.Spline;
+            var start = Car.BodyPosition;
+            var road = spline.SampleAtDistance(spline.FindNearestDistance(start.ToCore()));
+            var towardsWall = -road.Right.Flattened.Normalized.ToUnity();
+
+            Car.AddImpulse((towardsWall * 12f + Vector3.up * 14f) * Car.Mass);
+            float highest = start.y;
+            for (float t = 0f; t < 2f; t += Time.fixedDeltaTime)
+            {
+                yield return new WaitForFixedUpdate();
+                highest = Mathf.Max(highest, Car.BodyPosition.y);
+            }
+
+            float clears = _screen.Track.Definition.WallHeight + CarController.SphereRadius;
+            Assert.That(highest - start.y, Is.GreaterThan(clears + 1f), "thrown high enough to clear the wall");
+            var position = Car.BodyPosition.ToCore();
+            road = spline.SampleAtDistance(spline.FindNearestDistance(position));
+            var offset = position - road.Position;
+            Assert.That(Mathf.Abs(Vec3.Dot(offset, road.Right)), Is.LessThan(road.Width / 2f), "inside the walls");
+            Assert.That(Vec3.Dot(offset, road.Up), Is.InRange(0f, 2f), "down on the road");
+        }
+
+        [UnityTest]
         public IEnumerator CarsPassThroughEachOtherInThePhysicsEngine()
         {
             // Their bump monitors resolve car-to-car contact, as rectangles that push and turn each other, wherever the

@@ -49,6 +49,37 @@ namespace CarRacer.Core.Tests
 
         [Theory]
         [MemberData(nameof(Tracks))]
+        public void EveryFenceStaysClearBelowAnyRoadOverIt(string id)
+        {
+            // A car on a bridge mustn't meet the fences on the walls of the road under it.
+            var layout = Layout(id);
+            var spline = layout.Spline;
+            var samples = spline.SampleEvenly(1f);
+            var fences = RoadMeshBuilder.Build(spline, layout.Definition.WallHeight, pit: layout.PitLane).Fences;
+            bool under = false;
+            for (int i = 0; i < fences.Vertices.Count; i += 2)
+            {
+                var foot = fences.Vertices[i];
+                var top = fences.Vertices[i + 1];
+                float along = spline.FindNearestDistance(foot);
+                foreach (var road in samples)
+                {
+                    bool over = spline.Gap(road.Distance, along) > 40f && road.Position.Y > foot.Y
+                        && Vec3.WithinFlat(road.Position, top, road.Width / 2f + 1f);
+                    if (over)
+                    {
+                        under = true;
+                        float lowEdge = road.Position.Y - Math.Abs(road.Right.Y) * road.Width / 2f;
+                        Assert.True(lowEdge - top.Y >= 1f, $"{id}: a fence reaches {top.Y:0.0} m under a road at {lowEdge:0.0} m");
+                    }
+                }
+            }
+
+            Assert.Equal(id == "figure-eight", under);
+        }
+
+        [Theory]
+        [MemberData(nameof(Tracks))]
         public void TheRoadNeverRunsIntoItself(string id)
         {
             var spline = Layout(id).Spline;

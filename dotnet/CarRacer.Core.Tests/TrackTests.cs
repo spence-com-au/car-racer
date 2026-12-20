@@ -310,5 +310,37 @@ namespace CarRacer.Core.Tests
                 Assert.True(towardsRight ? side > 0.99f : side < -0.99f);
             }
         }
+
+        [Theory]
+        [InlineData(0)]
+        [InlineData(2)]
+        public void AFenceStandsUprightOnEveryWallFacingTheWayItDoes(int track)
+        {
+            var layout = TrackCatalog.Layouts[track];
+            var mesh = RoadMeshBuilder.Build(layout.Spline, layout.Definition.WallHeight, pit: layout.PitLane);
+            AssertFenced(new[] { mesh.LeftWall, mesh.RightWall, mesh.PitWalls }, mesh.Fences);
+            AssertFenced(new[] { mesh.PitMouths }, mesh.PitMouthFences);
+
+            // Each wall's quads, raised onto its top, in its order: so each faces the way the wall under it does.
+            static void AssertFenced(MeshData[] walls, MeshData fence)
+            {
+                Assert.Equal(walls.Sum(w => w.TriangleCount), fence.TriangleCount);
+                int offset = 0;
+                int triangle = 0;
+                foreach (var wall in walls)
+                {
+                    foreach (int index in wall.Triangles)
+                    {
+                        Vec3 top = wall.Vertices[index % 2 == 0 ? index + 1 : index];
+                        Vec3 expected = index % 2 == 0 ? top : top + Vec3.Up * RoadMeshBuilder.FenceHeight;
+                        Assert.True(expected.ApproximatelyEquals(fence.Vertices[fence.Triangles[triangle]], 1e-4f));
+                        Assert.Equal(wall.Normals[index], fence.Normals[fence.Triangles[triangle]]);
+                        Assert.Equal(offset + index, fence.Triangles[triangle++]);
+                    }
+
+                    offset += wall.Vertices.Count;
+                }
+            }
+        }
     }
 }

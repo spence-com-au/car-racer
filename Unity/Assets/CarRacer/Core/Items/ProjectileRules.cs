@@ -16,7 +16,10 @@ namespace CarRacer.Core.Items
         /// <summary>The player a Missile or Seeker chases, or <see cref="ProjectileRules.NoTarget"/>.</summary>
         public byte TargetId;
 
-        /// <summary>The height a Bomb bounces on (the ground under its launch) and a Missile flies at.</summary>
+        /// <summary>
+        /// The height a Bomb bounces at and a Missile or Seeker flies at: its launch height, or on a
+        /// <see cref="ProjectileCourse"/> <see cref="ProjectileRules.RideHeight"/> above the ground under it.
+        /// </summary>
         public float GroundY;
 
         public long LaunchedAtMs;
@@ -40,12 +43,13 @@ namespace CarRacer.Core.Items
 
         /// <summary>
         /// A Seeker hunts the leader: faster and nimbler than a Missile and longer-lived, so it can
-        /// come from the back of the pack. It flies past every other car and blows up on reaching its
-        /// target, catching anyone close to the leader too.
+        /// come from the back of the pack, catching a leader half a lap ahead along the longest track's
+        /// road. It flies past every other car and blows up on reaching its target, catching anyone
+        /// close to the leader too.
         /// </summary>
         public const float SeekerSpeed = 55f;
         public const float SeekerTurnDegreesPerSecond = 360f;
-        public const long SeekerLifetimeMs = 9000;
+        public const long SeekerLifetimeMs = 14000;
         public const float SeekerBlastRadius = 5f;
         public const float SeekerPush = 12f;
 
@@ -57,7 +61,10 @@ namespace CarRacer.Core.Items
         public const float BombThrowUp = 9f;
         public const float Gravity = 25f;
 
-        /// <summary>The share of a Bomb's falling speed kept when it bounces, and of its rolling speed.</summary>
+        /// <summary>
+        /// The share of a Bomb's speed into the ground or a wall kept when it bounces off it, and of its rolling speed
+        /// when it bounces on the ground.
+        /// </summary>
         public const float BombBounce = 0.5f;
         public const float BombRoll = 0.8f;
 
@@ -71,6 +78,15 @@ namespace CarRacer.Core.Items
 
         /// <summary>A projectile meets a car when their centres come this close.</summary>
         public const float HitRadius = 1.6f;
+
+        /// <summary>On a course, a projectile rides this high over the ground, as high as a car's middle.</summary>
+        public const float RideHeight = 0.6f;
+
+        /// <summary>On a course, a projectile keeps this far inside the walls.</summary>
+        public const float Radius = 0.4f;
+
+        /// <summary>A projectile moves at most this far at a time, so it meets every wall in its way.</summary>
+        private const float MaxMove = 1f;
 
         public static Projectile LaunchMissile(ItemUsedMessage used, byte targetId, long nowMs) =>
             LaunchHoming(ItemKind.Missile, used, targetId, nowMs);
@@ -119,34 +135,79 @@ namespace CarRacer.Core.Items
         }
 
         /// <summary>
-        /// Moves a projectile on by <paramref name="deltaSeconds"/>. A Missile or Seeker with a target
-        /// turns towards it (no faster than its turn rate) and skims at its launch height; a Bomb
-        /// falls and bounces on the ground it was thrown from.
+        /// Moves a projectile on by <paramref name="deltaSeconds"/>. A Missile or Seeker turns towards its target (no
+        /// faster than its turn rate) and skims at its height; a Bomb falls and bounces. On a
+        /// <paramref name="course"/> they ride over its ground and stay within its walls, a Missile or Seeker sliding
+        /// along a wall it meets and steering along the road for its target, and a Bomb bouncing off it. Without one,
+        /// they fly over open ground at their launch height.
         /// </summary>
-        public static Projectile Step(Projectile p, float deltaSeconds, bool hasTarget, Vec3 targetPosition)
+        public static Projectile Step(
+            Projectile p, float deltaSeconds, bool hasTarget, Vec3 targetPosition, ProjectileCourse course = null)
         {
-            if (IsHoming(p.Kind))
+            int moves = Math.Max(1, (int)MathF.Ceiling(p.Velocity.Length * deltaSeconds / MaxMove));
+            float dt = deltaSeconds / moves;
+            for (int i = 0; i < moves; i++)
             {
-                var (speed, turnRate, _) = HomingStats(p.Kind);
-                var direction = p.Velocity.Flattened.Normalized;
-                if (hasTarget)
-                {
-                    var toTarget = (targetPosition - p.Position).Flattened;
-                    if (toTarget.LengthSquared > 1e-4f)
-                    {
-                        float turn = Angles.WrapSigned(Angles.Heading(toTarget) - Angles.Heading(direction));
-                        float maxTurn = turnRate * (MathF.PI / 180f) * deltaSeconds;
-                        direction = Vec3.RotateAroundUp(direction, Math.Max(-maxTurn, Math.Min(maxTurn, turn)));
-                    }
-                }
+                p = IsHoming(p.Kind) ? Fly(p, dt, hasTarget, targetPosition, course) : Lob(p, dt, course);
+            }
 
-                p.Velocity = direction * speed;
-                p.Position = new Vec3(p.Position.X, p.GroundY, p.Position.Z) + p.Velocity * deltaSeconds;
+            return p;
+        }
+
+        private static Projectile Fly(Projectile p, float dt, bool hasTarget, Vec3 target, ProjectileCourse course)
+        {
+            var (speed, turnRate, _) = HomingStats(p.Kind);
+            var direction = p.Velocity.Flattened.Normalized;
+            var aim = course != null ? course.Aim(p.Position, direction, hasTarget, target)
+                : hasTarget ? target : (Vec3?)null;
+            var toAim = aim.HasValue ? (aim.Value - p.Position).Flattened : Vec3.Zero;
+            if (toAim.LengthSquared > 1e-4f)
+            {
+                float turn = Angles.WrapSigned(Angles.Heading(toAim) - Angles.Heading(direction));
+                float maxTurn = turnRate * (MathF.PI / 180f) * dt;
+                direction = Vec3.RotateAroundUp(direction, Math.Max(-maxTurn, Math.Min(maxTurn, turn)));
+            }
+
+            p.Velocity = direction * speed;
+            p.Position = new Vec3(p.Position.X, p.GroundY, p.Position.Z) + p.Velocity * dt;
+            if (course == null)
+            {
                 return p;
             }
 
-            var velocity = p.Velocity - Vec3.Up * (Gravity * deltaSeconds);
-            var position = p.Position + velocity * deltaSeconds;
+            var footing = course.Keep(p.Position, Radius);
+            p.GroundY = footing.GroundY + RideHeight;
+            p.Position = new Vec3(footing.Position.X, p.GroundY, footing.Position.Z);
+
+            // It slides along a wall it meets, at full speed.
+            float into = Vec3.Dot(p.Velocity, footing.Wall);
+            var along = (p.Velocity - footing.Wall * into).Normalized;
+            if (into < 0f && along != Vec3.Zero)
+            {
+                p.Velocity = along * speed;
+            }
+
+            return p;
+        }
+
+        private static Projectile Lob(Projectile p, float dt, ProjectileCourse course)
+        {
+            var velocity = p.Velocity - Vec3.Up * (Gravity * dt);
+            var position = p.Position + velocity * dt;
+            if (course != null)
+            {
+                var footing = course.Keep(position, Radius);
+                position = new Vec3(footing.Position.X, position.Y, footing.Position.Z);
+                p.GroundY = footing.GroundY + RideHeight;
+
+                // It bounces off a wall as off the ground.
+                float into = Vec3.Dot(velocity, footing.Wall);
+                if (into < 0f)
+                {
+                    velocity -= footing.Wall * ((1f + BombBounce) * into);
+                }
+            }
+
             if (position.Y < p.GroundY)
             {
                 position.Y = p.GroundY;
