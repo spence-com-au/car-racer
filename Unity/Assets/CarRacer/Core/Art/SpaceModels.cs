@@ -70,7 +70,7 @@ namespace CarRacer.Core.Art
                     throw new ArgumentException($"No space model '{name}'.", nameof(name));
             }
 
-            (model.Min, model.Max) = Bounds(model.Parts.SelectMany(part => part.Positions));
+            (model.Min, model.Max) = ObjModel.BoundsOf(model.Parts.SelectMany(part => part.Positions));
             return model;
         }
 
@@ -124,7 +124,7 @@ namespace CarRacer.Core.Art
             var points = corners.ConvertAll(p => p.Normalized * (1f - lumpiness * (float)random.NextDouble()));
 
             // Centred on its bounds, where SceneryMesh puts it, and sized to reach AsteroidRadius from there.
-            var (low, high) = Bounds(points);
+            var (low, high) = ObjModel.BoundsOf(points);
             var middle = (low + high) / 2f;
             float reach = points.Max(p => (p - middle).Length);
             points = points.ConvertAll(p => (p - middle) * (AsteroidRadius / reach));
@@ -185,19 +185,6 @@ namespace CarRacer.Core.Art
             {
                 Block(engine, new Vec3(x, 1.2f, -5.2f), 0.55f, 0.55f, new Vec3(x, 1.2f, -4.5f), 0.55f, 0.55f);
             }
-        }
-
-        private static (Vec3 Min, Vec3 Max) Bounds(IEnumerable<Vec3> points)
-        {
-            var min = new Vec3(float.MaxValue, float.MaxValue, float.MaxValue);
-            var max = new Vec3(float.MinValue, float.MinValue, float.MinValue);
-            foreach (var p in points)
-            {
-                min = new Vec3(MathF.Min(min.X, p.X), MathF.Min(min.Y, p.Y), MathF.Min(min.Z, p.Z));
-                max = new Vec3(MathF.Max(max.X, p.X), MathF.Max(max.Y, p.Y), MathF.Max(max.Z, p.Z));
-            }
-
-            return (min, max);
         }
 
         private static ObjPart Part(ObjModel model, string material)
