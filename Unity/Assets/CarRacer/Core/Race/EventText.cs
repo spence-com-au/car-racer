@@ -73,6 +73,38 @@ namespace CarRacer.Core.Race
             _ => result.DidNotFinish ? "DNF" : RaceFormat.Time(result.RaceTimeMs),
         };
 
+        /// <summary>
+        /// Tag's line where the item slot would be (design doc §7.0), from the countdown to the end of the event:
+        /// "Runner", or for It "You're It", or "Tag in 2" until it can tag at <paramref name="nowMs"/> (this phone's
+        /// clock); null in any other event.
+        /// </summary>
+        public static string TagRole(IRaceView race, byte playerId, long nowMs)
+        {
+            byte it = EventCars.MarkedIt(race);
+            if (it == HostSession.NoPlayer)
+            {
+                return null;
+            }
+
+            long waitMs = EventCars.ItCanTagFromMs(race) - nowMs;
+            return it != playerId ? "Runner" : waitMs > 0 ? $"Tag in {(waitMs + 999) / 1000}" : "You're It";
+        }
+
+        /// <summary>
+        /// What pops up on <paramref name="me"/>'s phone when It goes from <paramref name="previousIt"/> to
+        /// <paramref name="it"/> in Tag (design doc §7.0): "You're It!", "Tagged Sam!" when it was theirs to pass on, or
+        /// "Sam is It", and null if It is still the same or nobody.
+        /// </summary>
+        public static string TagBanner(byte previousIt, byte it, byte me, Func<byte, string> nameOf)
+        {
+            if (it == previousIt || it == HostSession.NoPlayer)
+            {
+                return null;
+            }
+
+            return it == me ? "You're It!" : previousIt == me ? $"Tagged {nameOf(it)}!" : $"{nameOf(it)} is It";
+        }
+
         /// <summary>How a player reads in the phones' lobby: "host", "bot", "runs the room", "ready" or "not ready".</summary>
         public static string LobbyState(RosterEntry player, byte leaderId)
         {

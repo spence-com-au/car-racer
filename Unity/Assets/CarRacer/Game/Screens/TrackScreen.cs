@@ -58,6 +58,8 @@ namespace CarRacer.Game.Screens
         private ICarInputSource _inputSource;
         private PlayerCarInput _playerInput;
         private NetworkSession _session;
+        private ArenaVenues _venues;
+        private bool _inCity;
         private RampsAndBoostsView _rampsAndBoosts;
         private GorillasView _gorillas;
 
@@ -211,7 +213,7 @@ namespace CarRacer.Game.Screens
         private void StartSession(System.Func<NetworkSession> startSession)
         {
             _session = startSession();
-            ArenaVenues.Build(transform);
+            _venues = ArenaVenues.Build(transform);
             gameObject.AddComponent<NetworkedCars>().Initialise(this, _session);
         }
 
@@ -350,6 +352,12 @@ namespace CarRacer.Game.Screens
                 ShowRampsAndBoosts(EventCars.RampsAndBoostsOut(race.Mode, race.Phase, race.Rules, next));
                 ShowGorillas(EventCars.GorillasOut(race.Mode, race.Phase, race.Rules, next));
                 ShowPits(EventCars.PitsOpen(race.Mode, race.Phase, race.Rules, next));
+                bool inCity = EventCars.InCity(race.Mode, race.Phase);
+                if (inCity != _inCity)
+                {
+                    _inCity = inCity;
+                    _venues.City.Show(inCity);
+                }
             }
 
             _gorillas.Pose(ClockMs);
@@ -419,12 +427,12 @@ namespace CarRacer.Game.Screens
         /// Puts this phone's car at rest on its starting spot for <paramref name="mode"/>: grid slot
         /// <paramref name="slot"/> on the track, or spot <paramref name="slot"/> round an arena, and
         /// switches to the overhead camera in Battle (design doc §6). Monster Jam keeps the
-        /// chase camera, to see the jumps.
+        /// chase camera, to see the jumps, and Tag, to see down the streets.
         /// </summary>
         public void PlaceLocalCarAtStart(int slot, GameMode mode)
         {
             PlaceAtStart(Car, slot, mode);
-            CameraRig.ArenaCentre = mode == GameMode.Race || mode == GameMode.Monster ? (Vector3?)null : ArenaLayout.CentreFor(mode).ToUnity();
+            CameraRig.ArenaCentre = mode == GameMode.Battle ? ArenaLayout.CentreFor(mode).ToUnity() : (Vector3?)null;
             CameraRig.Snap();
         }
 

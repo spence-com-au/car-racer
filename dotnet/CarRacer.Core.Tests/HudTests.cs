@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using CarRacer.Core.Arena;
 using CarRacer.Core.Driving;
 using CarRacer.Core.Numerics;
 using CarRacer.Core.Race;
@@ -146,6 +147,20 @@ namespace CarRacer.Core.Tests
             Assert.Equal(right.X - a.X, up.Y - a.Y, 5);
             Assert.Equal(a.Y, right.Y, 5);
             Assert.True(right.X > a.X && up.Y > a.Y, "east is right, north is up");
+        }
+
+        [Fact]
+        public void TheCitysMapFitsItsFenceInsideTheMargins()
+        {
+            var fenced = CityLayout.Fenced;
+            var map = new MiniMap(fenced);
+            Assert.Empty(map.Outline);
+            Vec2 southWest = map.ToMap(new Vec3(fenced.MinX, 0f, fenced.MinZ));
+            Vec2 northEast = map.ToMap(new Vec3(fenced.MaxX, 0f, fenced.MaxZ));
+            Assert.Equal(MiniMap.Margin, southWest.X, 4);
+            Assert.Equal(MiniMap.Margin, southWest.Y, 4);
+            Assert.Equal(1f - MiniMap.Margin, northEast.X, 4);
+            Assert.Equal(1f - MiniMap.Margin, northEast.Y, 4);
         }
 
         [Fact]

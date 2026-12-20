@@ -7,8 +7,8 @@ namespace CarRacer.Game.Audio
 {
     /// <summary>
     /// Sound effects (design doc §13): CC0 clips in <c>Resources/Audio</c> (<c>docs/credits.md</c>), played where they
-    /// happen or, for this phone's own car, straight to the speaker; the menu ticks made in code
-    /// (<see cref="UiTone"/>); and the sound-effects volume, remembered.
+    /// happen or, for this phone's own car, straight to the speaker; the menu ticks and Tag's siren made in code
+    /// (<see cref="UiTone"/>, <see cref="SirenTone"/>); and the sound-effects volume, remembered.
     /// </summary>
     public static class GameAudio
     {
@@ -17,6 +17,7 @@ namespace CarRacer.Game.Audio
         private static readonly Dictionary<Sfx, AudioClip> Clips = new Dictionary<Sfx, AudioClip>();
         private static readonly Dictionary<UiSound, AudioClip> UiClips = new Dictionary<UiSound, AudioClip>();
         private static AudioSource _speaker;
+        private static AudioClip _siren;
         private static int? _volumeStep;
 
         public static int VolumeStep
@@ -85,6 +86,19 @@ namespace CarRacer.Game.Audio
             }
 
             return clip;
+        }
+
+        /// <summary>Tag's siren loop, made once.</summary>
+        public static AudioClip SirenClip()
+        {
+            if (_siren == null)
+            {
+                float[] samples = SirenTone.Make();
+                _siren = AudioClip.Create("Siren", samples.Length, 1, SirenTone.SampleRate, false);
+                _siren.SetData(samples, 0);
+            }
+
+            return _siren;
         }
 
         private static AudioSource Speaker()

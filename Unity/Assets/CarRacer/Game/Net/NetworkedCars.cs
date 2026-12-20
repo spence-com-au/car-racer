@@ -8,6 +8,7 @@ using CarRacer.Core.Numerics;
 using CarRacer.Core.Physics;
 using CarRacer.Core.Race;
 using CarRacer.Core.Track;
+using CarRacer.Game.Arenas;
 using CarRacer.Game.Audio;
 using CarRacer.Game.Bots;
 using CarRacer.Game.Driving;
@@ -28,7 +29,8 @@ namespace CarRacer.Game.Net
     /// In Battle (§7.0) the cars start round the arena instead, a car that is out can't be
     /// driven any more, and an item hit that lands on this phone's car goes to the host's referee. In
     /// Monster Jam every car is drawn as a monster truck, this phone's truck handles like one, and
-    /// its jumps and crushes go to the host for its score.
+    /// its jumps and crushes go to the host for its score. In Tag It wears the beacon, this phone's
+    /// car is held at the start and faster while It, and on the host its touches go to the referee.
     /// </summary>
     public sealed class NetworkedCars : MonoBehaviour
     {
@@ -55,6 +57,7 @@ namespace CarRacer.Game.Net
         // Monster Jam: when this phone last showed a crush on each victim, so the popup keeps to the host's cooldown.
         private readonly Dictionary<byte, long> _lastCrushPopupMs = new Dictionary<byte, long>();
         private ShieldBubble _shieldBubble;
+        private TagBeacon _beacon;
         private BotCars _botCars;
         private TrackScreen _screen;
         private NetworkSession _session;
@@ -85,6 +88,7 @@ namespace CarRacer.Game.Net
             _session = session;
             _bumpMonitor = new BumpMonitor(_bumpSettings);
             _carExaggeration = _bumpSettings.Exaggeration;
+            _beacon = TagBeacon.Build(transform);
             _session.CarStateReceived += OnCarState;
             _session.HitReceived += OnHit;
             if (session.IsHost)
@@ -182,12 +186,38 @@ namespace CarRacer.Game.Net
             }
 
             UseItems();
-            FollowOwnArenaState();
+            FollowOwnEventState();
+            byte it = EventCars.MarkedIt(_session.Race);
+            _beacon.Follow(BodyOf(it), it == _me);
+            _beacon.Ready = now >= EventCars.ItCanTagFromMs(_session.Race);
             SendOwnState(now);
         }
 
-        /// <summary>In an arena, takes the controls away once this phone's car is out.</summary>
-        private void FollowOwnArenaState()
+        /// <summary>The drawn body of <paramref name="playerId"/>'s car, wherever it is driven from, or null.</summary>
+        private Transform BodyOf(byte playerId)
+        {
+            Transform car = null;
+            if (playerId == _me && _screen.Car != null)
+            {
+                car = _screen.Car.transform;
+            }
+            else if (_remotes.TryGetValue(playerId, out var remote))
+            {
+                car = remote.transform;
+            }
+            else if (_botCars != null && _botCars.CarOf(playerId) != null)
+            {
+                car = _botCars.CarOf(playerId).transform;
+            }
+
+            return car != null ? car.Find("Body") : null;
+        }
+
+        /// <summary>
+        /// Takes the controls away once this phone's car is out of an arena, or while Tag holds it as It at the start,
+        /// and gives it It's speed edge.
+        /// </summary>
+        private void FollowOwnEventState()
         {
             var car = _screen.Car;
             if (car == null)
@@ -195,9 +225,11 @@ namespace CarRacer.Game.Net
                 return;
             }
 
+            var race = _session.Race;
+            car.SpeedEdge = EventCars.SpeedEdge(race, _me);
             if (_phase == RacePhase.Racing)
             {
-                car.InputLocked = ArenaStandings.IsOut(_session.Race, _me);
+                car.InputLocked = ArenaStandings.IsOut(race, _me) || EventCars.HeldAtStart(race, _me, NetworkSession.NowMs);
             }
         }
 
@@ -355,6 +387,9 @@ namespace CarRacer.Game.Net
             foreach (var other in BumpOffOthers(car, _me, _bumpMonitor))
             {
                 ReportCrush(car.BodyVelocity.ToCore(), other.PlayerId, other.Position, other.Velocity);
+
+                // In Tag the host judges its own car's touches; a guest's phone sends every bump with the hit.
+                (_session.Race as HostRace)?.ReportOwnTouch(other.PlayerId);
             }
 
             if (_phase != RacePhase.Racing)
