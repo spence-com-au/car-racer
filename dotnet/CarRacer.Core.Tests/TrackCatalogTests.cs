@@ -37,6 +37,7 @@ namespace CarRacer.Core.Tests
         [InlineData("ridge", 565f)]
         [InlineData("corkscrew", 715f)]
         [InlineData("skyway", 772f)]
+        [InlineData("lagoon", 690f)]
         public void EachTrackIsAboutAsLongAsItsDescriptionSays(string id, float metres)
         {
             // The lengths quoted in SampleTracks and the design doc, to within 10 m.
@@ -298,7 +299,10 @@ namespace CarRacer.Core.Tests
             Assert.Equal(0, detector.Update(from - Vec3.Up * 8f, to - Vec3.Up * 8f));
         }
 
-        /// <summary>Drives a bot once round with the real car model (no walls), following the road's height, and reports the lap time and closest approach to the edge.</summary>
+        /// <summary>
+        /// Drives a bot once round with the real car model (no walls), following the road's height, and reports the lap
+        /// time and closest approach to the edge. On the water it drives a boat, with a boat's grip.
+        /// </summary>
         private static (float Seconds, float Margin) DriveALap(TrackLayout track, BotDifficulty difficulty)
         {
             var spline = track.Spline;
@@ -307,12 +311,14 @@ namespace CarRacer.Core.Tests
             var start = spline.SampleAtDistance(0f);
             var state = new CarState { Heading = MathF.Atan2(start.Forward.X, start.Forward.Z) };
             var position = start.Position;
+            float grip = track.Definition.Setting == TrackSetting.Water ? WaterRules.GripShare : 1f;
             float travelled = 0f;
             float last = 0f;
             float margin = float.PositiveInfinity;
             for (float t = 0f; t < 120f; t += Dt)
             {
-                state = CarModel.Step(state, driver.Drive(state, position, Dt, null), grounded: true, Dt, tuning);
+                state = CarModel.Step(
+                    state, driver.Drive(state, position, Dt, null), grounded: true, Dt, tuning, gripShare: grip);
                 position += state.Velocity * Dt;
 
                 float distance = driver.TrackDistance;

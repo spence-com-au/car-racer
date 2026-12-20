@@ -195,7 +195,7 @@ namespace CarRacer.Tests
             try
             {
                 Assert.IsTrue(CarBodies.TryBuild(car, Color.red, CarModels.Race));
-                Assert.IsTrue(CarBodies.TryBuild(truck, Color.red, CarModels.Race, monster: true));
+                Assert.IsTrue(CarBodies.TryBuild(truck, Color.red, CarModels.Race, BodyStyle.MonsterTruck));
                 var carBody = car.GetChild(0);
                 var truckBody = truck.GetChild(0);
                 var carMesh = carBody.GetComponent<MeshFilter>().sharedMesh;
@@ -209,6 +209,33 @@ namespace CarRacer.Tests
             {
                 Object.DestroyImmediate(car.gameObject);
                 Object.DestroyImmediate(truck.gameObject);
+            }
+        }
+
+        [Test]
+        public void ABoatIsTheSameModelInAHullWithItsOwnMeshAndPaint()
+        {
+            var car = new GameObject("Car").transform;
+            var boat = new GameObject("Boat").transform;
+            try
+            {
+                Assert.IsTrue(CarBodies.TryBuild(car, Color.red, CarModels.Race));
+                Assert.IsTrue(CarBodies.TryBuild(boat, Color.red, CarModels.Race, BodyStyle.Boat));
+                var carBody = car.GetChild(0);
+                var boatBody = boat.GetChild(0);
+                var carMesh = carBody.GetComponent<MeshFilter>().sharedMesh;
+                var boatMesh = boatBody.GetComponent<MeshFilter>().sharedMesh;
+                Assert.AreEqual(CarModels.Race.Name + " boat", boatMesh.name);
+                Assert.Less(boatMesh.bounds.min.y, 0f, "the hull reaches under the water");
+                Assert.Greater(boatMesh.bounds.size.z, carMesh.bounds.size.z, "the bow reaches ahead of the car");
+                Assert.AreSame(
+                    carBody.GetComponent<MeshRenderer>().sharedMaterial,
+                    boatBody.GetComponent<MeshRenderer>().sharedMaterial);
+            }
+            finally
+            {
+                Object.DestroyImmediate(car.gameObject);
+                Object.DestroyImmediate(boat.gameObject);
             }
         }
     }

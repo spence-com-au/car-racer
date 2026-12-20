@@ -38,6 +38,9 @@ namespace CarRacer.Core.Track
             // In space, past SpaceRules.StartX and out of sight of the grass.
             new Vec3(3000f, 0f, 0f),
             new Vec3(3000f, 0f, 400f),
+
+            // On the lake, past WaterRules.EndX the other way.
+            new Vec3(-3000f, 0f, 0f),
         };
 
         /// <summary>
@@ -86,19 +89,11 @@ namespace CarRacer.Core.Track
         /// <summary>
         /// The grass under the whole scene: past every track's <see cref="Ground"/> on Earth and every arena's by
         /// <see cref="ViewDistance"/>, so wherever a camera is there, the ground runs out of sight before it runs out.
-        /// The space tracks are further off than that, with none under them.
+        /// The space and water tracks are further off than that, with none under them.
         /// </summary>
         public static (float MinX, float MaxX, float MinZ, float MaxZ) WorldGround()
         {
-            float minX = float.MaxValue, maxX = float.MinValue, minZ = float.MaxValue, maxZ = float.MinValue;
-            foreach (var layout in Layouts.Where(l => l.Definition.Setting == TrackSetting.Earth))
-            {
-                var ground = Ground(layout);
-                minX = Math.Min(minX, ground.MinX);
-                maxX = Math.Max(maxX, ground.MaxX);
-                minZ = Math.Min(minZ, ground.MinZ);
-                maxZ = Math.Max(maxZ, ground.MaxZ);
-            }
+            var (minX, maxX, minZ, maxZ) = GroundUnder(TrackSetting.Earth);
 
             foreach (var mode in new[] { GameMode.Battle, GameMode.Monster })
             {
@@ -111,6 +106,35 @@ namespace CarRacer.Core.Track
             }
 
             return (minX - ViewDistance, maxX + ViewDistance, minZ - ViewDistance, maxZ + ViewDistance);
+        }
+
+        /// <summary>
+        /// The lake round the water tracks: past every one's <see cref="Ground"/> by <see cref="ViewDistance"/>, like
+        /// <see cref="WorldGround"/>, so it reaches the horizon wherever a camera on the water looks.
+        /// </summary>
+        public static (float MinX, float MaxX, float MinZ, float MaxZ) Lake()
+        {
+            var (minX, maxX, minZ, maxZ) = GroundUnder(TrackSetting.Water);
+            return (minX - ViewDistance, maxX + ViewDistance, minZ - ViewDistance, maxZ + ViewDistance);
+        }
+
+        /// <summary>
+        /// The rectangle round every <see cref="Ground"/> of the tracks in <paramref name="setting"/>, not padded, so
+        /// <see cref="WorldGround"/> can take in the arenas before it pads them all.
+        /// </summary>
+        private static (float MinX, float MaxX, float MinZ, float MaxZ) GroundUnder(TrackSetting setting)
+        {
+            float minX = float.MaxValue, maxX = float.MinValue, minZ = float.MaxValue, maxZ = float.MinValue;
+            foreach (var layout in Layouts.Where(l => l.Definition.Setting == setting))
+            {
+                var ground = Ground(layout);
+                minX = Math.Min(minX, ground.MinX);
+                maxX = Math.Max(maxX, ground.MaxX);
+                minZ = Math.Min(minZ, ground.MinZ);
+                maxZ = Math.Max(maxZ, ground.MaxZ);
+            }
+
+            return (minX, maxX, minZ, maxZ);
         }
 
         /// <summary>A valid track index: <paramref name="index"/>, or 0 if it is out of range (e.g. from a newer host).</summary>

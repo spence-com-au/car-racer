@@ -251,13 +251,30 @@ namespace CarRacer.Core.Tests
             }
         }
 
-        [Fact]
-        public void OnTheWaterRocksRiseOutOfTheLakeAndALighthouseStandsInItsMostOpenWater()
+        [Theory]
+        [InlineData(-1)]
+        [MemberData(nameof(Tracks))]
+        public void OnTheWaterRocksRiseOutOfTheLakeAndALighthouseStandsInItsMostOpenWater(int track)
         {
-            // The oval with its bends levelled, so all of it is on the water.
-            var flat = SampleTracks.Oval();
-            flat.Points = flat.Points.Select(p => new TrackPoint(p.Position.X, 0f, p.Position.Z, p.Width)).ToArray();
-            var spline = new TrackLayout(flat).Spline;
+            // Each water track, and the oval with its bends levelled (-1), laid out on the water.
+            TrackSpline spline;
+            if (track < 0)
+            {
+                var flat = SampleTracks.Oval();
+                flat.Points = flat.Points
+                    .Select(p => new TrackPoint(p.Position.X, 0f, p.Position.Z, p.Width))
+                    .ToArray();
+                spline = new TrackLayout(flat).Spline;
+            }
+            else if (OnWater(track))
+            {
+                spline = TrackCatalog.Layouts[track].Spline;
+            }
+            else
+            {
+                return;
+            }
+
             Assert.All(spline.SampleEvenly(1f), s => Assert.Equal(0f, s.Position.Y, 3));
             var placements = TrackScenery.Place(spline, Width, 1f, null, TrackSetting.Water);
             Assert.DoesNotContain(

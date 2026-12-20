@@ -450,7 +450,14 @@ namespace CarRacer.Game.Driving
 
             var before = _state;
             _state = CarModel.Step(
-                _state, LastInput, Grounded, Time.fixedDeltaTime, Tuning, Damage.PerformanceFactor, PitStop.SpeedLimit);
+                _state,
+                LastInput,
+                Grounded,
+                Time.fixedDeltaTime,
+                Tuning,
+                Damage.PerformanceFactor,
+                PitStop.SpeedLimit,
+                WaterRules.GripAt(_body.position.ToCore()));
             if (wrecked)
             {
                 _state.Velocity *= Mathf.Exp(-WreckDrag * Time.fixedDeltaTime);
@@ -504,7 +511,9 @@ namespace CarRacer.Game.Driving
 
             if (Skids != null)
             {
-                Skids.Slide = Grounded ? SkidMarks.Slide(_state.Heading, _state.Velocity, _state.Drifting) : 0f;
+                var at = transform.position.ToCore();
+                float slide = SkidMarks.Trail(at, _state.Heading, _state.Velocity, _state.Drifting);
+                Skids.Slide = Grounded ? slide : 0f;
             }
 
             if (Exhaust != null)
@@ -530,7 +539,8 @@ namespace CarRacer.Game.Driving
             _visualLean = Mathf.Lerp(_visualLean, targetLean, blend);
 
             float roll = _visualLean + FlatTyreLook.Roll(_state.FlatSide);
-            _visual.rotation = Quaternion.Euler(0f, _state.Heading * Mathf.Rad2Deg + _visualDriftYaw, roll);
+            float yaw = _state.Heading * Mathf.Rad2Deg + _visualDriftYaw;
+            BoatLook.Pose(_visual, transform.position, yaw, roll, speedFraction, PlayerId);
             _visual.localScale = SquashLook.Scale(_state.Squashed, ref _flatness, dt);
         }
     }

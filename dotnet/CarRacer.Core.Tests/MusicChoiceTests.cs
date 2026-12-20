@@ -28,6 +28,7 @@ namespace CarRacer.Core.Tests
             Assert.Equal("ridge", MusicChoice.For(true, GameMode.Race, 7));
             Assert.Equal("corkscrew", MusicChoice.For(true, GameMode.Race, 8));
             Assert.Equal("skyway", MusicChoice.For(true, GameMode.Race, 9));
+            Assert.Equal("lagoon", MusicChoice.For(true, GameMode.Race, 10));
             Assert.Equal(TrackCatalog.Layouts.Count, MusicChoice.TrackTunes.Length);
         }
 

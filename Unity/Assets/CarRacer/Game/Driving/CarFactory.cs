@@ -81,11 +81,11 @@ namespace CarRacer.Game.Driving
         }
 
         /// <summary>
-        /// Swaps the body and paint of a car made here (design doc §11, picking a car in the lobby),
-        /// and its handling with them, leaving the car where it is. Takes the car's root object.
-        /// <paramref name="monster"/> draws it as a monster truck (Monster Jam, design doc §7.0).
+        /// Swaps the body and paint of a car made here (design doc §11, picking a car in the lobby), and its handling
+        /// with them, leaving the car where it is. Takes the car's root object. <paramref name="style"/> draws it as a
+        /// monster truck (Monster Jam, design doc §7.0) or a boat (on the water).
         /// </summary>
-        public static void ReplaceBody(GameObject car, Color colour, CarModel body, bool monster = false)
+        public static void ReplaceBody(GameObject car, Color colour, CarModel body, BodyStyle style = BodyStyle.Car)
         {
             var visual = car.transform.Find("Body");
             if (visual == null)
@@ -101,7 +101,7 @@ namespace CarRacer.Game.Driving
                 Object.Destroy(old.gameObject);
             }
 
-            BuildBody(visual, colour, body, monster);
+            BuildBody(visual, colour, body, style);
             var controller = car.GetComponent<CarController>();
             if (controller != null)
             {
@@ -128,9 +128,9 @@ namespace CarRacer.Game.Driving
             }
         }
 
-        private static void BuildBody(Transform visual, Color colour, CarModel body, bool monster = false)
+        private static void BuildBody(Transform visual, Color colour, CarModel body, BodyStyle style = BodyStyle.Car)
         {
-            if (CarBodies.TryBuild(visual, colour, body ?? CarModels.Race, monster))
+            if (CarBodies.TryBuild(visual, colour, body ?? CarModels.Race, style))
             {
                 return;
             }

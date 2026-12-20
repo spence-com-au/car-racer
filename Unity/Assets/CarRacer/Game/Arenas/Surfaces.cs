@@ -7,11 +7,11 @@ namespace CarRacer.Game.Arenas
 {
     /// <summary>
     /// The tracks' and arenas' textured surfaces (design doc §13), drawn by <see cref="SurfaceTextures"/>: asphalt, the
-    /// painted barrier walls (each in an Earth and a space paint), grass, the arenas' concrete and dirt floors
-    /// and padded walls, and the marks tyres and explosions leave on them all and the oil spilt on them; and the puffs
-    /// of smoke and fire and the glow of sparks, flames and lightning that cars and items give off. Each texture is
-    /// made once, mipmapped and filtered at grazing angles so it stays smooth into the distance, and each material
-    /// scales its texture to the size it should be in metres.
+    /// painted barrier walls (each in an Earth and a space paint, and the water course and its floating booms), grass
+    /// and the lake, the arenas' concrete and dirt floors and padded walls, and the marks tyres and explosions leave on
+    /// them all and the oil spilt on them; and the puffs of smoke and fire and the glow of sparks, flames and lightning
+    /// that cars and items give off. Each texture is made once, mipmapped and filtered at grazing angles so it stays
+    /// smooth into the distance, and each material scales its texture to the size it should be in metres.
     /// </summary>
     public static class Surfaces
     {
@@ -24,9 +24,12 @@ namespace CarRacer.Game.Arenas
         private static Material _wall;
         private static Material _spaceRoad;
         private static Material _spaceWall;
+        private static Material _waterRoad;
+        private static Material _waterWall;
         private static Material _bowlWall;
         private static Material _stadiumWall;
         private static Material _skidMark;
+        private static Material _wake;
         private static Material _smokePuff;
         private static Material _firePuff;
         private static Material _glow;
@@ -36,7 +39,9 @@ namespace CarRacer.Game.Arenas
         private static Material _bolt;
         private static Material _shield;
         private static Texture2D _puff;
+        private static Texture2D _mark;
         private static Texture2D _grass;
+        private static Texture2D _water;
         private static Texture2D _concrete;
         private static Texture2D _dirt;
 
@@ -46,7 +51,9 @@ namespace CarRacer.Game.Arenas
         /// </summary>
         public static Material Road(TrackSetting setting)
         {
-            ref var road = ref setting == TrackSetting.Space ? ref _spaceRoad : ref _road;
+            ref var road = ref setting == TrackSetting.Space ? ref _spaceRoad
+                : ref setting == TrackSetting.Water ? ref _waterRoad
+                : ref _road;
             if (road == null)
             {
                 const int size = SurfaceTextures.AsphaltSize;
@@ -63,7 +70,9 @@ namespace CarRacer.Game.Arenas
         /// </summary>
         public static Material Wall(TrackSetting setting)
         {
-            ref var wall = ref setting == TrackSetting.Space ? ref _spaceWall : ref _wall;
+            ref var wall = ref setting == TrackSetting.Space ? ref _spaceWall
+                : ref setting == TrackSetting.Water ? ref _waterWall
+                : ref _wall;
             if (wall == null)
             {
                 const int width = SurfaceTextures.BarrierWidth;
@@ -79,18 +88,15 @@ namespace CarRacer.Game.Arenas
         /// A new grass material for a patch <paramref name="width"/> by <paramref name="depth"/> metres, for the caller
         /// to destroy. Unity's plane spreads its texture once across, so this repeats it every few metres instead.
         /// </summary>
-        public static Material Grass(float width, float depth)
-        {
-            if (_grass == null)
-            {
-                const int size = SurfaceTextures.GrassSize;
-                _grass = Make("Grass", SurfaceTextures.Grass(), size, size);
-            }
+        public static Material Grass(float width, float depth) =>
+            Tiled(ref _grass, "Grass", SurfaceTextures.Grass, width, depth);
 
-            var grass = SimpleMaterials.Textured(_grass);
-            grass.mainTextureScale = new Vector2(width / GrassTileMetres, depth / GrassTileMetres);
-            return grass;
-        }
+        /// <summary>
+        /// A new material of the lake's water for a patch <paramref name="width"/> by <paramref name="depth"/> metres,
+        /// as <see cref="Grass"/>.
+        /// </summary>
+        public static Material Water(float width, float depth) =>
+            Tiled(ref _water, "Water", SurfaceTextures.Water, width, depth);
 
         /// <summary>A new material of the bowl's concrete, to size with <see cref="FitDisc"/> and destroy.</summary>
         public static Material Concrete() =>
@@ -113,12 +119,23 @@ namespace CarRacer.Game.Arenas
         {
             if (_skidMark == null)
             {
-                var texture = SurfaceTextures.SkidMark();
-                var mark = Make("Skid mark", texture, SurfaceTextures.SkidMarkWidth, SurfaceTextures.SkidMarkHeight);
-                _skidMark = SimpleMaterials.Darkening(mark);
+                _skidMark = SimpleMaterials.Darkening(Mark());
             }
 
             return _skidMark;
+        }
+
+        /// <summary>
+        /// A boat's foaming wake: the tyre marks' strips, blended over the water in their colour instead.
+        /// </summary>
+        public static Material Wake()
+        {
+            if (_wake == null)
+            {
+                _wake = SimpleMaterials.Blended(Mark());
+            }
+
+            return _wake;
         }
 
         /// <summary>
@@ -244,6 +261,18 @@ namespace CarRacer.Game.Arenas
             return _puff;
         }
 
+        /// <summary>The tyre marks' texture, shared by the skid marks and the wakes.</summary>
+        private static Texture2D Mark()
+        {
+            if (_mark == null)
+            {
+                var texture = SurfaceTextures.SkidMark();
+                _mark = Make("Skid mark", texture, SurfaceTextures.SkidMarkWidth, SurfaceTextures.SkidMarkHeight);
+            }
+
+            return _mark;
+        }
+
         /// <summary>
         /// Sizes <paramref name="floor"/> for the top of a Unity cylinder <paramref name="diameter"/> metres across.
         /// The cylinder spreads its texture once across its top, so this repeats it every few metres instead, centred
@@ -264,6 +293,22 @@ namespace CarRacer.Game.Arenas
         {
             wall.mainTextureScale = new Vector2(1f / shown, 1f);
             wall.mainTextureOffset = new Vector2((shown - 1f) / 2f / shown, 0f);
+        }
+
+        /// <summary>
+        /// A new material repeating a ground texture of <see cref="SurfaceTextures.GrassSize"/> every
+        /// <see cref="GrassTileMetres"/> across a patch <paramref name="width"/> by <paramref name="depth"/> metres.
+        /// </summary>
+        private static Material Tiled(ref Texture2D texture, string name, Func<byte[]> draw, float width, float depth)
+        {
+            if (texture == null)
+            {
+                texture = Make(name, draw(), SurfaceTextures.GrassSize, SurfaceTextures.GrassSize);
+            }
+
+            var material = SimpleMaterials.Textured(texture);
+            material.mainTextureScale = new Vector2(width / GrassTileMetres, depth / GrassTileMetres);
+            return material;
         }
 
         private static Texture2D Floor(ref Texture2D texture, string name, Func<byte[]> draw)
