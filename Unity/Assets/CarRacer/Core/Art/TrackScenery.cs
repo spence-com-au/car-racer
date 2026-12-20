@@ -6,7 +6,9 @@ using CarRacer.Core.Track;
 
 namespace CarRacer.Core.Art
 {
-    /// <summary>One Racing Kit, <see cref="SpaceModels"/> or <see cref="LakeModels"/> piece placed in the world.</summary>
+    /// <summary>
+    /// One Racing Kit, <see cref="SpaceModels"/> or <see cref="LakeModels"/> piece placed in the world.
+    /// </summary>
     public struct PropPlacement
     {
         /// <summary>
@@ -88,7 +90,9 @@ namespace CarRacer.Core.Art
         /// <param name="modelWidth">A model's width (x extent) before scaling, to fit the gantry across the road.</param>
         /// <param name="treeShare">The share of the trees to keep, from 0 to 1 (fewer on Low quality, design doc §14).</param>
         /// <param name="pit">The track's pit lane, kept clear like the road, if it has one.</param>
-        /// <param name="setting">Where the track is: on the grass, in space or on the water, each with its own pieces.</param>
+        /// <param name="setting">
+        /// Where the track is: on the grass, in space or on the water, each with its own pieces.
+        /// </param>
         public static List<PropPlacement> Place(
             TrackSpline spline,
             Func<string, float> modelWidth,
@@ -248,7 +252,8 @@ namespace CarRacer.Core.Art
             TryFloat(placements, footprints, road, LakeModels.Lighthouse, foot, 0f, 1f, LakeModels.LighthouseRadius);
 
             ScatterAsteroids(
-                spline, placements, footprints, road, random, RockMinScale, RockMaxScale, 20f, radius => -RockSink * radius);
+                spline, placements, footprints, road, random, RockMinScale, RockMaxScale, 20f,
+                radius => -RockSink * radius);
         }
 
         /// <summary>
@@ -292,8 +297,8 @@ namespace CarRacer.Core.Art
         }
 
         /// <summary>
-        /// Keeps an even <paramref name="share"/> of the trees, or of the asteroids in space and the rocks on the water,
-        /// so a lower quality's are some of the higher one's, in the same spots.
+        /// Keeps an even <paramref name="share"/> of the trees, or of the asteroids in space and the rocks on the
+        /// water, so a lower quality's are some of the higher one's, in the same spots.
         /// </summary>
         private static List<PropPlacement> KeepShareOfTrees(List<PropPlacement> placements, float share)
         {

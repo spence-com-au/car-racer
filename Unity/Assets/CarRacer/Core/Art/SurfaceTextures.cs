@@ -8,11 +8,11 @@ namespace CarRacer.Core.Art
     /// The tracks' and arenas' surface textures (design doc §13), drawn in code so no image files ship: asphalt with
     /// white edge lines, grass, the red and white painted blocks of the barrier walls (and space's bluer road and
     /// violet and ice walls, and the lake's water, buoy lines and floating booms), the arenas' floors and their padded
-    /// walls, and the marks tyres leave; a puff of a damaged
-    /// car's smoke or of an explosion's fire; a glow for sparks, flames and flashes; the scorch an explosion leaves;
-    /// and an oil slick and its sheen. Each is RGBA bytes, 4 a pixel with rows from the bottom up as Unity loads them;
-    /// each is the same every time, and each tiles without a seam but the wall panels, the skid mark, which repeats
-    /// only along its length, and the puff, glow, scorch and slick, which never repeat.
+    /// walls, and the marks tyres leave; a puff of a damaged car's smoke or of an explosion's fire; a glow for sparks,
+    /// flames and flashes; the scorch an explosion leaves; and an oil slick and its sheen. Each is RGBA bytes, 4 a
+    /// pixel with rows from the bottom up as Unity loads them; each is the same every time, and each tiles without a
+    /// seam but the wall panels, the skid mark, which repeats only along its length, and the puff, glow, scorch and
+    /// slick, which never repeat.
     /// </summary>
     public static class SurfaceTextures
     {
@@ -199,8 +199,8 @@ namespace CarRacer.Core.Art
         }
 
         /// <summary>
-        /// The course on the water, as <see cref="Asphalt"/> maps it: the lake's water, and near each edge a rope with an
-        /// orange float on it every quarter of a road width.
+        /// The course on the water, as <see cref="Asphalt"/> maps it: the lake's water, and near each edge a rope with
+        /// an orange float on it every quarter of a road width.
         /// </summary>
         private static byte[] Course()
         {
@@ -236,14 +236,17 @@ namespace CarRacer.Core.Art
             return rgba;
         }
 
-        /// <summary>The colour of the water at <paramref name="u"/>, <paramref name="v"/> of a tile, which repeats.</summary>
+        /// <summary>
+        /// The colour of the water at <paramref name="u"/>, <paramref name="v"/> of a tile, which repeats.
+        /// </summary>
         private static Vec3 WaterAt(float u, float v)
         {
             float swell = Fractal(u, v, 4, 4, 3, WaterSeed);
             float ripples = Fractal(u, v, 12, 48, 2, WaterSeed + 1);
             var colour = Vec3.Lerp(DeepWater, ShallowWater, SmoothStep(0.25f, 0.75f, swell));
             colour *= 0.8f + 0.4f * ripples;
-            float glint = SmoothStep(0.68f, 0.8f, Fractal(u, v, 24, 96, 2, WaterSeed + 2)) * SmoothStep(0.5f, 0.7f, ripples);
+            float flecks = SmoothStep(0.68f, 0.8f, Fractal(u, v, 24, 96, 2, WaterSeed + 2));
+            float glint = flecks * SmoothStep(0.5f, 0.7f, ripples);
             return Vec3.Lerp(colour, Sparkle, 0.8f * glint);
         }
 

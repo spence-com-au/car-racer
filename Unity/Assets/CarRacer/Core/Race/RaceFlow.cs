@@ -675,8 +675,9 @@ namespace CarRacer.Core.Race
 
         /// <summary>
         /// How a car at <paramref name="position"/> is drawn in <paramref name="phase"/> of a <paramref name="mode"/>
-        /// event: as a monster truck through Monster Jam (<see cref="AreTrucks"/>), as a boat wherever it is on the water
-        /// (<see cref="WaterRules.Contains"/>), in a race there or in the lobby after one, and otherwise as itself.
+        /// event: as a monster truck through Monster Jam (<see cref="AreTrucks"/>), as a boat wherever it is on the
+        /// water (<see cref="WaterRules.Contains"/>), in a race there or in the lobby after one, and otherwise as
+        /// itself.
         /// </summary>
         public static BodyStyle StyleAt(GameMode mode, RacePhase phase, Vec3 position) =>
             AreTrucks(mode, phase) ? BodyStyle.MonsterTruck

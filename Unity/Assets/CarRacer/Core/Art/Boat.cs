@@ -10,9 +10,9 @@ namespace CarRacer.Core.Art
     /// to its gunwales (<see cref="GunwaleHeight"/>), over the arches the wheels leave, and between them the car sits
     /// in an open cockpit with a white deck at <see cref="DeckShare"/> of its height, so it shows from above even when
     /// it is no taller than its wheels, as a race car is. A foredeck comes to a point ahead of it, and an outboard
-    /// motor hangs on the transom. The water line is the ground the car stood on, and the hull reaches below it, out of sight
-    /// under the water. The boat is moved back so its hull is centred where the car was. UVs are kept, so the paint
-    /// and its recolouring work as before.
+    /// motor hangs on the transom. The water line is the ground the car stood on, and the hull reaches below it, out of
+    /// sight under the water. The boat is moved back so its hull is centred where the car was. UVs are kept, so the
+    /// paint and its recolouring work as before.
     /// </summary>
     public static class Boat
     {
@@ -124,7 +124,8 @@ namespace CarRacer.Core.Art
 
                 foreach (int side in new[] { -1, 1 })
                 {
-                    Inward(At(side, deck, stern), At(side, gunwale, stern), At(side, gunwale, bow), At(side, deck, bow));
+                    Inward(
+                        At(side, deck, stern), At(side, gunwale, stern), At(side, gunwale, bow), At(side, deck, bow));
                 }
             }
 

@@ -27,7 +27,9 @@ namespace CarRacer.Core.Tests
         public void EveryBodyRidesInAHullInItsOwnPaint(string name)
         {
             var body = CarModels.Bodies.Concat(SillyVehicles.All).Single(b => b.Name == name);
-            var car = body.Build != null ? body.Build() : ObjModel.Parse(File.ReadAllText(ModelFiles.Resolve(name + ".obj.bytes")));
+            var car = body.Build != null
+                ? body.Build()
+                : ObjModel.Parse(File.ReadAllText(ModelFiles.Resolve(name + ".obj.bytes")));
             var boat = Boat.Build(car, body.Paint);
 
             // Its wheels go, and the rest keeps its UVs, so it is painted as before.
@@ -42,7 +44,8 @@ namespace CarRacer.Core.Tests
             // The hull's paint is the body's own strip, recoloured to its player's colour.
             var hull = boat.Parts.Last();
             var paint = body.Paint;
-            Assert.Contains(hull.Uvs, uv => uv.X > paint.UMin && uv.X < paint.UMax && uv.Y > paint.VMin && uv.Y < paint.VMax);
+            Assert.Contains(
+                hull.Uvs, uv => uv.X > paint.UMin && uv.X < paint.UMax && uv.Y > paint.VMin && uv.Y < paint.VMax);
 
             // It reaches below the water line, where the wheels stood, with its bow ahead of the car and the whole boat
             // about where the car was.
@@ -51,7 +54,8 @@ namespace CarRacer.Core.Tests
             float length = car.Max.Z - car.Min.Z;
             Assert.True(hull.Positions.Min(p => p.Y) < 0f);
             Assert.True(hull.Positions.Max(p => p.Z) > boatBody.Max(p => p.Z) + 0.2f * length);
-            Assert.InRange((boat.Min.Z + boat.Max.Z) / 2f, (car.Min.Z + car.Max.Z) / 2f - 0.1f * length, (car.Min.Z + car.Max.Z) / 2f + 0.1f * length);
+            float centre = (car.Min.Z + car.Max.Z) / 2f;
+            Assert.InRange((boat.Min.Z + boat.Max.Z) / 2f, centre - 0.1f * length, centre + 0.1f * length);
             Assert.Equal(carBody.Max(p => p.Y), boatBody.Max(p => p.Y), 3);
 
             // The hull's sides rise above where the wheels reached, so no empty arch shows over them, and nothing of
@@ -89,7 +93,8 @@ namespace CarRacer.Core.Tests
                 float most = 0f;
                 for (int i = 0; i < 100; i++)
                 {
-                    state = Driving.CarModel.Step(state, new CarInput(1f, 1f), grounded: true, 0.02f, tuning, gripShare: gripShare);
+                    state = Driving.CarModel.Step(
+                        state, new CarInput(1f, 1f), grounded: true, 0.02f, tuning, gripShare: gripShare);
                     var right = new Vec3(state.Forward.Z, 0f, -state.Forward.X);
                     most = Math.Max(most, Math.Abs(Vec3.Dot(state.Velocity.Normalized, right)));
                 }

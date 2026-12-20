@@ -28,18 +28,22 @@ namespace CarRacer.Core.Track
 
         public static bool Contains(Vec3 position) => position.X <= EndX;
 
-        /// <summary>The share of its grip a car at <paramref name="position"/> has: a boat's on the water, else all.</summary>
+        /// <summary>
+        /// The share of its grip a car at <paramref name="position"/> has: a boat's on the water, else all.
+        /// </summary>
         public static float GripAt(Vec3 position) => Contains(position) ? GripShare : 1f;
 
         /// <summary>
         /// How a boat sits on the water <paramref name="seconds"/> in: how far it is lifted, how far its bow is raised,
-        /// more the more of its top speed it is doing (<paramref name="speedShare"/>), and how far it rocks to its right.
-        /// Each boat rides its own way, by <paramref name="phase"/>, so a grid of them don't bob together.
+        /// more the more of its top speed it is doing (<paramref name="speedShare"/>), and how far it rocks to its
+        /// right. Each boat rides its own way, by <paramref name="phase"/>, so a grid of them don't bob together.
         /// </summary>
-        public static (float Lift, float BowUpDegrees, float RollDegrees) Ride(float seconds, float speedShare, float phase)
+        public static (float Lift, float BowUpDegrees, float RollDegrees) Ride(
+            float seconds, float speedShare, float phase)
         {
             float lift = Heave * MathF.Sin(2.3f * seconds + phase);
-            float bowUp = BowLiftDegrees * Math.Clamp(speedShare, 0f, 1f) + 0.5f * MathF.Sin(1.7f * seconds + 2f * phase);
+            float bow = BowLiftDegrees * Math.Clamp(speedShare, 0f, 1f);
+            float bowUp = bow + 0.5f * MathF.Sin(1.7f * seconds + 2f * phase);
             float roll = RockDegrees * MathF.Sin(1.3f * seconds + 3f * phase);
             return (lift, bowUp, roll);
         }

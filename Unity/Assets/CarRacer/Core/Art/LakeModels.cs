@@ -68,7 +68,8 @@ namespace CarRacer.Core.Art
         /// <paramref name="bottomRadius"/> out, to <paramref name="top"/>, <paramref name="topRadius"/> out: a cone if
         /// that is 0.
         /// </summary>
-        private static void Frustum(ObjModel model, string material, float bottom, float bottomRadius, float top, float topRadius)
+        private static void Frustum(
+            ObjModel model, string material, float bottom, float bottomRadius, float top, float topRadius)
         {
             var part = SpaceModels.Part(model, material);
             var inside = new Vec3(0f, (bottom + top) / 2f, 0f);

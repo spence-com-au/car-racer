@@ -174,7 +174,8 @@ namespace CarRacer.Core.Tests
                     // Clockwise seen from outside, as ObjModelTests.RewindsTrianglesSoTheyStillFaceOutward has it.
                     var facing = Vec3.Cross(b - a, c - a);
                     Assert.True(
-                        Vec3.Dot(facing, part.Normals[part.Triangles[i]]) > 0f, $"triangle {i / 3} of {name}'s {part.Name}");
+                        Vec3.Dot(facing, part.Normals[part.Triangles[i]]) > 0f,
+                        $"triangle {i / 3} of {name}'s {part.Name}");
                 }
             }
         }

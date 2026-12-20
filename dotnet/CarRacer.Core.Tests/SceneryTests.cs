@@ -47,7 +47,9 @@ namespace CarRacer.Core.Tests
                 layout.Spline, Width, treeShare, pit ? layout.PitLane : null, layout.Definition.Setting);
         }
 
-        /// <summary>The pieces scattered round a track, fewer on Low quality: trees, asteroids in space or rocks on the water.</summary>
+        /// <summary>
+        /// The pieces scattered round a track, fewer on Low quality: trees, asteroids in space or rocks on the water.
+        /// </summary>
         private static bool Scattered(PropPlacement p) => p.Model is TrackScenery.TreeLarge or TrackScenery.TreeSmall
             or SpaceModels.Asteroid or SpaceModels.RoundAsteroid;
 
@@ -259,7 +261,8 @@ namespace CarRacer.Core.Tests
             Assert.All(spline.SampleEvenly(1f), s => Assert.Equal(0f, s.Position.Y, 3));
             var placements = TrackScenery.Place(spline, Width, 1f, null, TrackSetting.Water);
             Assert.DoesNotContain(
-                placements, p => p.Model is TrackScenery.TreeLarge or TrackScenery.TreeSmall or TrackScenery.StandModel);
+                placements,
+                p => p.Model is TrackScenery.TreeLarge or TrackScenery.TreeSmall or TrackScenery.StandModel);
 
             // Each rock is sunk with only its top showing above the water.
             var rocks = placements.Where(Scattered).ToList();
@@ -268,13 +271,15 @@ namespace CarRacer.Core.Tests
             {
                 var model = Models[rock.Model];
                 float top = rock.Position.Y + (model.Max.Y - model.Min.Y) * rock.Scale;
-                Assert.True(rock.Position.Y < 0f && top > 0.2f && top < -rock.Position.Y, $"{rock.Position}, top {top}");
+                Assert.True(
+                    rock.Position.Y < 0f && top > 0.2f && top < -rock.Position.Y, $"{rock.Position}, top {top}");
             }
 
             // The lighthouse's islet is under the water at its foot, and the road is nowhere near it.
             var lighthouse = Assert.Single(placements, p => p.Model == LakeModels.Lighthouse);
             Assert.Equal(-LakeModels.IsletDepth, lighthouse.Position.Y);
-            float clear = spline.SampleEvenly(1f).Min(s => (s.Position - lighthouse.Position).Flattened.Length - s.Width / 2f);
+            float clear = spline.SampleEvenly(1f)
+                .Min(s => (s.Position - lighthouse.Position).Flattened.Length - s.Width / 2f);
             Assert.True(clear > 30f, $"{clear:0.0} m from the road");
             Assert.True(Models[LakeModels.Lighthouse].Max.Y > 12f);
         }

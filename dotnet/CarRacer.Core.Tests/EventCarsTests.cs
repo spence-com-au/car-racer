@@ -40,7 +40,8 @@ namespace CarRacer.Core.Tests
         [InlineData(GameMode.Race, RacePhase.Lobby, 3000f, BodyStyle.Car)]
         [InlineData(GameMode.Monster, RacePhase.Racing, 0f, BodyStyle.MonsterTruck)]
         [InlineData(GameMode.Monster, RacePhase.Lobby, -3000f, BodyStyle.Boat)]
-        public void CarsAreBoatsOnTheWaterAndTrucksThroughMonsterJam(GameMode mode, RacePhase phase, float x, BodyStyle expected)
+        public void CarsAreBoatsOnTheWaterAndTrucksThroughMonsterJam(
+            GameMode mode, RacePhase phase, float x, BodyStyle expected)
         {
             Assert.Equal(expected, EventCars.StyleAt(mode, phase, new Vec3(x, 0f, 0f)));
         }
