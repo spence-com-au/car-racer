@@ -57,6 +57,9 @@ namespace CarRacer.Core.Tests
             _cars[GuestId] = new Vec3(3f, 0f, 0f);
         }
 
+        /// <summary>The guest's car bumps the host's: its phone tells the host, as it does of every bump.</summary>
+        private void GuestBumpsHost() => _guest.SendToHost(new HitMessage { AttackerId = GuestId, TargetId = HostId }, reliable: true);
+
         [Fact]
         public void OnlyATouchWithItCloseByOnceItIsFreeTags()
         {
@@ -116,11 +119,11 @@ namespace CarRacer.Core.Tests
             byte it = _race.ItId;
             byte runner = Runner;
 
-            _guestRace.ReportOwnTouch(HostId);
+            GuestBumpsHost();
             Assert.Equal(it, _race.ItId);
 
             Together();
-            _guestRace.ReportOwnTouch(HostId);
+            GuestBumpsHost();
             Assert.Equal(runner, _race.ItId);
             Assert.Equal(runner, _guestRace.ItId);
             Assert.Equal(_now, _race.ItSinceLocalMs);
@@ -139,7 +142,7 @@ namespace CarRacer.Core.Tests
             Start(afterGoMs: TagRules.StartHoldMs + 1_000);
             Together();
             byte it = _race.ItId;
-            _guestRace.ReportOwnTouch(HostId);
+            GuestBumpsHost();
             _race.ReportOwnTouch(GuestId);
             Assert.NotEqual(it, _race.ItId);
             Assert.Single(_link.Sent.OfType<TaggedMessage>());
@@ -156,10 +159,10 @@ namespace CarRacer.Core.Tests
             Start(afterGoMs: TagRules.StartHoldMs - 1);
             Together();
             byte it = _race.ItId;
-            _guestRace.ReportOwnTouch(HostId);
+            GuestBumpsHost();
             Assert.Equal(it, _race.ItId);
             _now++;
-            _guestRace.ReportOwnTouch(HostId);
+            GuestBumpsHost();
             Assert.NotEqual(it, _race.ItId);
         }
 
@@ -169,7 +172,7 @@ namespace CarRacer.Core.Tests
             Start(afterGoMs: TagRules.StartHoldMs + 1_000);
             Together();
             byte it = _race.ItId;
-            _host.OnMessage(GuestLink.Connection, new TagReportMessage { PlayerId = HostId, OtherId = GuestId });
+            _host.OnMessage(GuestLink.Connection, new HitMessage { AttackerId = HostId, TargetId = GuestId });
             Assert.Equal(it, _race.ItId);
         }
 
@@ -200,7 +203,7 @@ namespace CarRacer.Core.Tests
             Together();
             byte first = _race.ItId;
             byte second = Runner;
-            _guestRace.ReportOwnTouch(HostId);
+            GuestBumpsHost();
 
             _now += TagRules.TimeLimitMs;
             Tick();
@@ -212,7 +215,7 @@ namespace CarRacer.Core.Tests
 
             // Touches after the whistle don't count, and It goes with the event.
             _now += TagRules.CooldownMs;
-            _guestRace.ReportOwnTouch(HostId);
+            GuestBumpsHost();
             Assert.Equal(second, _race.ItId);
             Assert.True(_race.ReturnToLobby());
             Assert.Null(_race.Tags);
@@ -227,7 +230,7 @@ namespace CarRacer.Core.Tests
             _now += HostRace.StartLeadMs + HostRace.CountdownMs + TagRules.StartHoldMs;
             Tick();
             Together();
-            _guestRace.ReportOwnTouch(HostId);
+            GuestBumpsHost();
             _race.ReportOwnTouch(GuestId);
             Assert.Null(_race.Tags);
             Assert.Equal(HostSession.NoPlayer, _race.ItId);
@@ -258,10 +261,6 @@ namespace CarRacer.Core.Tests
         [Fact]
         public void TagMessagesAndTimeAsItTravelOnTheWire()
         {
-            var report = Assert.IsType<TagReportMessage>(MessageCodec.Decode(MessageCodec.Encode(new TagReportMessage { PlayerId = 3, OtherId = 5 })));
-            Assert.Equal(3, report.PlayerId);
-            Assert.Equal(5, report.OtherId);
-
             var tagged = Assert.IsType<TaggedMessage>(MessageCodec.Decode(MessageCodec.Encode(new TaggedMessage { ItId = 2, TaggerId = 4, AtHostMs = 123_456_789 })));
             Assert.Equal(2, tagged.ItId);
             Assert.Equal(4, tagged.TaggerId);

@@ -460,12 +460,13 @@ Sumo (a floating platform that shrank until one car was left on it) was dropped:
     a dimmed beacon, so it can't tag straight back or flick It round a pile-up.
   - **Speed edge:** while It, a car's top speed and acceleration are 10% more than its own (`TagRules.ItSpeedFactor`),
     so a chase between equal cars can end.
-  - **Who tags:** either phone of a touch reports it (`TagReportMessage`, reliable; a phone sends only a touch with It
-    as it sees it), and the host its own car's and its bots'. The host's `TagTracker` takes the first report it
-    believes: one of the two cars is It, the host sees them within 6 m, and It is free to tag (let go at the start, and
-    out of its cooldown). A second report of the same touch lands in the cooldown. The host tells everyone
-    (`TaggedMessage`, reliable: the new It, who tagged it and when), and standings and results carry each player's time
-    as It (standings in `Points`, to the tenth of a second; results in `RaceTimeMs`). Protocol 41.
+  - **Who tags:** either phone of a touch reports it: a guest by the reliable `HitMessage` it already sends the host for
+    every bump with another car (§2.2), and the host its own car's and its bots'. The host's `TagTracker` takes the
+    first report it believes, judging by its own It rather than a phone's: one of the two cars is It, the host sees them
+    within 6 m, and It is free to tag (let go at the start, and out of its cooldown). A second report of the same touch
+    lands in the cooldown. The host tells everyone (`TaggedMessage`, reliable: the new It, who tagged it and when), and
+    standings and results carry each player's time as It (standings in `Points`, to the tenth of a second; results in
+    `RaceTimeMs`). Protocol 41.
   - **Too few cars:** with fewer than two cars Tag has nobody to chase, so a host alone with bots off gets bots to 4
     (`TagRules.BotFill`).
   - **The city:** a daytime downtown south of the track scene: 3×3 blocks about 30 m square with 14 m streets, about 150
@@ -1103,7 +1104,7 @@ effects look is in §13 Art (**Item effects**).
 | **M23: Steering**                             | A gauge under the steering thumb and a steering sensitivity setting for the thumb's drag and the tilt.                                                                                                                                                                                                                |
 | **M24: Demo**                                 | A Demo button on the main menu: bots race offline with nobody driving, one race after another on each track in turn, with the camera cutting from car to car.                                                                                                                                                         |
 | **M25: Realistic items**                      | Explosions with fire, smoke, sparks and scorches, finned rockets with flames and trails, a Bomb with a lit fuse, a Shockwave throwing up dust, forked Lightning, an oil puddle with a sheen, real nails, a Shield bubble, boost flames, blasts that fade with range and throw cars up, and oil that makes cars slip.  |
-| **M26: Tag**                                  | A fifth event type: Tag round a city of blocks. The rules and referee (protocol 41), the city and its street meshes, street-routing bots, the city in the scene with a mini-map, the mode in the game (lobby, tag reports, speed edge, beacon and siren, HUD), the TV view and a city tune.                           |
+| **M26: Tag**                                  | A fifth event type: Tag round a city of blocks. The rules and referee (protocol 41), the city and its street meshes, street-routing bots, the city in the scene with a mini-map, the mode in the game (lobby, touches, speed edge, beacon and siren, HUD), the TV view and a city tune.                               |
 | Later                                         | A custom Cast receiver drawing the viewer on the TV.                                                                                                                                                                                                                                                                  |
 
 Not planned: internet play, accounts, analytics, host migration, publishing to Google Play (releases go to GitHub

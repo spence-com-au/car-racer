@@ -47,10 +47,6 @@ namespace CarRacer.Core.Tests
         public void ReportOwnItemHit()
         {
         }
-
-        public void ReportOwnTouch(byte otherId)
-        {
-        }
     }
 
     public class ViewerSceneTests

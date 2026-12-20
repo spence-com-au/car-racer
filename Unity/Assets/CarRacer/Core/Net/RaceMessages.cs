@@ -102,26 +102,6 @@ namespace CarRacer.Core.Net
         }
     }
 
-    /// <summary>
-    /// Guest → host, in Tag (design doc §7.0): this phone's own car touched <see cref="OtherId"/>'s, one of them being
-    /// It as this phone sees it, for the host to judge as a tag. The other car's phone may report the same touch.
-    /// </summary>
-    public sealed class TagReportMessage : IGameMessage
-    {
-        public byte PlayerId;
-        public byte OtherId;
-
-        public MessageType Type => MessageType.TagReport;
-
-        public void Write(NetWriter w)
-        {
-            w.WriteByte(PlayerId);
-            w.WriteByte(OtherId);
-        }
-
-        public static TagReportMessage Read(NetReader r) => new TagReportMessage { PlayerId = r.ReadByte(), OtherId = r.ReadByte() };
-    }
-
     /// <summary>Host → all, in Tag (design doc §7.0): <see cref="TaggerId"/> tagged <see cref="ItId"/>, who is It now.</summary>
     public sealed class TaggedMessage : IGameMessage
     {

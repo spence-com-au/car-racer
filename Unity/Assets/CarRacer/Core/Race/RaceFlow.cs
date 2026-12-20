@@ -72,12 +72,6 @@ namespace CarRacer.Core.Race
         /// Shield didn't stop it), which costs a life.
         /// </summary>
         void ReportOwnItemHit();
-
-        /// <summary>
-        /// Tag (design doc §7.0): this phone's car first touched <paramref name="otherId"/>'s, for the host to judge as
-        /// a tag. Only a touch with It (as this phone sees it) is sent.
-        /// </summary>
-        void ReportOwnTouch(byte otherId);
     }
 
     /// <summary>
@@ -139,7 +133,7 @@ namespace CarRacer.Core.Race
             _session.CheckpointReceived += OnCheckpoint;
             _session.StuntReceived += OnStunt;
             _session.ItemHitTakenReceived += taken => ReportItemHit(taken.PlayerId);
-            _session.TagReportReceived += report => Touch(report.PlayerId, report.OtherId);
+            _session.BumpReceived += hit => Touch(hit.AttackerId, hit.TargetId);
         }
 
         public RacePhase Phase { get; private set; } = RacePhase.Lobby;
@@ -312,6 +306,10 @@ namespace CarRacer.Core.Race
 
         public void ReportOwnItemHit() => ReportItemHit(_session.HostPlayerId);
 
+        /// <summary>
+        /// Tag (design doc §7.0): the host's own car first touched <paramref name="otherId"/>'s. A guest's car's touches
+        /// come as its bumps (<see cref="HostSession.BumpReceived"/>).
+        /// </summary>
         public void ReportOwnTouch(byte otherId) => Touch(_session.HostPlayerId, otherId);
 
         /// <summary>Tag: a bot's car (which the host drives) first touched <paramref name="otherId"/>'s.</summary>
@@ -702,14 +700,6 @@ namespace CarRacer.Core.Race
             if (Phase == RacePhase.Racing && Mode == GameMode.Battle)
             {
                 _session.SendToHost(new ItemHitTakenMessage { PlayerId = _session.PlayerId }, reliable: true);
-            }
-        }
-
-        public void ReportOwnTouch(byte otherId)
-        {
-            if (Phase == RacePhase.Racing && Mode == GameMode.Tag && (ItId == _session.PlayerId || ItId == otherId))
-            {
-                _session.SendToHost(new TagReportMessage { PlayerId = _session.PlayerId, OtherId = otherId }, reliable: true);
             }
         }
 

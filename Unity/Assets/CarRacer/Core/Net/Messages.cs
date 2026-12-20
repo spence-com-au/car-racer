@@ -37,8 +37,7 @@ namespace CarRacer.Core.Net
         TvStatus = 27,
         CastCommand = 28,
         ItemHitTaken = 29,
-        TagReport = 30,
-        Tagged = 31,
+        Tagged = 30,
     }
 
     [Flags]
@@ -508,9 +507,6 @@ namespace CarRacer.Core.Net
                     break;
                 case MessageType.ItemHitTaken:
                     message = new ItemHitTakenMessage { PlayerId = reader.ReadByte() };
-                    break;
-                case MessageType.TagReport:
-                    message = TagReportMessage.Read(reader);
                     break;
                 case MessageType.Tagged:
                     message = TaggedMessage.Read(reader);

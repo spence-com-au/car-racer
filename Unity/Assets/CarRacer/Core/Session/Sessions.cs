@@ -237,8 +237,11 @@ namespace CarRacer.Core.Session
         /// <summary>A joined guest reported a Battle item hit landing on its own car (see <c>HostRace</c>).</summary>
         public event Action<ItemHitTakenMessage> ItemHitTakenReceived;
 
-        /// <summary>A joined guest reported its own car touching another in Tag (see <c>HostRace</c>).</summary>
-        public event Action<TagReportMessage> TagReportReceived;
+        /// <summary>
+        /// A joined guest's car bumped another car (its fallback hit, see <c>BumpMonitor</c>), before the hit goes on to
+        /// that car: in Tag the host judges it as a tag (see <c>HostRace</c>).
+        /// </summary>
+        public event Action<HitMessage> BumpReceived;
 
         /// <summary>
         /// A joined guest left (disconnected) between events, with the name they had. Raised before the roster updates.
@@ -444,14 +447,12 @@ namespace CarRacer.Core.Session
                 case ItemHitTakenMessage taken when joined && taken.PlayerId == playerId:
                     ItemHitTakenReceived?.Invoke(taken);
                     break;
-                case TagReportMessage report when joined && report.PlayerId == playerId:
-                    TagReportReceived?.Invoke(report);
-                    break;
                 case ControlReturnedMessage echo when joined && echo.PlayerId == playerId:
                     _handingBack.Remove(playerId);
                     break;
                 case HitMessage hit when joined && hit.AttackerId == playerId && !hit.IsItemHit:
                     // Item hits come only from the host; a guest may only report bumps by its own car.
+                    BumpReceived?.Invoke(hit);
                     SendHit(hit);
                     break;
                 case ItemBoxClaimMessage claim when joined && claim.PlayerId == playerId:
