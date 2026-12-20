@@ -331,6 +331,7 @@ namespace CarRacer.Core.Bots
 
             // Neither turns back at a junction, which would take more room than a street has at speed: a chaser goes
             // round the block instead.
+            var pointRoad = CityLayout.Roads[CityRoutes.NearestRoad(point, out float pointAlong)];
             int best = -1;
             float bestScore = float.MinValue;
             foreach (int next in neighbours)
@@ -340,9 +341,21 @@ namespace CarRacer.Core.Bots
                     continue;
                 }
 
-                float score = goal == Goal.Chase
-                    ? -(CityRoutes.Between(_to, next) + CityRoutes.ToNode(point, next))
-                    : CityRoutes.ToNode(point, next);
+                float score;
+                if (pointRoad.From == _to && pointRoad.To == next || pointRoad.From == next && pointRoad.To == _to)
+                {
+                    // The other car is on this way out, as far along it as this: a chaser reaches it that soon, and a
+                    // runner would meet It on it.
+                    float fromJunction = pointRoad.From == _to ? pointAlong : CityRoutes.Length(pointRoad) - pointAlong;
+                    score = goal == Goal.Chase ? -fromJunction : -(CityRoutes.Length(pointRoad) - fromJunction);
+                }
+                else
+                {
+                    score = goal == Goal.Chase
+                        ? -(CityRoutes.Between(_to, next) + CityRoutes.ToNode(point, next))
+                        : CityRoutes.ToNode(point, next);
+                }
+
                 if (score > bestScore)
                 {
                     bestScore = score;

@@ -203,6 +203,58 @@ namespace CarRacer.Core.Tests
         }
 
         /// <summary>
+        /// A car 20 m south of the plaza's south-west corner, heading north for it, where the two ways on round the
+        /// plaza are half a street long and the way west a whole one.
+        /// </summary>
+        private static (CarState State, Vec3 Position, Vec3 West) SouthOfThePlazaCorner(float speed)
+        {
+            int corner = CityLayout.Junction(1, 1);
+            var at = CityLayout.Nodes[corner];
+            var north = (at - CityLayout.Nodes[CityLayout.Junction(1, 0)]).Flattened.Normalized;
+            var state = Facing(north);
+            state.Velocity = north * speed;
+            return (state, at - north * 20f, (CityLayout.Nodes[CityLayout.Junction(0, 1)] - at).Flattened.Normalized);
+        }
+
+        [Fact]
+        public void ItTurnsAtAJunctionOntoTheRoadARunnerIsOn()
+        {
+            var (state, position, west) = SouthOfThePlazaCorner(0f);
+            // Far enough round the corner that It can't go straight for it until it has turned.
+            var runner = CityLayout.Nodes[CityLayout.Junction(1, 1)] + west * 15f;
+            var tuning = new CarTuning();
+            var bot = Bot();
+            float closest = float.MaxValue;
+            for (float t = 0f; t < 5f; t += Step)
+            {
+                var input = bot.Chase(state, position, Step, new[] { runner });
+                state = CarModel.Step(state, input, grounded: true, Step, tuning);
+                position += state.Velocity * Step;
+                closest = Math.Min(closest, (runner - position).Flattened.Length);
+            }
+
+            Assert.True(closest < 3f, $"It came no closer than {closest} m");
+        }
+
+        [Fact]
+        public void ARunnerTurnsAtAJunctionAwayFromTheRoadItIsOn()
+        {
+            var (state, position, west) = SouthOfThePlazaCorner(10f);
+            var it = CityLayout.Nodes[CityLayout.Junction(1, 1)] + west * 9f;
+            var tuning = new CarTuning();
+            var bot = Bot();
+            float closest = float.MaxValue;
+            for (float t = 0f; t < 4f; t += Step)
+            {
+                state = CarModel.Step(state, bot.Flee(state, position, Step, it), grounded: true, Step, tuning);
+                position += state.Velocity * Step;
+                closest = Math.Min(closest, (it - position).Flattened.Length);
+            }
+
+            Assert.True(closest > 5f, $"the runner came within {closest} m of It");
+        }
+
+        /// <summary>
         /// Four bots play Tag by the rules, from the starting spots, with cars' handling but no collisions: It tags a
         /// car it gets within a car's length of. Every car keeps to open ground, and It changes hands.
         /// </summary>
