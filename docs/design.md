@@ -888,21 +888,28 @@ looks like an item box), **Seeker** (hunts the leader) and **Nails** (a dropped 
     raised or sunken stretch or on another piece, and the placement is the same every time. Pieces are coloured by their
     OBJ materials and baked into one mesh per colour (`SceneryMesh`), so a track's scenery is a handful of draw calls,
     with no colliders: it is all behind the walls.
-- **Audio:** CC0 sound effects (Kenney's Impact, Sci-fi and Interface packs, mono 22 kHz in `Resources/Audio`; see
-  `docs/credits.md`), a crunch scaled by impact (light, medium or heavy, on the same range as the bump's haptic pulse),
-  per-item sounds where each is used, a bang where a Missile ends or a Bomb goes off, a chime on picking up an item, a
-  whoosh on each boost, and separate music and sound-effects volume (Off, Low, Medium, High; music starts at Medium).
+- **Audio:** CC0 sound effects (recordings from OpenGameArt, mostly rubberduck's and Kenney's, mono 44.1 kHz in
+  `Resources/Audio`; see `docs/credits.md`), a crunch scaled by impact (light, medium or heavy, on the same range as the
+  bump's haptic pulse), per-item sounds where each is used (a rocket for a Missile or Seeker, a splat for Oil,
+  scattering metal for Nails, a thud for a Fake box, a thunderclap for Lightning), a bang where a Missile ends or a Bomb
+  goes off, a blast of metal when a car is wrecked, a chime on picking up an item, a whoosh on each boost, and separate
+  music and sound-effects volume (Off, Low, Medium, High; music starts at Medium).
+  - **Clips are made for a phone's speaker,** which plays little below about 300 Hz. Unity peak-normalises each clip on
+    import (`normalize` in its `.meta`), so how loud a clip sounds is how loud its mids are next to its peak: the
+    bass-heavy ones have their sub-bass rolled off, so the mids take the headroom it took, and the Shockwave's low thump
+    is layered with a whoosh a phone can play.
   - **Music** (`MusicChoice`): CC0 tunes from OpenGameArt in `Resources/Music`, streamed. The menus and a session's
     lobby play the menu tune; each track has its own tune while racing or practising on it, and every arena shares one.
     A change of tune fades out and in over 0.6 s, and the music carries on across screens.
-  - **Engines** are made in code, not recorded, so they loop without a click (`EngineTone`): a stack of harmonics
-    pulsing like an engine's firing. Every car has one, its pitch and loudness rising with speed (`SoundRules`) and a
-    touch higher while boosting; other cars' fade with distance, and each car's note is slightly different so several
-    don't drone in unison.
-  - **Menu ticks** are made in code too (`UiTone`), so there are no clips to ship: every button plays one as it is
-    pressed, at the sound-effects volume. Ordinary buttons tick high, Back and leaving a screen or cup tick lower, and
-    the main action on a page (a yellow button) plays two rising notes. Each is a sine note or two, under 0.2 s, faded
-    to silence so it never clicks.
+  - **Engines** are a recording of a real engine's steady idle, firing at about 120 Hz (`engine.wav`): a 0.8 s loop
+    whose start is crossfaded with what followed its end, so it wraps without a click. It stays a WAV so Unity encodes
+    it from those exact samples, as a Vorbis file's length rests on how the decoder trims its last page. Every car has
+    one, its pitch and loudness rising with speed (`SoundRules`) and a touch higher while boosting; other cars' fade
+    with distance, and each car's note is slightly different so several don't drone in unison.
+  - **Menu ticks** are made in code (`UiTone`), so there are no clips to ship: every button plays one as it is pressed,
+    at the sound-effects volume. Ordinary buttons tick high, Back and leaving a screen or cup tick lower, and the main
+    action on a page (a yellow button) plays two rising notes. Each is a sine note or two, under 0.2 s, faded to silence
+    so it never clicks.
 
 ## 14. Devices and performance
 
