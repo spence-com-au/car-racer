@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Linq;
 using CarRacer.Core.Art;
 using CarRacer.Core.Driving;
@@ -124,6 +125,32 @@ namespace CarRacer.Core.Tests
             Assert.Equal(Footprint.Car, SillyVehicles.Toilet.Footprint);
             Assert.Equal(1f, Footprint.Car.TurnResistance);
             Assert.True(SillyVehicles.Bus.Footprint.TurnResistance > 3f);
+        }
+
+        [Fact]
+        public void TheGarageTurntableStandsBackForTheLongVehiclesOnly()
+        {
+            foreach (var body in CarModels.Bodies)
+            {
+                var model = ObjModel.Parse(File.ReadAllText(ModelFiles.Resolve(body.Name + ".obj.bytes")));
+                Assert.Equal(1f, Turntable.CameraDistance(model.Min, model.Max, body.Scale));
+            }
+
+            float Distance(Art.CarModel vehicle)
+            {
+                var model = vehicle.Build();
+                return Turntable.CameraDistance(model.Min, model.Max, vehicle.Scale);
+            }
+
+            Assert.Equal(1f, Distance(SillyVehicles.GolfBuggy));
+            Assert.Equal(1f, Distance(SillyVehicles.Toilet));
+            Assert.InRange(Distance(SillyVehicles.ArmyTank), 1.3f, Distance(SillyVehicles.Bus));
+            Assert.InRange(Distance(SillyVehicles.Bus), 1.5f, Distance(SillyVehicles.SemiTrailer));
+
+            // The reach is from the turntable's middle, which the model turns round, not from its own.
+            var ahead = new Vec3(0f, 1f, 2f * Turntable.CarReach);
+            Assert.Equal(2f, Turntable.CameraDistance(Vec3.Zero, ahead, 1f), 3);
+            Assert.Equal(1f, Turntable.CameraDistance(Vec3.Zero, ahead, 0.5f), 3);
         }
 
         [Theory]
