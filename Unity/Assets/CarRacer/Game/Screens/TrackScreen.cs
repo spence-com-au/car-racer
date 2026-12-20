@@ -184,8 +184,8 @@ namespace CarRacer.Game.Screens
         }
 
         /// <summary>
-        /// Builds a track's road, walls, pit lane (walled off until <see cref="ShowPits"/> opens it) and its own patch
-        /// of ground (<see cref="TrackCatalog.Ground"/>) to land on, which <see cref="BuildWorldGround"/>'s grass
+        /// Builds a track's road, fenced walls, pit lane (walled off until <see cref="ShowPits"/> opens it) and its own
+        /// patch of ground (<see cref="TrackCatalog.Ground"/>) to land on, which <see cref="BuildWorldGround"/>'s grass
         /// covers.
         /// </summary>
         private void BuildTrack(TrackLayout layout)
@@ -210,6 +210,7 @@ namespace CarRacer.Game.Screens
             // Each wall is one-sided, facing the road; it shades the road only if its back casts too.
             AddSurface(drawn, name + " left wall", meshes.LeftWall, Surfaces.Wall(), ShadowCastingMode.TwoSided);
             AddSurface(drawn, name + " right wall", meshes.RightWall, Surfaces.Wall(), ShadowCastingMode.TwoSided);
+            AddFence(drawn, name + " fences", meshes.Fences);
             GameObject mouths = null;
             if (meshes.PitRoad != null)
             {
@@ -217,6 +218,7 @@ namespace CarRacer.Game.Screens
                 AddSurface(drawn, name + " pit lane", meshes.PitRoad, Surfaces.Road(), ShadowCastingMode.Off);
                 AddSurface(drawn, name + " pit walls", meshes.PitWalls, wall, ShadowCastingMode.TwoSided);
                 mouths = AddSurface(drawn, name + " pit mouths", meshes.PitMouths, wall, ShadowCastingMode.TwoSided);
+                AddFence(mouths.transform, name + " pit mouth fences", meshes.PitMouthFences);
 
                 // Painted just above the lane, so it has nothing for a car to catch on.
                 var box = SimpleMaterials.Get(PitBoxColour);
@@ -436,6 +438,16 @@ namespace CarRacer.Game.Screens
             }
 
             return surface;
+        }
+
+        /// <summary>An invisible fence on top of walls (design doc §13), there only to collide with.</summary>
+        private void AddFence(Transform parent, string name, MeshData data)
+        {
+            var mesh = data.ToUnityMesh(name);
+            _owned.Add(mesh);
+            var fence = new GameObject(name);
+            fence.transform.SetParent(parent, false);
+            fence.AddComponent<MeshCollider>().sharedMesh = mesh;
         }
 
         private void OnDestroy()

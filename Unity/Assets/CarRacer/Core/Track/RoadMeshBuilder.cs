@@ -36,6 +36,14 @@ namespace CarRacer.Core.Track
         /// The road's wall across the pit lane's mouths, which its own wall leaves out, to close the pits.
         /// </summary>
         public MeshData PitMouths;
+
+        /// <summary>
+        /// Invisible fences on top of every wall but <see cref="PitMouths"/>, for colliding only (design doc §13).
+        /// </summary>
+        public MeshData Fences;
+
+        /// <summary>The fence on top of <see cref="PitMouths"/>, up only while they are.</summary>
+        public MeshData PitMouthFences;
     }
 
     /// <summary>
@@ -43,12 +51,18 @@ namespace CarRacer.Core.Track
     /// them. The road's u runs 0..1 across it and its v a unit per road width along it; a wall's u runs a unit per
     /// <see cref="WallTileMetres"/> along it and its v 0..1 up it. Each is stretched by under half a unit a lap so the
     /// lap holds a whole number of units, and a tiling texture meets itself where the lap closes. The pit lane's floor
-    /// and walls are mapped the same way, its floor's v a unit per lane width.
+    /// and walls are mapped the same way, its floor's v a unit per lane width. An invisible fence stands on every wall.
     /// </summary>
     public static class RoadMeshBuilder
     {
         /// <summary>How far along a wall one tile of its texture reaches: a red and a white 2 m block.</summary>
         public const float WallTileMetres = 4f;
+
+        /// <summary>
+        /// How tall the invisible fence on top of every wall stands, the arenas' too: far higher than a car is ever
+        /// thrown, so nothing goes over a wall, whatever jumps or hits it.
+        /// </summary>
+        public const float FenceHeight = 5f;
 
         /// <summary>
         /// The service box is painted this far in from the lane's sides, and this far above its surface.
@@ -77,9 +91,47 @@ namespace CarRacer.Core.Track
             {
                 BuildPitLane(mesh, samples, wallHeight, pit, Mouth);
                 mesh.PitMouths = BuildWall(samples, wallHeight, leftSide: false, kept: Mouth);
+                mesh.PitMouthFences = FenceOn(mesh.PitMouths);
             }
 
+            mesh.Fences = FenceOn(mesh.LeftWall, mesh.RightWall, mesh.PitWalls);
             return mesh;
+        }
+
+        /// <summary>
+        /// One fence on top of all of <paramref name="walls"/> (leaving out a null one): each wall's quads raised onto
+        /// its top and stretched <see cref="FenceHeight"/> upright, facing the same way. Every wall's vertices come in
+        /// pairs, each foot followed by the top above it, so each pair becomes the top and the point above it.
+        /// </summary>
+        private static MeshData FenceOn(params MeshData[] walls)
+        {
+            var fence = new MeshData();
+            foreach (var wall in walls)
+            {
+                if (wall == null)
+                {
+                    continue;
+                }
+
+                int start = fence.Vertices.Count;
+                for (int i = 0; i < wall.Vertices.Count; i += 2)
+                {
+                    var top = wall.Vertices[i + 1];
+                    fence.Vertices.Add(top);
+                    fence.Vertices.Add(top + Vec3.Up * FenceHeight);
+                    fence.Normals.Add(wall.Normals[i]);
+                    fence.Normals.Add(wall.Normals[i + 1]);
+                    fence.Uvs.Add(wall.Uvs[i]);
+                    fence.Uvs.Add(wall.Uvs[i + 1]);
+                }
+
+                foreach (int index in wall.Triangles)
+                {
+                    fence.Triangles.Add(start + index);
+                }
+            }
+
+            return fence;
         }
 
         private static MeshData BuildRoad(List<TrackSample> samples)

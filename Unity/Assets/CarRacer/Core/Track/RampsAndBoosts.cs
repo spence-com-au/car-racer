@@ -27,19 +27,6 @@ namespace CarRacer.Core.Track
     }
 
     /// <summary>
-    /// An invisible fence <see cref="RampsAndBoosts.FenceHeight"/> tall, standing on a wall where cars land from a
-    /// ramp, so a car that takes off at an angle comes down on the road rather than outside the walls, where it would
-    /// be stuck.
-    /// </summary>
-    public struct CatchFence
-    {
-        /// <summary>Its bottom edge, along the top of the wall.</summary>
-        public Vec3 Start;
-
-        public Vec3 End;
-    }
-
-    /// <summary>
     /// The silly extras a host can put on the tracks (design doc §13): kicker ramps to jump off and boost pads that
     /// give a car a boost as it drives over them. A ramp goes in the middle of the road where it is straight enough to
     /// line up on and the road beyond bends gently enough to land on, with a pad before it to boost into the jump; more
@@ -60,9 +47,6 @@ namespace CarRacer.Core.Track
         /// duration after.
         /// </summary>
         public const int PadBoostTier = 2;
-
-        /// <summary>How tall a <see cref="CatchFence"/> stands above its wall.</summary>
-        public const float FenceHeight = 5f;
 
         /// <summary>
         /// A pad reaches a car whose centre is this far beyond its sides, as the car is wider than a point.
@@ -95,7 +79,7 @@ namespace CarRacer.Core.Track
         private const float PlainBank = 0.1f;
 
         /// <summary>
-        /// Where a jump lands, the road can bend and slope more, as the fences catch a car that drifts wide.
+        /// Where a jump lands, the road can bend and slope more, as the walls' fences catch a car that drifts wide.
         /// </summary>
         private const float LandingTurnDegrees = 9f;
 
@@ -117,9 +101,6 @@ namespace CarRacer.Core.Track
 
         private const float Landing = 24f;
 
-        /// <summary>The fences reach this far past a ramp's lip.</summary>
-        private const float FenceReach = 40f;
-
         /// <summary>The pad lined up before a ramp ends this far before its foot.</summary>
         private const float PadBeforeRamp = 6f;
 
@@ -131,12 +112,8 @@ namespace CarRacer.Core.Track
         private const float RampSpacing = 100f;
         private const float PadSpacing = 50f;
 
-        /// <summary>How far apart along the wall a fence's posts are.</summary>
-        private const float FenceStep = 8f;
-
         private readonly List<RoadSpot> _ramps = new List<RoadSpot>();
         private readonly List<RoadSpot> _pads = new List<RoadSpot>();
-        private readonly List<CatchFence> _fences = new List<CatchFence>();
 
         private RampsAndBoosts()
         {
@@ -148,7 +125,6 @@ namespace CarRacer.Core.Track
         public IReadOnlyList<RoadSpot> Ramps => _ramps;
 
         public IReadOnlyList<RoadSpot> Pads => _pads;
-        public IReadOnlyList<CatchFence> Fences => _fences;
 
         /// <summary>The middle of a ramp's top edge, where cars take off.</summary>
         public static Vec3 Lip(RoadSpot ramp) => ramp.Centre + ramp.Forward * RampLength + ramp.Up * RampHeight;
@@ -204,7 +180,7 @@ namespace CarRacer.Core.Track
             feet.Sort();
             foreach (int foot in feet)
             {
-                placed.AddRamp(spline, road[foot].Sample, layout.Definition.WallHeight);
+                placed._ramps.Add(RoadSpot.At(road[foot].Sample, 0f));
             }
 
             pads.Sort((a, b) => a.Index.CompareTo(b.Index));
@@ -378,29 +354,5 @@ namespace CarRacer.Core.Track
 
             return true;
         }
-
-        /// <summary>
-        /// A ramp up from the middle of the road at <paramref name="foot"/>, and the fences over both walls from there
-        /// to well past where it lands.
-        /// </summary>
-        private void AddRamp(TrackSpline spline, TrackSample foot, float wallHeight)
-        {
-            _ramps.Add(RoadSpot.At(foot, 0f));
-            float reach = RampLength + FenceReach;
-            int posts = (int)MathF.Ceiling(reach / FenceStep);
-            foreach (int side in new[] { -1, 1 })
-            {
-                var previous = WallTop(foot, side, wallHeight);
-                for (int i = 1; i <= posts; i++)
-                {
-                    var next = WallTop(spline.SampleAtDistance(foot.Distance + reach * i / posts), side, wallHeight);
-                    _fences.Add(new CatchFence { Start = previous, End = next });
-                    previous = next;
-                }
-            }
-        }
-
-        private static Vec3 WallTop(TrackSample s, int side, float wallHeight) =>
-            s.Position + s.Right * (side * s.Width / 2f) + s.Up * wallHeight;
     }
 }

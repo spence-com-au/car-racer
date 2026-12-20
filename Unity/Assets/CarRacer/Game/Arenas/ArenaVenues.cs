@@ -1,5 +1,6 @@
 using CarRacer.Core.Arena;
 using CarRacer.Core.Race;
+using CarRacer.Core.Track;
 using CarRacer.Game.Net;
 using UnityEngine;
 
@@ -72,7 +73,9 @@ namespace CarRacer.Game.Arenas
 
         /// <summary>
         /// The floor of <paramref name="mode"/>'s arena, reaching <see cref="ArenaLayout.GroundReach"/>, with a ring of
-        /// wall segments just outside its radius, each showing one panel of <paramref name="wall"/>.
+        /// wall segments just outside its radius, each showing one panel of <paramref name="wall"/>. Each collides
+        /// <see cref="RoadMeshBuilder.FenceHeight"/> higher than it is drawn, an invisible fence on top of it as on the
+        /// tracks' walls, so no car is thrown over it.
         /// </summary>
         private void BuildWalledFloor(GameMode mode, float wallHeight, Material floor, Material wall, string name)
         {
@@ -96,7 +99,11 @@ namespace CarRacer.Game.Arenas
                 var rotation = Quaternion.Euler(0f, 360f * i / BowlWallSegments, 0f);
                 var position = centre + rotation * new Vector3(0f, wallHeight / 2f, radius + 0.5f);
                 var scale = new Vector3(segment, wallHeight, 1f);
-                Solid(PrimitiveType.Cube, $"{name} wall {i}", position, scale, wall).rotation = rotation;
+                var part = Solid(PrimitiveType.Cube, $"{name} wall {i}", position, scale, wall);
+                part.rotation = rotation;
+                var collider = part.GetComponent<BoxCollider>();
+                collider.size = new Vector3(1f, 1f + RoadMeshBuilder.FenceHeight / wallHeight, 1f);
+                collider.center = new Vector3(0f, RoadMeshBuilder.FenceHeight / (2f * wallHeight), 0f);
             }
         }
 

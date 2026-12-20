@@ -183,7 +183,8 @@ namespace CarRacer.Game.Net
                 var random = new System.Random();
                 var race = new HostRace(HostSide, checkpointCounts, () => NowMs, fractionToNextCheckpoint, carPositions);
                 Race = race;
-                Items = new HostItems(HostSide, race, itemBoxes, () => NowMs, random.NextDouble, carPositions);
+                Items = new HostItems(
+                    HostSide, race, itemBoxes, () => NowMs, random.NextDouble, carPositions, ProjectileCourse.For);
             }
             else
             {

@@ -457,12 +457,14 @@ rows land on top of each other instead of scrolling.
   race time.
 - **Venues** (`ArenaLayout`, `ArenaVenues`): the Sumo and Battle arenas sit in the track scene, far enough off either
   end of it that nothing overlaps: the Sumo platform floats 40 m up, with a catch floor 30 m below it for the cars that
-  fall off, and the Battle bowl sits at ground level. The Battle item boxes share the track's box list; each event only
-  reaches its own. Every phone sizes the shrinking platform from the shared start time. The host picks the mode in the
-  lobby (remembered). Out players lose their controls. Each item hit that lands goes to the referee from the phone whose
-  car it lands on, as only that phone knows whether its Shield was up: a guest sends `ItemHitTaken` (reliable; the host
-  takes it only for the sender's own car), the host reports its own car's and its bots', which an `ArenaBotDriver`
-  drives in arenas. Every hit counts, so a second Nails hit on a car still on its flat costs another life.
+  fall off, and the Battle bowl sits at ground level. The bowl's and the Monster Jam stadium's walls collide 5 m higher
+  than they are drawn, an invisible fence on each as on the tracks' walls (§13). The Battle item boxes share the track's
+  box list; each event only reaches its own. Every phone sizes the shrinking platform from the shared start time. The
+  host picks the mode in the lobby (remembered). Out players lose their controls. Each item hit that lands goes to the
+  referee from the phone whose car it lands on, as only that phone knows whether its Shield was up: a guest sends
+  `ItemHitTaken` (reliable; the host takes it only for the sender's own car), the host reports its own car's and its
+  bots', which an `ArenaBotDriver` drives in arenas. Every hit counts, so a second Nails hit on a car still on its flat
+  costs another life.
 
 ### 7.1 Race rules (`RaceTracker`, host side)
 
@@ -531,17 +533,24 @@ looks like an item box), **Seeker** (hunts the leader) and **Nails** (a dropped 
   hit's damage, and a Shield blocks it like any other. Oil slicks, Fake boxes and Nails are all hazards in `HazardField`
   (`ItemEffects.IsDropped`).
 - **Seeker** chases the leader among the cars still racing (the leader's own goes for the next car): 55 m/s, turning at
-  up to 360°/s, for up to 9 s, flying past every other car. On reaching its target it blows up, hitting every car within
-  5 m of the target but its owner's, 12 m/s away from the blast. Its target gets the same "Missile!" warning and arrow
-  as for a Missile.
+  up to 360°/s, for up to 14 s (long enough to catch a leader half a lap ahead along the road of the longest track),
+  flying past every other car. On reaching its target it blows up, hitting every car within 5 m of the target but its
+  owner's, 12 m/s away from the blast. Its target gets the same "Missile!" warning and arrow as for a Missile.
 - **Missiles and Bombs** (`ProjectileRules`) are simulated only by the host, which sends their positions 20 times a
   second (`Projectiles`) and says when each is gone and where it ended (`HazardGone`), so guests show the bang even when
-  it ends before any position update. A **Missile** starts 2.5 m ahead and flies at 40 m/s at its launch height, turning
-  at up to 220°/s towards the car one place ahead in the standings (straight on if fired by the leader). It hits the
-  first car it reaches, pushing it 10 m/s along its flight, or runs out after 5 s. A **Bomb** is lobbed forwards (14 m/s
-  on top of the car's speed, 9 m/s up), bounces on the ground it was thrown from, and goes off when it meets a car (its
-  thrower only after 0.5 s) or after 2.5 s, hitting everyone within 6 m, the thrower included. Both fly over walls for
-  now; following the track comes with the art.
+  it ends before any position update. A **Missile** starts 2.5 m ahead and flies at 40 m/s, turning at up to 220°/s
+  towards the car one place ahead in the standings (on along the road if fired by the leader). It hits the first car it
+  reaches, pushing it 10 m/s along its flight, or runs out after 5 s. A **Bomb** is lobbed forwards (14 m/s on top of
+  the car's speed, 9 m/s up), bounces, and goes off when it meets a car (its thrower only after 0.5 s) or after 2.5 s,
+  hitting everyone within 6 m, the thrower included.
+- **Nothing flies off the track** (`ProjectileCourse`): in a race, Missiles, Seekers and Bombs keep to the road between
+  its walls, and in Battle to the bowl's floor. They ride over the ground under them as high as a car's middle (0.6 m),
+  so up and down hills and banking, and never more than 1 m at a time, so none skips past a wall. A Bomb bounces off a
+  wall as off the ground, keeping half its speed into it. A Missile or Seeker slides along a wall it meets, and on a
+  track it follows the road rather than cut across the infield to its target: it steers for the middle of the road 12 m
+  on, the shorter way round to its target, until the target is within 20 m along the road, and then straight for it. The
+  road is the nearest in 3D, so under or over a bridge each keeps to its own. The pit lane isn't part of it: one fired
+  from the lane starts on the road beside it.
 - **One item slot.** A player holding an item drives through boxes without taking them, leaving them for others
   (`ItemSlots`).
 - **Boxes** (`ItemBoxField`): rows from the track definition, four across the road. A car's owner notices it has touched
@@ -715,6 +724,11 @@ looks like an item box), **Seeker** (hunts the leader) and **Nails** (a dropped 
 - **Everything else is generated** from it: road, wall and pit lane meshes (`RoadMeshBuilder`), checkpoint gates, start
   grid (two staggered columns behind the line), item box positions and the bot racing line (`TrackLayout`). Arenas will
   work the same way (platform shape + edge type).
+- **Nothing leaves the track.** An invisible **fence** 5 m tall (`RoadMeshBuilder.FenceHeight`) stands upright on top of
+  every wall, the road's, the pit lane's and the closed pit mouths', facing the same way, so no jump, bump or blast
+  throws a car over a wall, where it would be stuck. It only collides: each is the wall below it raised onto its top and
+  stretched upright. The walled arenas' walls collide as high, but the Sumo platform has none: falling off it is how a
+  car goes out. Missiles, Seekers and Bombs keep to the road too (§8).
 - **No road is below the ground** (`TrackSpline`), which is at height 0 with the grass just under it, so the grass never
   covers any. The road's height between two points never goes past either's, so it is level between two points at the
   same height, even where it climbs either side of them; and a banked road is raised, where it must be, so its low edge
@@ -746,13 +760,13 @@ looks like an item box), **Seeker** (hunts the leader) and **Nails** (a dropped 
   from its own geometry, the same every time. A **ramp** (5 m wide, rising 1 m over 5.5 m, in the middle of the road)
   needs a flat, straight run-up and 24 m of straight-ish road to land on, clear of the grid, the item box rows and any
   other road, with at most two a track 100 m apart; a ballistic check at 26 and 38 m/s lands every jump on the road it
-  left. Invisible **catch fences** 5 m tall stand on both walls past each ramp, so a car that takes it at an angle
-  bounces back rather than out. A **boost pad** (5 × 4 m, blue with cyan chevrons) is lined up 6 m before each ramp and
-  more go in the middle of the other flat runs, at least 50 m apart and up to four a track. A car on a pad gets a tier 2
-  drift boost, topped up while it stays on, with the boost's haptic pulse and whoosh as it runs on; a wrecked or
-  spun-out car gets nothing. Each phone boosts its own car and the host its bots, as for every other boost. The shape
-  and pads are generated in `Core` (`RampsAndBoostsMeshBuilder`); the ramps collide like the road. Four of the eight
-  tracks have room for a ramp; the rest get pads only.
+  left, and a car that takes it at an angle bounces back off the walls' fences rather than out. A **boost pad** (5 × 4
+  m, blue with cyan chevrons) is lined up 6 m before each ramp and more go in the middle of the other flat runs, at
+  least 50 m apart and up to four a track. A car on a pad gets a tier 2 drift boost, topped up while it stays on, with
+  the boost's haptic pulse and whoosh as it runs on; a wrecked or spun-out car gets nothing. Each phone boosts its own
+  car and the host its bots, as for every other boost. The shape and pads are generated in `Core`
+  (`RampsAndBoostsMeshBuilder`); the ramps collide like the road. Four of the eight tracks have room for a ramp; the
+  rest get pads only.
 - **Gorillas** (`Gorillas`, the Gorillas rule in §11): two to four a track, one for about every 150 m, spread round the
   lap on alternate sides where they can be. Each stands on the grass 2.2 m beyond a wall, where the road's edge is at
   ground level and no other stretch of road is within 5 m, clear of the start, the item box rows, the pads and each
@@ -787,9 +801,10 @@ looks like an item box), **Seeker** (hunts the leader) and **Nails** (a dropped 
   clear of it, and the gantry spans it too. Bots pit as §9 says.
 - **Track checks** (`TrackCatalogTests`, `PitLaneTests`): every track keeps its roads 4 m apart (or 6 m above each
   other), has no slope over 20% or bend under an 11 m radius and bots lap it at every difficulty without leaving the
-  road. Every pit lane is level, 10 m clear of the rest of the road and out of reach of anyone on the road. Bots at
-  every difficulty pit in it, are mended and rejoin without touching a wall, and so does a player coming in flat out who
-  steers a fifth of a second late and never past half lock; bots that don't want to pit drive past it.
+  road, and its fences stay 1 m below any road over them. Every pit lane is level, 10 m clear of the rest of the road
+  and out of reach of anyone on the road. Bots at every difficulty pit in it, are mended and rejoin without touching a
+  wall, and so does a player coming in flat out who steers a fifth of a second late and never past half lock; bots that
+  don't want to pit drive past it.
 - **Crossovers:** `FindNearestDistance` measures in 3D, so a car under the bridge matches its own road, and checkpoint
   gates only reach 2 m below and 5 m above the road, so a car on the bridge doesn't cross the gate below it.
 - **Art:** CC0 low-poly packs (Kenney Car Kit, Racing Kit) out in the open on a clear afternoon: a real sky and sun,

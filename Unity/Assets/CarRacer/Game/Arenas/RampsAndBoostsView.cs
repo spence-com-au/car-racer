@@ -6,13 +6,11 @@ namespace CarRacer.Game.Arenas
 {
     /// <summary>
     /// Every track's ramps and boost pads (design doc §13), built once and put out only on the current track while an
-    /// event's rules have them: the ramps as one solid mesh, the pads as a strip with chevrons (for show; the car's own
-    /// <c>RideBoostPads</c> finds them), and invisible fences over the walls where cars land from a ramp.
+    /// event's rules have them: the ramps as one solid mesh, and the pads as a strip with chevrons (for show; the car's
+    /// own <c>RideBoostPads</c> finds them).
     /// </summary>
     public sealed class RampsAndBoostsView : MonoBehaviour
     {
-        private const float FenceThickness = 0.3f;
-
         private static readonly Color RampColour = new Color(1f, 0.62f, 0.12f);
         private static readonly Color StripColour = new Color(0.1f, 0.22f, 0.55f);
         private static readonly Color ChevronColour = new Color(0.3f, 0.95f, 1f);
@@ -73,11 +71,6 @@ namespace CarRacer.Game.Arenas
                 AddMesh(root.transform, "Boost pad chevrons", chevrons, ChevronColour, solid: false);
             }
 
-            foreach (var fence in extras.Fences)
-            {
-                AddFence(root.transform, fence);
-            }
-
             return root;
         }
 
@@ -93,24 +86,6 @@ namespace CarRacer.Game.Arenas
             {
                 part.AddComponent<MeshCollider>().sharedMesh = mesh;
             }
-        }
-
-        /// <summary>
-        /// A wall-thick box standing upright on the wall from <see cref="CatchFence.Start"/> to its end, with nothing
-        /// drawn.
-        /// </summary>
-        private static void AddFence(Transform parent, CatchFence fence)
-        {
-            var start = fence.Start.ToUnity();
-            var end = fence.End.ToUnity();
-            var along = end - start;
-            along.y = 0f;
-            var part = new GameObject("Catch fence");
-            part.transform.SetParent(parent, false);
-            var middle = (start + end) / 2f + Vector3.up * (RampsAndBoosts.FenceHeight / 2f);
-            part.transform.SetLocalPositionAndRotation(middle, Quaternion.LookRotation(along));
-            var size = new Vector3(FenceThickness, RampsAndBoosts.FenceHeight, along.magnitude + FenceThickness);
-            part.AddComponent<BoxCollider>().size = size;
         }
 
         private void OnDestroy()

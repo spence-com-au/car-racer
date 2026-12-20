@@ -129,35 +129,6 @@ namespace CarRacer.Core.Tests
             }
         }
 
-        [Theory]
-        [MemberData(nameof(Tracks))]
-        public void FencesStandOnBothWallsPastEachRamp(int track)
-        {
-            var layout = TrackCatalog.Layouts[track];
-            var extras = layout.RampsAndBoosts;
-            Assert.Equal(extras.Ramps.Count == 0, extras.Fences.Count == 0);
-            foreach (var fence in extras.Fences)
-            {
-                foreach (var end in new[] { fence.Start, fence.End })
-                {
-                    var road = layout.Spline.SampleAtDistance(layout.Spline.FindNearestDistance(end));
-                    var offset = end - road.Position;
-                    Assert.Equal(road.Width / 2f, Math.Abs(Vec3.Dot(offset, road.Right)), 1);
-                    Assert.Equal(layout.Definition.WallHeight, Vec3.Dot(offset, road.Up), 1);
-                }
-            }
-
-            // Each ramp's fences run from its foot to well past where a boosting car lands.
-            foreach (var ramp in extras.Ramps)
-            {
-                float foot = layout.Spline.FindNearestDistance(ramp.Centre);
-                float reach = extras.Fences
-                    .Where(f => Vec3.WithinFlat(f.Start, ramp.Centre, 80f))
-                    .Max(f => layout.Spline.WrapDistance(layout.Spline.FindNearestDistance(f.End) - foot));
-                Assert.True(reach > 40f, $"{layout.Definition.Id}: the fences stop {reach:0} m on");
-            }
-        }
-
         [Fact]
         public void APadBoostsACarOnItButNotBesideItPastItOrFlyingOverIt()
         {

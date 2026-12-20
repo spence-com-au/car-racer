@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using CarRacer.Core.Arena;
@@ -6,6 +7,7 @@ using CarRacer.Core.Net;
 using CarRacer.Core.Numerics;
 using CarRacer.Core.Race;
 using CarRacer.Core.Session;
+using CarRacer.Core.Track;
 using Xunit;
 
 namespace CarRacer.Core.Tests
@@ -80,12 +82,15 @@ namespace CarRacer.Core.Tests
         private readonly Dictionary<byte, Vec3> _cars = new Dictionary<byte, Vec3>();
         private readonly List<HitMessage> _guestHits = new List<HitMessage>();
         private readonly List<HitMessage> _hostHits = new List<HitMessage>();
+        private Func<GameMode, int, ProjectileCourse> _courses;
 
         public ItemFlowTests()
         {
             _host = new HostSession(_hostLink, "Host", Version, () => _now);
             _hostRace = new HostRace(_host, new[] { 4 }, () => _now, id => 0f);
-            _hostItems = new HostItems(_host, _hostRace, BoxPositions, () => _now, () => _nextRandom, _cars.TryGetValue);
+            _hostItems = new HostItems(
+                _host, _hostRace, BoxPositions, () => _now, () => _nextRandom, _cars.TryGetValue,
+                (mode, track) => _courses?.Invoke(mode, track));
             _host.HitReceived += _hostHits.Add;
             _hostItems.ItemUsed += _hostSaw.Add;
 
@@ -671,6 +676,30 @@ namespace CarRacer.Core.Tests
             Assert.Empty(_hostHits);
             Assert.Empty(_guestHits);
             Assert.Empty(_hostItems.Projectiles);
+        }
+
+        [Fact]
+        public void OnATrackAMissileFollowsTheRoadRoundToTheCarAheadInsideTheWalls()
+        {
+            _courses = ProjectileCourse.For;
+            StartRacing();
+            var (leader, second) = Standings();
+            var spline = TrackCatalog.Layouts[_hostRace.TrackIndex].Spline;
+            _cars[second] = spline.SampleAtDistance(0f).Position + Vec3.Up * 0.6f;
+            _cars[leader] = spline.SampleAtDistance(150f).Position + Vec3.Up * 0.6f;
+            GiveAndUse(second, ItemKind.Missile, _cars[second]);
+            for (int i = 0; i < 200 && _hostItems.Projectiles.Count > 0; i++)
+            {
+                Advance(20);
+                foreach (var missile in _hostItems.Projectiles)
+                {
+                    var road = spline.SampleAtDistance(spline.FindNearestDistance(missile.Position));
+                    Assert.True(Math.Abs(Vec3.Dot(missile.Position - road.Position, road.Right)) < road.Width / 2f);
+                }
+            }
+
+            var hit = Assert.Single(leader == _host.HostPlayerId ? _hostHits : _guestHits);
+            Assert.Equal(ItemKind.Missile, hit.Item);
         }
 
         [Fact]
