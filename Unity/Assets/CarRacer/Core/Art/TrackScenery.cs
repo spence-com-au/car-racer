@@ -185,27 +185,9 @@ namespace CarRacer.Core.Art
             List<TrackSample> road,
             Random random)
         {
-            for (float d = TreeSpacing / 2f; d < spline.Length; d += TreeSpacing)
-            {
-                foreach (int side in new[] { -1, 1 })
-                {
-                    if (random.NextDouble() > 0.6)
-                    {
-                        continue;
-                    }
-
-                    var s = spline.SampleAtDistance(spline.WrapDistance(d + ((float)random.NextDouble() - 0.5f) * 8f));
-                    float far = (float)random.NextDouble();
-                    float scale = AsteroidMinScale + far * (AsteroidMaxScale - AsteroidMinScale);
-                    float radius = scale * SpaceModels.AsteroidRadius;
-                    float offset = s.Width / 2f + Clearance + radius + 2f + far * 30f;
-                    float height = -22f + (float)random.NextDouble() * 38f;
-                    string model = random.NextDouble() < 0.6 ? SpaceModels.Asteroid : SpaceModels.RoundAsteroid;
-                    float yaw = (float)random.NextDouble() * 2f * MathF.PI;
-                    var spot = s.Position + s.Right.Flattened.Normalized * (side * offset) + Vec3.Up * height;
-                    TryFloat(placements, footprints, road, model, spot, yaw, scale, radius);
-                }
-            }
+            ScatterAsteroids(
+                spline, placements, footprints, road, random, AsteroidMinScale, AsteroidMaxScale, 30f,
+                _ => -22f + (float)random.NextDouble() * 38f);
 
             int craft = 0;
             for (float d = SpacecraftSpacing / 2f; d < spline.Length; d += SpacecraftSpacing)
@@ -265,6 +247,27 @@ namespace CarRacer.Core.Art
             var foot = open - Vec3.Up * LakeModels.IsletDepth;
             TryFloat(placements, footprints, road, LakeModels.Lighthouse, foot, 0f, 1f, LakeModels.LighthouseRadius);
 
+            ScatterAsteroids(
+                spline, placements, footprints, road, random, RockMinScale, RockMaxScale, 20f, radius => -RockSink * radius);
+        }
+
+        /// <summary>
+        /// An asteroid tried every <see cref="TreeSpacing"/> along each side, from <paramref name="minScale"/> to
+        /// <paramref name="maxScale"/>, the bigger ones further out, up to <paramref name="spread"/> metres more, with
+        /// its lowest point <paramref name="height"/> of its radius above the road: in space the asteroids, and on the
+        /// water the rocks. Both are thinned as trees are (<see cref="KeepShareOfTrees"/>).
+        /// </summary>
+        private static void ScatterAsteroids(
+            TrackSpline spline,
+            List<PropPlacement> placements,
+            List<(Vec3 Centre, float Radius)> footprints,
+            List<TrackSample> road,
+            Random random,
+            float minScale,
+            float maxScale,
+            float spread,
+            Func<float, float> height)
+        {
             for (float d = TreeSpacing / 2f; d < spline.Length; d += TreeSpacing)
             {
                 foreach (int side in new[] { -1, 1 })
@@ -276,12 +279,13 @@ namespace CarRacer.Core.Art
 
                     var s = spline.SampleAtDistance(spline.WrapDistance(d + ((float)random.NextDouble() - 0.5f) * 8f));
                     float far = (float)random.NextDouble();
-                    float scale = RockMinScale + far * (RockMaxScale - RockMinScale);
+                    float scale = minScale + far * (maxScale - minScale);
                     float radius = scale * SpaceModels.AsteroidRadius;
-                    float offset = s.Width / 2f + Clearance + radius + 2f + far * 20f;
+                    float offset = s.Width / 2f + Clearance + radius + 2f + far * spread;
+                    float rise = height(radius);
                     string model = random.NextDouble() < 0.6 ? SpaceModels.Asteroid : SpaceModels.RoundAsteroid;
                     float yaw = (float)random.NextDouble() * 2f * MathF.PI;
-                    var spot = s.Position + s.Right.Flattened.Normalized * (side * offset) - Vec3.Up * (RockSink * radius);
+                    var spot = s.Position + s.Right.Flattened.Normalized * (side * offset) + Vec3.Up * rise;
                     TryFloat(placements, footprints, road, model, spot, yaw, scale, radius);
                 }
             }

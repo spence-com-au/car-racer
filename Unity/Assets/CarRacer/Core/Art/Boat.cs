@@ -5,7 +5,7 @@ using CarRacer.Core.Numerics;
 namespace CarRacer.Core.Art
 {
     /// <summary>
-    /// Turns any body, a garage car or a silly vehicle, into a speedboat for the water tracks (design doc §11): its
+    /// Turns any body, a garage car or a silly vehicle, into a speedboat for the water tracks (design doc §13): its
     /// wheels (<see cref="IsWheel"/>) go, and it rides in a hull painted in its player's colour. The hull's sides rise
     /// to its gunwales (<see cref="GunwaleHeight"/>), over the arches the wheels leave, and between them the car sits
     /// in an open cockpit with a white deck at <see cref="DeckShare"/> of its height, so it shows from above even when
