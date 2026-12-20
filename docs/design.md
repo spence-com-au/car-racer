@@ -689,12 +689,13 @@ looks like an item box), **Seeker** (hunts the leader) and **Nails** (a dropped 
    on the tracks (§13; races only, protocol 30), **Gorillas** puts gorillas beside them that smash hammers down on the
    road (§13; races only, protocol 31) and **Vehicles** swaps each car for a silly vehicle unless its player keeps their
    own (every mode but Monster Jam, whose cars are trucks; protocols 33 and 35). While the next event has pit stops or a
-   silly rule on, the lobby has it out too, so everyone can try it before the countdown. During a race the corner shows
-   what's changed and what's silly ("Rules: pit stops, no damage, equal cars. Silly: ramps, gorillas"). **The host
-   decides**, but guests can vote for the track: a "Vote for a track" button steps through the tracks and back to no
-   vote (`VoteTrackMessage`), every lobby shows the count ("Votes: Canyon 2 · Oval 1", `TrackVotes`), and the host gets
-   a "Go with it" button when the most-voted track isn't their pick. A tie never overrides the host's pick. Votes go in
-   the roster (protocol 17) and are cleared when the lobby reopens after an event.
+   silly rule on, the lobby has it out too, so everyone can try it before the countdown. During a race the TV's footer
+   shows what's changed and what's silly ("Rules: pit stops, no damage, equal cars. Silly: ramps, gorillas"); the
+   phones' HUD leaves it out, so it never covers the mini-map. **The host decides**, but guests can vote for the track:
+   a "Vote for a track" button steps through the tracks and back to no vote (`VoteTrackMessage`), every lobby shows the
+   count ("Votes: Canyon 2 · Oval 1", `TrackVotes`), and the host gets a "Go with it" button when the most-voted track
+   isn't their pick. A tie never overrides the host's pick. Votes go in the roster (protocol 17) and are cleared when
+   the lobby reopens after an event.
    - **Tabs** (`SessionOverlay`): the lobby panel splits these settings over three tabs, so no one page carries them
      all. On the room leader's phone, **Players** lists who is in, then the join address, the next event in a line
      ("Next: Race, 3 laps, Canyon Hairpins") and the guests' votes with "Go with it". **Event** has single event or cup,
