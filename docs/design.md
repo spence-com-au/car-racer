@@ -900,14 +900,15 @@ looks like an item box), **Seeker** (hunts the leader) and **Nails** (a dropped 
   - **Music** (`MusicChoice`): CC0 tunes from OpenGameArt in `Resources/Music`, streamed. The menus and a session's
     lobby play the menu tune; each track has its own tune while racing or practising on it, and every arena shares one.
     A change of tune fades out and in over 0.6 s, and the music carries on across screens.
-  - **Engines** are made in code, not recorded, so they loop without a click (`EngineTone`): a stack of harmonics
-    pulsing like an engine's firing. Every car has one, its pitch and loudness rising with speed (`SoundRules`) and a
-    touch higher while boosting; other cars' fade with distance, and each car's note is slightly different so several
-    don't drone in unison.
-  - **Menu ticks** are made in code too (`UiTone`), so there are no clips to ship: every button plays one as it is
-    pressed, at the sound-effects volume. Ordinary buttons tick high, Back and leaving a screen or cup tick lower, and
-    the main action on a page (a yellow button) plays two rising notes. Each is a sine note or two, under 0.2 s, faded
-    to silence so it never clicks.
+  - **Engines** are a recording of a real engine's steady idle, firing at about 120 Hz (`engine.wav`): a 0.8 s loop
+    whose start is crossfaded with what followed its end, so it wraps without a click. It stays a WAV so Unity encodes
+    it from those exact samples, as a Vorbis file's length rests on how the decoder trims its last page. Every car has
+    one, its pitch and loudness rising with speed (`SoundRules`) and a touch higher while boosting; other cars' fade
+    with distance, and each car's note is slightly different so several don't drone in unison.
+  - **Menu ticks** are made in code (`UiTone`), so there are no clips to ship: every button plays one as it is pressed,
+    at the sound-effects volume. Ordinary buttons tick high, Back and leaving a screen or cup tick lower, and the main
+    action on a page (a yellow button) plays two rising notes. Each is a sine note or two, under 0.2 s, faded to silence
+    so it never clicks.
 
 ## 14. Devices and performance
 

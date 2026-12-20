@@ -20,6 +20,7 @@ namespace CarRacer.Core.Audio
         Lightning,
         Explosion,
         Wreck,
+        Engine,
     }
 
     public static class SfxFiles

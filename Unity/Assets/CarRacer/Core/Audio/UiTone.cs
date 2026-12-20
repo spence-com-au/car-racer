@@ -16,9 +16,9 @@ namespace CarRacer.Core.Audio
     }
 
     /// <summary>
-    /// Menu sounds made in code, like the engine (<see cref="EngineTone"/>), so there are no clips
-    /// to ship for them: each is one or two short sine notes with a touch of second harmonic, a
-    /// quick attack and an exponential decay, faded to silence at the end so it never clicks.
+    /// Menu sounds made in code, so there are no clips to ship for them: each is one or two short
+    /// sine notes with a touch of second harmonic, a quick attack and an exponential decay, faded to
+    /// silence at the end so it never clicks.
     /// </summary>
     public static class UiTone
     {
