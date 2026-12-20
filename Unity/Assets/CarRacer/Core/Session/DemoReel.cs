@@ -11,7 +11,7 @@ namespace CarRacer.Core.Session
     /// The demo (design doc §7.3): a full grid of bots races with nobody driving, one race after another, each on the
     /// next track, while the camera cuts from car to car. It runs a host with no player of its own and no guests
     /// (<see cref="HostSession.Dedicated"/>) in place of <see cref="HostLobbyRules"/>: it starts each race as soon as
-    /// the lobby opens, leaves the results up for <see cref="ResultsMs"/>, and says which car to watch.
+    /// the lobby opens, leaves the results up for <see cref="ResultsMs"/> and says which car to watch.
     /// </summary>
     public sealed class DemoReel
     {

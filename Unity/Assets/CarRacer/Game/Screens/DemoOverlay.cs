@@ -13,8 +13,8 @@ namespace CarRacer.Game.Screens
 {
     /// <summary>
     /// What the demo shows over the race (design doc §7.3): "Demo" and the race in the top-left corner, the car the
-    /// camera is on with its place and lap in the top right, the 3-2-1-GO, each race's results, and a line saying that
-    /// a tap anywhere goes back to the menu, which it does.
+    /// camera is on with its place and lap in the top right, the 3-2-1-GO, each race's results and a line saying that a
+    /// tap anywhere goes back to the menu, which it does.
     /// </summary>
     public sealed class DemoOverlay : MonoBehaviour
     {

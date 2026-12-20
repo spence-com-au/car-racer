@@ -8,8 +8,8 @@ using UnityEngine;
 namespace CarRacer.Game.Screens
 {
     /// <summary>
-    /// Runs the demo on the track screen (design doc §7.3): its <see cref="DemoReel"/> starts each race of bots, the
-    /// first on a track picked at random, and the chase camera cuts to whichever car the reel watches. A
+    /// Runs the demo on the track screen (design doc §7.3): its <see cref="DemoReel"/> starts each race of bots (the
+    /// first on a track picked at random) and the chase camera cuts to whichever car the reel watches. A
     /// <see cref="DemoOverlay"/> says what is going on.
     /// </summary>
     public sealed class DemoDirector : MonoBehaviour
