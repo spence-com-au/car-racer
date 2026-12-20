@@ -268,7 +268,6 @@ namespace CarRacer.Core.Tests
             Assert.True(Ring(Alpha, ScorchSize, 0.2).Average() > halfway.Average());
         }
 
-        /// <summary>Asserts a texture drawn turned any way shows no square: its outermost pixels are clear.</summary>
         [Fact]
         public void TheOilSlickIsADarkPuddleSpreadInLobesAndClearAtTheBorder()
         {
@@ -307,6 +306,7 @@ namespace CarRacer.Core.Tests
             Assert.Equal(new[] { 0, 1, 2 }, strongest.OrderBy(c => c));
         }
 
+        /// <summary>Asserts a texture drawn turned any way shows no square: its outermost pixels are clear.</summary>
         private static void AssertClearBorder(Func<double, double, double> alpha, int size)
         {
             for (int i = 0; i < size; i++)
