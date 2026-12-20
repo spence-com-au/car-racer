@@ -1,6 +1,7 @@
 using System;
 using CarRacer.Core.Numerics;
 using CarRacer.Core.Physics;
+using CarRacer.Core.Track;
 
 namespace CarRacer.Core.Driving
 {
@@ -128,6 +129,14 @@ namespace CarRacer.Core.Driving
         /// </summary>
         public static float Wake(Vec3 velocity) =>
             Math.Clamp((velocity.Flattened.Length - MinSpeed) / (WakeSpeed - MinSpeed), 0f, 1f);
+
+        /// <summary>
+        /// How hard a car at <paramref name="position"/> marks what is under it, 0 to 1, for <see cref="Roll"/>: on the
+        /// water (<see cref="WaterRules.Contains"/>) a boat's <see cref="Wake"/>, anywhere else its tyres'
+        /// <see cref="Slide"/>.
+        /// </summary>
+        public static float Trail(Vec3 position, float heading, Vec3 velocity, bool drifting) =>
+            WaterRules.Contains(position) ? Wake(velocity) : Slide(heading, velocity, drifting);
 
         /// <summary>
         /// Where the rear wheels of a car with <paramref name="footprint"/> meet the ground, left then right, when the

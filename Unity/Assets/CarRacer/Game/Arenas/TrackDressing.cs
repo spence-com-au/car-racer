@@ -12,10 +12,9 @@ namespace CarRacer.Game.Arenas
     /// <summary>
     /// Puts Kenney Racing Kit scenery round a track, asteroids and spacecraft (<see cref="SpaceModels"/>) round one in
     /// space, or rocks and a lighthouse (<see cref="LakeModels"/>) round one on the water (design doc §13):
-    /// <see cref="TrackScenery"/> places it and <see cref="SceneryMesh"/> bakes it into one
-    /// mesh per colour. The models are read from <c>Resources/Models</c>, or made, once. Scenery has no colliders; it
-    /// sits behind the walls. Unity doesn't free meshes made in code with their objects, so the caller destroys the
-    /// ones it gets back.
+    /// <see cref="TrackScenery"/> places it and <see cref="SceneryMesh"/> bakes it into one mesh per colour. The models
+    /// are read from <c>Resources/Models</c>, or made, once. Scenery has no colliders; it sits behind the walls. Unity
+    /// doesn't free meshes made in code with their objects, so the caller destroys the ones it gets back.
     /// </summary>
     public static class TrackDressing
     {

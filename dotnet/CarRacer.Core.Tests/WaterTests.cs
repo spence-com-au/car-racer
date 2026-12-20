@@ -116,6 +116,19 @@ namespace CarRacer.Core.Tests
         }
 
         [Fact]
+        public void OnTheWaterACarLeavesAWakeAndElsewhereSkidMarks()
+        {
+            var water = new Vec3(WaterRules.EndX - 500f, 0f, 0f);
+            var land = new Vec3(0f, 0f, 0f);
+            var straightOn = new Vec3(0f, 0f, 12f);
+            Assert.Equal(SkidMarks.Wake(straightOn), SkidMarks.Trail(water, 0f, straightOn, drifting: false));
+            Assert.True(SkidMarks.Trail(water, 0f, straightOn, drifting: false) > 0f);
+            Assert.Equal(0f, SkidMarks.Trail(land, 0f, straightOn, drifting: false));
+            Assert.Equal(SkidMarks.DriftSlide, SkidMarks.Trail(land, 0f, straightOn, drifting: true));
+            Assert.Equal(SkidMarks.Wake(straightOn), SkidMarks.Trail(water, 0f, straightOn, drifting: true));
+        }
+
+        [Fact]
         public void OnlyTheWaterTakesAwayGrip()
         {
             Assert.Equal(WaterRules.GripShare, WaterRules.GripAt(new Vec3(WaterRules.EndX - 1f, 0f, 0f)));

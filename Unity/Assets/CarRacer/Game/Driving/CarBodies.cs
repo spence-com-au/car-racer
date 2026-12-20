@@ -5,13 +5,12 @@ using UnityEngine;
 namespace CarRacer.Game.Driving
 {
     /// <summary>
-    /// Kenney Car Kit bodies (design doc §13), built from the OBJ and palette in
-    /// <c>Resources/Models</c> by <see cref="ObjModel"/> rather than a model importer, or in code for
-    /// the silly vehicles (<see cref="CarModel.Build"/>), and painted in each player's colour
-    /// (<see cref="PaintRecolour"/>). Each model's mesh, and each paint
-    /// strip's material in each colour, are made once and shared. In Monster Jam each body is drawn
-    /// as a monster truck (<see cref="MonsterTruck"/>): the same model raised on big wheels, and on
-    /// the water as a boat (<see cref="Boat"/>), each with its own shared mesh.
+    /// Kenney Car Kit bodies (design doc §13), built from the OBJ and palette in <c>Resources/Models</c> by
+    /// <see cref="ObjModel"/> rather than a model importer, or in code for the silly vehicles
+    /// (<see cref="CarModel.Build"/>), and painted in each player's colour (<see cref="PaintRecolour"/>). Each model's
+    /// mesh, and each paint strip's material in each colour, are made once and shared. In Monster Jam each body is
+    /// drawn as a monster truck (<see cref="MonsterTruck"/>): the same model raised on big wheels, and on the water as
+    /// a boat (<see cref="Boat"/>), each with its own shared mesh.
     /// </summary>
     public static class CarBodies
     {

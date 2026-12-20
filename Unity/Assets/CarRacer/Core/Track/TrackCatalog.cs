@@ -93,15 +93,7 @@ namespace CarRacer.Core.Track
         /// </summary>
         public static (float MinX, float MaxX, float MinZ, float MaxZ) WorldGround()
         {
-            float minX = float.MaxValue, maxX = float.MinValue, minZ = float.MaxValue, maxZ = float.MinValue;
-            foreach (var layout in Layouts.Where(l => l.Definition.Setting == TrackSetting.Earth))
-            {
-                var ground = Ground(layout);
-                minX = Math.Min(minX, ground.MinX);
-                maxX = Math.Max(maxX, ground.MaxX);
-                minZ = Math.Min(minZ, ground.MinZ);
-                maxZ = Math.Max(maxZ, ground.MaxZ);
-            }
+            var (minX, maxX, minZ, maxZ) = GroundUnder(TrackSetting.Earth);
 
             foreach (var mode in new[] { GameMode.Battle, GameMode.Monster })
             {
@@ -122,8 +114,18 @@ namespace CarRacer.Core.Track
         /// </summary>
         public static (float MinX, float MaxX, float MinZ, float MaxZ) Lake()
         {
+            var (minX, maxX, minZ, maxZ) = GroundUnder(TrackSetting.Water);
+            return (minX - ViewDistance, maxX + ViewDistance, minZ - ViewDistance, maxZ + ViewDistance);
+        }
+
+        /// <summary>
+        /// The rectangle round every <see cref="Ground"/> of the tracks in <paramref name="setting"/>, not padded, so
+        /// <see cref="WorldGround"/> can take in the arenas before it pads them all.
+        /// </summary>
+        private static (float MinX, float MaxX, float MinZ, float MaxZ) GroundUnder(TrackSetting setting)
+        {
             float minX = float.MaxValue, maxX = float.MinValue, minZ = float.MaxValue, maxZ = float.MinValue;
-            foreach (var layout in Layouts.Where(l => l.Definition.Setting == TrackSetting.Water))
+            foreach (var layout in Layouts.Where(l => l.Definition.Setting == setting))
             {
                 var ground = Ground(layout);
                 minX = Math.Min(minX, ground.MinX);
@@ -132,7 +134,7 @@ namespace CarRacer.Core.Track
                 maxZ = Math.Max(maxZ, ground.MaxZ);
             }
 
-            return (minX - ViewDistance, maxX + ViewDistance, minZ - ViewDistance, maxZ + ViewDistance);
+            return (minX, maxX, minZ, maxZ);
         }
 
         /// <summary>A valid track index: <paramref name="index"/>, or 0 if it is out of range (e.g. from a newer host).</summary>

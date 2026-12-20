@@ -511,9 +511,8 @@ namespace CarRacer.Game.Driving
 
             if (Skids != null)
             {
-                float slide = WaterRules.Contains(transform.position.ToCore())
-                    ? SkidMarks.Wake(_state.Velocity)
-                    : SkidMarks.Slide(_state.Heading, _state.Velocity, _state.Drifting);
+                var at = transform.position.ToCore();
+                float slide = SkidMarks.Trail(at, _state.Heading, _state.Velocity, _state.Drifting);
                 Skids.Slide = Grounded ? slide : 0f;
             }
 
