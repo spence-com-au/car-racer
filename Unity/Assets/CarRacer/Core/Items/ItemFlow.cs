@@ -29,6 +29,9 @@ namespace CarRacer.Core.Items
         /// <summary>A Missile, Seeker or Bomb ended here: it hit a car, blew up or ran out.</summary>
         event Action<ItemKind, Vec3> ProjectileEnded;
 
+        /// <summary>An oil slick, Fake box or Nails here caught a car and is gone (not one that timed out).</summary>
+        event Action<ItemKind, Vec3> HazardCaught;
+
         /// <summary>
         /// Someone used an item. This phone's own use is raised at once, so its effects feel instant;
         /// other players' arrive through the host.
@@ -105,6 +108,7 @@ namespace CarRacer.Core.Items
 
         public event Action<ItemUsedMessage> ItemUsed;
         public event Action<ItemKind, Vec3> ProjectileEnded;
+        public event Action<ItemKind, Vec3> HazardCaught;
 
         public void Tick()
         {
@@ -466,6 +470,7 @@ namespace CarRacer.Core.Items
                     _session.Broadcast(new HazardGoneMessage { EffectId = hazard.EffectId, Item = hazard.Item, Position = hazard.Position }, reliable: true);
                     var impulse = hazard.Item == ItemKind.FakeBox ? ItemEffects.FakeBoxImpulse : ItemEffects.OilImpulse;
                     Hit(hazard.OwnerId, player.PlayerId, hazard.Item, impulse);
+                    HazardCaught?.Invoke(hazard.Item, hazard.Position);
                 }
             }
         }
@@ -541,6 +546,7 @@ namespace CarRacer.Core.Items
 
         public event Action<ItemUsedMessage> ItemUsed;
         public event Action<ItemKind, Vec3> ProjectileEnded;
+        public event Action<ItemKind, Vec3> HazardCaught;
 
         public void Tick()
         {
@@ -642,7 +648,11 @@ namespace CarRacer.Core.Items
                     Hazards.Remove(gone.EffectId);
                     _gone.Add(gone.EffectId);
                     _snapshots.RemoveAll(p => p.EffectId == gone.EffectId);
-                    if (!ItemEffects.IsDropped(gone.Item))
+                    if (ItemEffects.IsDropped(gone.Item))
+                    {
+                        HazardCaught?.Invoke(gone.Item, gone.Position);
+                    }
+                    else
                     {
                         ProjectileEnded?.Invoke(gone.Item, gone.Position);
                     }

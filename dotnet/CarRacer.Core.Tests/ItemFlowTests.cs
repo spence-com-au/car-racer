@@ -599,6 +599,41 @@ namespace CarRacer.Core.Tests
             Assert.Empty(_hostLink.Sent.OfType<HazardGoneMessage>());
         }
 
+        [Theory]
+        [InlineData(ItemKind.OilSlick)]
+        [InlineData(ItemKind.FakeBox)]
+        [InlineData(ItemKind.Nails)]
+        public void EveryPhoneSeesWhereAHazardCaughtACar(ItemKind item)
+        {
+            StartRacing();
+            var hostCaught = new List<(ItemKind, Vec3)>();
+            var guestCaught = new List<(ItemKind, Vec3)>();
+            _hostItems.HazardCaught += (kind, position) => hostCaught.Add((kind, position));
+            _guestItems.HazardCaught += (kind, position) => guestCaught.Add((kind, position));
+            var drop = new Vec3(0f, 0.6f, 10f);
+            GiveAndUse(GuestId, item, drop);
+            var hazard = ItemEffects.OilPosition(drop, 0f);
+            _cars[_host.HostPlayerId] = hazard;
+            _now += ItemEffects.OilArmMs;
+            Tick();
+
+            Assert.Equal((item, hazard), Assert.Single(hostCaught));
+            Assert.Equal(hostCaught, guestCaught);
+        }
+
+        [Fact]
+        public void AHazardThatRunsItsTimeCatchesNobody()
+        {
+            StartRacing();
+            var caught = new List<ItemKind>();
+            _hostItems.HazardCaught += (kind, position) => caught.Add(kind);
+            _guestItems.HazardCaught += (kind, position) => caught.Add(kind);
+            GiveAndUse(GuestId, ItemKind.FakeBox, new Vec3(0f, 0.6f, 10f));
+            _now += ItemEffects.OilLifetimeMs;
+            Tick();
+            Assert.Empty(caught);
+        }
+
         [Fact]
         public void ANewRaceClearsTheOil()
         {

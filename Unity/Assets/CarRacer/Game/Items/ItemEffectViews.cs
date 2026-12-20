@@ -10,23 +10,24 @@ namespace CarRacer.Game.Items
     /// <summary>
     /// Shows what items leave on the track (design doc §8): a dark disc for each oil slick, a spinning box for each
     /// Fake box and a scatter of steel spikes for each Nails, kept in step with the session's hazards; Missiles,
-    /// Seekers and Bombs in flight, eased towards the positions the host sends; a quickly expanding ring where a
-    /// Shockwave or a Bomb goes off; and each item's sound where it is used (Lightning's everywhere at once), plus a
-    /// bang where a Missile or Seeker ends or a Bomb goes off.
+    /// Seekers and Bombs in flight (<see cref="ProjectileView"/>), eased towards the positions the host sends; an
+    /// explosion where a Missile or Seeker ends, a Bomb goes off or a Fake box catches a car, scorching the ground
+    /// under it; a ring of dust thrown out where a Shockwave goes off; and each item's sound where it is used
+    /// (Lightning's everywhere at once), plus a bang with each explosion.
     /// </summary>
     public sealed class ItemEffectViews : MonoBehaviour
     {
-        private const float RingSeconds = 0.4f;
-
         /// <summary>How quickly a drawn projectile closes on its latest known position (per second, exponential).</summary>
         private const float ProjectileSharpness = 20f;
 
+        /// <summary>How far each explosion's fireball reaches: about as far as its blast, or a car's length.</summary>
+        private const float MissileFire = 2f;
+
+        private const float SeekerFire = 3f;
+        private const float BombFire = 4f;
+        private const float FakeBoxFire = 1.6f;
+
         private static readonly Color OilColour = new Color(0.08f, 0.07f, 0.1f);
-        private static readonly Color ShockwaveColour = new Color(0.55f, 0.8f, 1f);
-        private static readonly Color BlastColour = new Color(1f, 0.55f, 0.15f);
-        private static readonly Color MissileColour = new Color(0.9f, 0.15f, 0.12f);
-        private static readonly Color BombColour = new Color(0.12f, 0.12f, 0.14f);
-        private static readonly Color SeekerColour = new Color(0.25f, 0.45f, 1f);
         private static readonly Vector3 NailSize = new Vector3(0.08f, 0.08f, 0.5f);
         private const int NailCount = 24;
 
@@ -38,10 +39,10 @@ namespace CarRacer.Game.Items
 
         private readonly Dictionary<ushort, Transform> _hazards = new Dictionary<ushort, Transform>();
         private readonly HashSet<ushort> _fakes = new HashSet<ushort>();
-        private readonly Dictionary<ushort, Transform> _projectiles = new Dictionary<ushort, Transform>();
+        private readonly Dictionary<ushort, ProjectileView> _projectiles = new Dictionary<ushort, ProjectileView>();
         private readonly HashSet<ushort> _seen = new HashSet<ushort>();
         private readonly List<ushort> _gone = new List<ushort>();
-        private readonly List<(Transform Ring, float Age, float Radius)> _rings = new List<(Transform, float, float)>();
+        private ItemParticles _particles;
         private IItemView _items;
 
         public void Initialise(IItemView items)
@@ -49,6 +50,8 @@ namespace CarRacer.Game.Items
             _items = items;
             _items.ItemUsed += OnItemUsed;
             _items.ProjectileEnded += OnProjectileEnded;
+            _items.HazardCaught += OnHazardCaught;
+            _particles = new ItemParticles(transform);
         }
 
         private void OnDestroy()
@@ -57,6 +60,7 @@ namespace CarRacer.Game.Items
             {
                 _items.ItemUsed -= OnItemUsed;
                 _items.ProjectileEnded -= OnProjectileEnded;
+                _items.HazardCaught -= OnHazardCaught;
             }
         }
 
@@ -64,7 +68,9 @@ namespace CarRacer.Game.Items
         {
             if (used.Item == ItemKind.Shockwave)
             {
-                AddRing(used.Position.ToUnity(), ItemEffects.ShockwaveRadius, ShockwaveColour);
+                // It goes off from the car, which rides a little above the ground.
+                ItemParticles.FindGround(used.Position.ToUnity(), out var ground, out _);
+                _particles.KickUpDust(ground, ItemEffects.ShockwaveRadius);
             }
 
             // Lightning strikes everyone ahead wherever they are, so every phone hears it at full volume.
@@ -106,24 +112,28 @@ namespace CarRacer.Game.Items
             }
         }
 
-        /// <summary>A Bomb goes off with a ring; a Missile or Seeker has hit someone or run out of time, and either way bangs.</summary>
+        /// <summary>A Missile or Seeker hit someone or ran out of time, or a Bomb went off: it explodes.</summary>
         private void OnProjectileEnded(ItemKind kind, CarRacer.Core.Numerics.Vec3 position)
         {
-            if (kind != ItemKind.Bomb)
-            {
-                GameAudio.PlayAt(Sfx.Explosion, position.ToUnity(), 0.8f);
-                return;
-            }
-
-            AddRing(position.ToUnity(), ProjectileRules.BombBlastRadius, BlastColour);
-            GameAudio.PlayAt(Sfx.Explosion, position.ToUnity());
+            float fire = kind == ItemKind.Bomb ? BombFire : kind == ItemKind.Seeker ? SeekerFire : MissileFire;
+            Explode(position.ToUnity(), fire);
+            GameAudio.PlayAt(Sfx.Explosion, position.ToUnity(), kind == ItemKind.Bomb ? 1f : 0.8f);
         }
 
-        private void AddRing(Vector3 centre, float radius, Color colour)
+        /// <summary>A Fake box blows up under the car that found it; oil and Nails are just gone.</summary>
+        private void OnHazardCaught(ItemKind kind, CarRacer.Core.Numerics.Vec3 position)
         {
-            var ring = SimpleMaterials.Part(PrimitiveType.Cylinder, transform, Vector3.zero, Vector3.zero, SimpleMaterials.Get(colour));
-            ring.position = centre + Vector3.down * 0.5f;
-            _rings.Add((ring, 0f, radius));
+            if (kind == ItemKind.FakeBox)
+            {
+                Explode(position.ToUnity(), FakeBoxFire);
+                GameAudio.PlayAt(Sfx.Explosion, position.ToUnity(), 0.6f);
+            }
+        }
+
+        private void Explode(Vector3 centre, float fire)
+        {
+            _particles.Explode(centre, fire);
+            _particles.Scorch(centre, fire);
         }
 
         private void Update()
@@ -135,22 +145,6 @@ namespace CarRacer.Game.Items
 
             SyncHazards();
             SyncProjectiles();
-
-            for (int i = _rings.Count - 1; i >= 0; i--)
-            {
-                var (ring, age, radius) = _rings[i];
-                age += Time.deltaTime;
-                if (age >= RingSeconds)
-                {
-                    Destroy(ring.gameObject);
-                    _rings.RemoveAt(i);
-                    continue;
-                }
-
-                float diameter = 2f * radius * (age / RingSeconds);
-                ring.localScale = new Vector3(diameter, 0.03f, diameter);
-                _rings[i] = (ring, age, radius);
-            }
         }
 
         private void SyncProjectiles()
@@ -161,27 +155,15 @@ namespace CarRacer.Game.Items
             {
                 _seen.Add(snapshot.EffectId);
                 var target = snapshot.Position.ToUnity();
-                bool homing = ProjectileRules.IsHoming(snapshot.Kind);
-                if (!_projectiles.TryGetValue(snapshot.EffectId, out var view))
+                if (_projectiles.TryGetValue(snapshot.EffectId, out var view))
                 {
-                    view = homing
-                        ? SimpleMaterials.Part(PrimitiveType.Cube, transform, Vector3.zero, new Vector3(0.35f, 0.35f, 1.1f),
-                            SimpleMaterials.Get(snapshot.Kind == ItemKind.Seeker ? SeekerColour : MissileColour))
-                        : SimpleMaterials.Part(PrimitiveType.Sphere, transform, Vector3.zero, Vector3.one * 0.8f, SimpleMaterials.Get(BombColour));
-                    view.position = target;
-                    _projectiles[snapshot.EffectId] = view;
-                    continue;
+                    view.MoveTo(Vector3.Lerp(view.transform.position, target, blend), Time.deltaTime);
                 }
-
-                var next = Vector3.Lerp(view.position, target, blend);
-                var travel = next - view.position;
-                travel.y = 0f;
-                if (homing && travel.sqrMagnitude > 1e-6f)
+                else
                 {
-                    view.rotation = Quaternion.LookRotation(travel);
+                    _projectiles[snapshot.EffectId] = ProjectileView.Build(
+                        snapshot.Kind, transform, target, _particles);
                 }
-
-                view.position = next;
             }
 
             RemoveUnseen(_projectiles);
@@ -253,7 +235,8 @@ namespace CarRacer.Game.Items
         }
 
         /// <summary>Destroys the views in <paramref name="views"/> whose ids weren't seen this frame.</summary>
-        private void RemoveUnseen(Dictionary<ushort, Transform> views)
+        private void RemoveUnseen<T>(Dictionary<ushort, T> views)
+            where T : Component
         {
             _gone.Clear();
             foreach (var id in views.Keys)
