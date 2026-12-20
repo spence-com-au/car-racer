@@ -328,6 +328,14 @@ namespace CarRacer.Game.Driving
         }
 
         /// <summary>
+        /// Oils its tyres (an Oil slick): the car skates on, slewing round to a random side, until they bite again.
+        /// </summary>
+        public void Slip()
+        {
+            _state = CarModel.Slip(_state, Tuning, Random.value < 0.5f ? -1 : 1);
+        }
+
+        /// <summary>
         /// Pops a tyre on a random side (Nails): the car limps on the flat for a while, pulling towards it.
         /// </summary>
         public void PopTyre()

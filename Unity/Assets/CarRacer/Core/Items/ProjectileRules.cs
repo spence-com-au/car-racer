@@ -219,21 +219,19 @@ namespace CarRacer.Core.Items
             return p;
         }
 
-        /// <summary>A Missile's push on the car it hits: along its flight, plus the pop.</summary>
+        /// <summary>
+        /// A Missile's push on the car it hits: along its flight, and up, as it blows up right by the car.
+        /// </summary>
         public static Vec3 MissileImpulse(Projectile missile) =>
-            missile.Velocity.Flattened.Normalized * MissilePush + Vec3.Up * ItemEffects.HitPop;
+            missile.Velocity.Flattened.Normalized * MissilePush
+            + Vec3.Up * (ItemEffects.HitPop + ItemEffects.BlastThrow);
 
-        /// <summary>A Bomb blast's push on a car at <paramref name="target"/>: straight away from the blast, plus the pop.</summary>
-        public static Vec3 BlastImpulse(Vec3 blast, Vec3 target) => Blast(blast, target, BombPush);
+        /// <summary>A Bomb blast's push on a car at <paramref name="target"/>.</summary>
+        public static Vec3 BlastImpulse(Vec3 blast, Vec3 target) =>
+            ItemEffects.Blast(blast, target, BombBlastRadius, BombPush);
 
-        /// <summary>A Seeker blast's push on a car at <paramref name="target"/>: away from the blast, plus the pop.</summary>
-        public static Vec3 SeekerImpulse(Vec3 blast, Vec3 target) => Blast(blast, target, SeekerPush);
-
-        private static Vec3 Blast(Vec3 blast, Vec3 target, float push)
-        {
-            var away = (target - blast).Flattened;
-            var direction = away.LengthSquared > 1e-4f ? away.Normalized : Vec3.Forward;
-            return direction * push + Vec3.Up * ItemEffects.HitPop;
-        }
+        /// <summary>A Seeker blast's push on a car at <paramref name="target"/>.</summary>
+        public static Vec3 SeekerImpulse(Vec3 blast, Vec3 target) =>
+            ItemEffects.Blast(blast, target, SeekerBlastRadius, SeekerPush);
     }
 }

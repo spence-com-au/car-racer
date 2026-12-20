@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using CarRacer.Core.Net;
 using CarRacer.Core.Numerics;
@@ -10,11 +11,21 @@ namespace CarRacer.Core.Items
         /// <summary>A Shockwave hits every other car whose centre is within this distance of the user.</summary>
         public const float ShockwaveRadius = 9f;
 
-        /// <summary>The change of speed (m/s) a Shockwave gives a car, pushing it straight away from the user.</summary>
+        /// <summary>
+        /// The change of speed (m/s) a Shockwave gives a car right by the user, pushing it straight away from them.
+        /// </summary>
         public const float ShockwavePush = 14f;
 
         /// <summary>The small upward pop every item hit gives, so a hit reads as a hit.</summary>
         public const float HitPop = 3f;
+
+        /// <summary>
+        /// A blast's push at the edge of its reach, as a share of its push at its centre: it weakens as it spreads.
+        /// </summary>
+        public const float BlastEdgeShare = 0.4f;
+
+        /// <summary>How much faster than the pop a blast throws up a car right over its centre (m/s).</summary>
+        public const float BlastThrow = 4f;
 
         /// <summary>An Oil slick lands this far behind the car that dropped it.</summary>
         public const float OilDropBehind = 3f;
@@ -52,21 +63,31 @@ namespace CarRacer.Core.Items
             return carPosition - forward * OilDropBehind;
         }
 
-        /// <summary>The push a Shockwave from <paramref name="centre"/> gives a car at <paramref name="target"/>: straight away from the centre, plus the pop.</summary>
-        public static Vec3 ShockwaveImpulse(Vec3 centre, Vec3 target)
+        /// <summary>The push a Shockwave from <paramref name="centre"/> gives a car at <paramref name="target"/>.</summary>
+        public static Vec3 ShockwaveImpulse(Vec3 centre, Vec3 target) =>
+            Blast(centre, target, ShockwaveRadius, ShockwavePush);
+
+        /// <summary>
+        /// The push a blast at <paramref name="centre"/> that reaches <paramref name="reach"/> gives a car at
+        /// <paramref name="target"/>. It pushes straight away from the centre, <paramref name="push"/> right by it,
+        /// falling off evenly to <see cref="BlastEdgeShare"/> of that at its reach, as a blast weakens spreading out. It
+        /// throws the car up, with the pop at its reach and <see cref="BlastThrow"/> more right by it, as a blast throws
+        /// up whatever is over it.
+        /// </summary>
+        public static Vec3 Blast(Vec3 centre, Vec3 target, float reach, float push)
         {
             var away = (target - centre).Flattened;
             var direction = away.LengthSquared > 1e-4f ? away.Normalized : Vec3.Forward;
-            return direction * ShockwavePush + Vec3.Up * HitPop;
+            float near = 1f - Math.Clamp(away.Length / reach, 0f, 1f);
+            float strength = BlastEdgeShare + (1f - BlastEdgeShare) * near;
+            return direction * (push * strength) + Vec3.Up * (HitPop + BlastThrow * near);
         }
 
-        /// <summary>
-        /// The push an oil slick or Nails give: just the pop; the spin-out or the flat tyre does the rest.
-        /// </summary>
+        /// <summary>The push an oil slick or Nails give: just the pop; the slip or the flat tyre does the rest.</summary>
         public static Vec3 OilImpulse => Vec3.Up * HitPop;
 
-        /// <summary>A Fake box goes off under the car: a bigger pop than oil, and the spin-out.</summary>
-        public static Vec3 FakeBoxImpulse => Vec3.Up * (HitPop * 2f);
+        /// <summary>A Fake box goes off right under the car, throwing it up as a blast does, and the spin-out.</summary>
+        public static Vec3 FakeBoxImpulse => Vec3.Up * (HitPop + BlastThrow);
 
         /// <summary>A Lightning strike: the pop and the spin-out, wherever the car is.</summary>
         public static Vec3 LightningImpulse => Vec3.Up * HitPop;
@@ -160,6 +181,9 @@ namespace CarRacer.Core.Items
 
         /// <summary>The car takes the push and a tyre pops (Nails).</summary>
         FlatTyre,
+
+        /// <summary>The car takes the push and its tyres slip (an Oil slick).</summary>
+        Slip,
     }
 
     /// <summary>What an item hit from the host does to this phone's car (design doc §8).</summary>
@@ -181,7 +205,15 @@ namespace CarRacer.Core.Items
                 return ItemHitOutcome.Blocked;
             }
 
-            return hit.Item == ItemKind.Nails ? ItemHitOutcome.FlatTyre : ItemHitOutcome.SpinOut;
+            switch (hit.Item)
+            {
+                case ItemKind.Nails:
+                    return ItemHitOutcome.FlatTyre;
+                case ItemKind.OilSlick:
+                    return ItemHitOutcome.Slip;
+                default:
+                    return ItemHitOutcome.SpinOut;
+            }
         }
     }
 
