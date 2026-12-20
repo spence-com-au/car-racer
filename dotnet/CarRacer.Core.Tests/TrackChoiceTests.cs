@@ -87,10 +87,11 @@ namespace CarRacer.Core.Tests
         }
 
         [Fact]
-        public void TheWorldsGrassReachesAsFarAsTheCamerasSeePastEveryTrackAndArena()
+        public void TheWorldsGrassReachesAsFarAsTheCamerasSeePastEveryTrackOnEarthAndArena()
         {
             var world = TrackCatalog.WorldGround();
-            var areas = TrackCatalog.Layouts.Select(TrackCatalog.Ground).ToList();
+            var areas = TrackCatalog.Layouts.Where(l => l.Definition.Setting == TrackSetting.Earth)
+                .Select(TrackCatalog.Ground).ToList();
             foreach (var mode in new[] { GameMode.Sumo, GameMode.Battle, GameMode.Monster })
             {
                 var centre = ArenaLayout.CentreFor(mode);
@@ -105,6 +106,21 @@ namespace CarRacer.Core.Tests
                 Assert.True(world.MaxX - area.MaxX >= sight, $"{area} in {world}");
                 Assert.True(area.MinZ - world.MinZ >= sight, $"{area} in {world}");
                 Assert.True(world.MaxZ - area.MaxZ >= sight, $"{area} in {world}");
+            }
+        }
+
+        [Fact]
+        public void TheSpaceTracksAreInSpaceOutOfSightOfTheGrass()
+        {
+            var world = TrackCatalog.WorldGround();
+            Assert.False(SpaceRules.Contains(new Vec3(world.MaxX, 0f, 0f)));
+            var space = TrackCatalog.Layouts.Where(l => l.Definition.Setting == TrackSetting.Space).ToList();
+            Assert.NotEmpty(space);
+            foreach (var layout in space)
+            {
+                var ground = TrackCatalog.Ground(layout);
+                Assert.True(SpaceRules.Contains(new Vec3(ground.MinX, 0f, 0f)), layout.Definition.Id);
+                Assert.True(ground.MinX - world.MaxX >= TrackCatalog.ViewDistance, layout.Definition.Id);
             }
         }
     }

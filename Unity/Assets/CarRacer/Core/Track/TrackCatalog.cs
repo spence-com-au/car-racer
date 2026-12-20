@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using CarRacer.Core.Arena;
 using CarRacer.Core.Numerics;
 
@@ -33,6 +34,9 @@ namespace CarRacer.Core.Track
             new Vec3(-450f, 0f, -520f),
             new Vec3(-30f, 0f, -560f),
             new Vec3(550f, 0f, 520f),
+
+            // In space, past SpaceRules.StartX and out of sight of the grass.
+            new Vec3(3000f, 0f, 0f),
         };
 
         /// <summary>
@@ -79,13 +83,14 @@ namespace CarRacer.Core.Track
         }
 
         /// <summary>
-        /// The grass under the whole scene: past every track's <see cref="Ground"/> and every arena's by
-        /// <see cref="ViewDistance"/>, so wherever a camera is, the ground runs out of sight before it runs out.
+        /// The grass under the whole scene: past every track's <see cref="Ground"/> on Earth and every arena's by
+        /// <see cref="ViewDistance"/>, so wherever a camera is there, the ground runs out of sight before it runs out.
+        /// The space tracks are further off than that, with none under them.
         /// </summary>
         public static (float MinX, float MaxX, float MinZ, float MaxZ) WorldGround()
         {
             float minX = float.MaxValue, maxX = float.MinValue, minZ = float.MaxValue, maxZ = float.MinValue;
-            foreach (var layout in Layouts)
+            foreach (var layout in Layouts.Where(l => l.Definition.Setting == TrackSetting.Earth))
             {
                 var ground = Ground(layout);
                 minX = Math.Min(minX, ground.MinX);
@@ -130,6 +135,7 @@ namespace CarRacer.Core.Track
                 ItemBoxRows = definition.ItemBoxRows,
                 PitEntry = definition.PitEntry,
                 PitExit = definition.PitExit,
+                Setting = definition.Setting,
             };
         }
     }

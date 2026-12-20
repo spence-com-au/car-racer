@@ -31,8 +31,9 @@ namespace CarRacer.Core.Track
     /// give a car a boost as it drives over them. A ramp goes in the middle of the road where it is straight enough to
     /// line up on and the road beyond bends gently enough to land on, with a pad before it to boost into the jump; more
     /// pads go to one side of other straight stretches. All of them keep clear of the start, of the item boxes and of
-    /// any other stretch of road (a crossing, a hairpin's other side). The placement is the same every time, so every
-    /// phone builds the same ones.
+    /// any other stretch of road (a crossing, a hairpin's other side). A track in space gets pads only: a car floats so
+    /// far there (<see cref="SpaceRules"/>) that its crests throw it into jumps already, and a ramp's would come down
+    /// past any landing. The placement is the same every time, so every phone builds the same ones.
     /// </summary>
     public sealed class RampsAndBoosts
     {
@@ -140,7 +141,7 @@ namespace CarRacer.Core.Track
 
             // The ramps with the straightest landings first.
             var candidates = new List<(int Index, float Turn)>();
-            for (int i = 0; i < count; i++)
+            for (int i = 0; i < count && layout.Definition.Setting == TrackSetting.Earth; i++)
             {
                 if (CanTakeRamp(road, i, out float turn))
                 {

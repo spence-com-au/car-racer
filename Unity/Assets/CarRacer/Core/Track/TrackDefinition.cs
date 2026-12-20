@@ -28,6 +28,16 @@ namespace CarRacer.Core.Track
         }
     }
 
+    /// <summary>Where a track is raced (design doc §13).</summary>
+    public enum TrackSetting
+    {
+        /// <summary>On the grass, under the afternoon sky.</summary>
+        Earth,
+
+        /// <summary>Out among the stars, where a car in the air floats (<see cref="SpaceRules"/>).</summary>
+        Space,
+    }
+
     /// <summary>
     /// Data-only description of a closed race track. Everything else (road and wall meshes,
     /// checkpoint gates, start grid, bot racing line) is generated from this. Public fields
@@ -58,6 +68,8 @@ namespace CarRacer.Core.Track
         public float PitEntry;
 
         public float PitExit;
+
+        public TrackSetting Setting;
 
         /// <summary>Returns a list of problems; empty means the track is usable.</summary>
         public IReadOnlyList<string> Validate()

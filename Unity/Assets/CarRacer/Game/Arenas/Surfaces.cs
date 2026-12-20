@@ -1,15 +1,16 @@
 using System;
 using CarRacer.Core.Art;
+using CarRacer.Core.Track;
 using UnityEngine;
 
 namespace CarRacer.Game.Arenas
 {
     /// <summary>
     /// The tracks' and arenas' textured surfaces (design doc §13), drawn by <see cref="SurfaceTextures"/>: asphalt, the
-    /// painted barrier walls, grass, the arenas' clay, concrete and dirt floors and padded walls, and the marks tyres
-    /// leave on them all; and a puff of a damaged car's smoke. Each texture is made once, mipmapped and filtered at
-    /// grazing angles so it stays smooth into the distance, and each material scales its texture to the size it should
-    /// be in metres.
+    /// painted barrier walls (each in an Earth and a space paint), grass, the arenas' clay, concrete and dirt floors
+    /// and padded walls, and the marks tyres leave on them all; and a puff of a damaged car's smoke. Each texture is
+    /// made once, mipmapped and filtered at grazing angles so it stays smooth into the distance, and each material
+    /// scales its texture to the size it should be in metres.
     /// </summary>
     public static class Surfaces
     {
@@ -20,6 +21,8 @@ namespace CarRacer.Game.Arenas
 
         private static Material _road;
         private static Material _wall;
+        private static Material _spaceRoad;
+        private static Material _spaceWall;
         private static Material _bowlWall;
         private static Material _stadiumWall;
         private static Material _skidMark;
@@ -30,33 +33,38 @@ namespace CarRacer.Game.Arenas
         private static Texture2D _dirt;
 
         /// <summary>
-        /// The road's asphalt, which <c>RoadMeshBuilder</c> maps across the road and a tile every road width along it.
+        /// The road's asphalt for a track in <paramref name="setting"/>, which <c>RoadMeshBuilder</c> maps across the
+        /// road and a tile every road width along it.
         /// </summary>
-        public static Material Road()
+        public static Material Road(TrackSetting setting)
         {
-            if (_road == null)
+            ref var road = ref setting == TrackSetting.Space ? ref _spaceRoad : ref _road;
+            if (road == null)
             {
                 const int size = SurfaceTextures.AsphaltSize;
-                _road = SimpleMaterials.Textured(Make("Asphalt", SurfaceTextures.Asphalt(), size, size));
+                var asphalt = Make(setting + " asphalt", SurfaceTextures.Asphalt(setting), size, size);
+                road = SimpleMaterials.Textured(asphalt);
             }
 
-            return _road;
+            return road;
         }
 
         /// <summary>
-        /// The painted barrier, which <c>RoadMeshBuilder</c> maps up each wall and a tile, a red block and a white one,
-        /// every <c>RoadMeshBuilder.WallTileMetres</c> along it.
+        /// The painted barrier for a track in <paramref name="setting"/>, which <c>RoadMeshBuilder</c> maps up each
+        /// wall and a tile, two blocks, every <c>RoadMeshBuilder.WallTileMetres</c> along it.
         /// </summary>
-        public static Material Wall()
+        public static Material Wall(TrackSetting setting)
         {
-            if (_wall == null)
+            ref var wall = ref setting == TrackSetting.Space ? ref _spaceWall : ref _wall;
+            if (wall == null)
             {
                 const int width = SurfaceTextures.BarrierWidth;
-                var barrier = Make("Barrier", SurfaceTextures.Barrier(), width, SurfaceTextures.BarrierHeight);
-                _wall = SimpleMaterials.Textured(barrier);
+                const int height = SurfaceTextures.BarrierHeight;
+                var barrier = Make(setting + " barrier", SurfaceTextures.Barrier(setting), width, height);
+                wall = SimpleMaterials.Textured(barrier);
             }
 
-            return _wall;
+            return wall;
         }
 
         /// <summary>

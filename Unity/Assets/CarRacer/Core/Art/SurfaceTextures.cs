@@ -1,14 +1,16 @@
 using System;
 using CarRacer.Core.Numerics;
+using CarRacer.Core.Track;
 
 namespace CarRacer.Core.Art
 {
     /// <summary>
     /// The tracks' and arenas' surface textures (design doc §13), drawn in code so no image files ship: asphalt with
-    /// white edge lines, grass, the red and white painted blocks of the barrier walls, the arenas' floors and their
-    /// padded walls, and the marks tyres leave; and a puff of a damaged car's smoke. Each is RGBA bytes, 4 a pixel with
-    /// rows from the bottom up as Unity loads them; each is the same every time, and each tiles without a seam but the
-    /// wall panels, the skid mark, which repeats only along its length, and the puff, which never repeats.
+    /// white edge lines, grass, the red and white painted blocks of the barrier walls (and space's bluer road and
+    /// violet and ice walls), the arenas' floors and their padded walls, and the marks tyres leave; and a puff of a
+    /// damaged car's smoke. Each is RGBA bytes, 4 a pixel with rows from the bottom up as Unity loads them; each is the
+    /// same every time, and each tiles without a seam but the wall panels, the skid mark, which repeats only along its
+    /// length, and the puff, which never repeats.
     /// </summary>
     public static class SurfaceTextures
     {
@@ -45,6 +47,10 @@ namespace CarRacer.Core.Art
         private static readonly Vec3 Straw = new Vec3(0.5f, 0.49f, 0.27f);
         private static readonly Vec3 BarrierRed = new Vec3(0.7f, 0.14f, 0.12f);
         private static readonly Vec3 BarrierWhite = new Vec3(0.88f, 0.88f, 0.85f);
+        private static readonly Vec3 BarrierViolet = new Vec3(0.45f, 0.18f, 0.75f);
+        private static readonly Vec3 BarrierIce = new Vec3(0.6f, 0.86f, 0.95f);
+        private static readonly Vec3 WornWhite = new Vec3(0.9f, 0.9f, 0.88f);
+        private static readonly Vec3 GlowingCyan = new Vec3(0.35f, 0.95f, 1f);
         private static readonly Vec3 DarkClay = new Vec3(0.58f, 0.44f, 0.31f);
         private static readonly Vec3 LightClay = new Vec3(0.66f, 0.52f, 0.37f);
         private static readonly Vec3 Sand = new Vec3(0.8f, 0.7f, 0.53f);
@@ -57,10 +63,11 @@ namespace CarRacer.Core.Art
         /// <summary>
         /// A square of asphalt as wide as the road: <c>RoadMeshBuilder</c> maps u across the road and v along it, a
         /// tile every road width. Fine grain over broader blotches, dustier near the edges where fewer tyres run, and a
-        /// worn white line near each edge.
+        /// worn white line near each edge; in space a bluer grey, and a glowing cyan line.
         /// </summary>
-        public static byte[] Asphalt()
+        public static byte[] Asphalt(TrackSetting setting = TrackSetting.Earth)
         {
+            bool space = setting == TrackSetting.Space;
             const int size = AsphaltSize;
             var rgba = new byte[size * size * 4];
             for (int y = 0; y < size; y++)
@@ -73,12 +80,15 @@ namespace CarRacer.Core.Art
                     float grain = Hash(x, y, size, size, AsphaltSeed + 1);
                     float grey = 0.27f + 0.07f * (Fractal(u, v, 8, 8, 4, AsphaltSeed) - 0.5f) + 0.04f * (grain - 0.5f);
                     grey += 0.04f * (1f - SmoothStep(0.06f, 0.25f, edge));
-                    var colour = new Vec3(grey, grey, grey * 1.03f);
+                    var colour = space
+                        ? new Vec3(grey * 0.8f, grey * 0.85f, grey * 1.2f)
+                        : new Vec3(grey, grey, grey * 1.03f);
                     if (edge >= EdgeLineFrom && edge < EdgeLineTo)
                     {
                         // Worn paint: patchy, with the asphalt showing through in places.
                         float wear = Fractal(u, v, 64, 64, 2, PaintSeed);
-                        colour = Vec3.Lerp(new Vec3(0.9f, 0.9f, 0.88f), colour, 0.6f * SmoothStep(0.55f, 0.8f, wear));
+                        var paint = space ? GlowingCyan : WornWhite;
+                        colour = Vec3.Lerp(paint, colour, 0.6f * SmoothStep(0.55f, 0.8f, wear));
                     }
 
                     Put(rgba, (y * size + x) * 4, colour);
@@ -112,12 +122,13 @@ namespace CarRacer.Core.Art
         }
 
         /// <summary>
-        /// Two painted concrete blocks side by side, red then white, for the wall material to repeat along the wall (u);
-        /// v runs from the foot of the wall to its top. Weathering stains the paint, road grime darkens the foot, and a
-        /// dark joint separates the blocks.
+        /// Two painted concrete blocks side by side, red then white (violet then ice in space), for the wall material
+        /// to repeat along the wall (u); v runs from the foot of the wall to its top. Weathering stains the paint, road
+        /// grime darkens the foot, and a dark joint separates the blocks.
         /// </summary>
-        public static byte[] Barrier()
+        public static byte[] Barrier(TrackSetting setting = TrackSetting.Earth)
         {
+            bool space = setting == TrackSetting.Space;
             const int width = BarrierWidth;
             const int height = BarrierHeight;
             var rgba = new byte[width * height * 4];
@@ -127,7 +138,7 @@ namespace CarRacer.Core.Art
                 for (int x = 0; x < width; x++)
                 {
                     float u = (x + 0.5f) / width;
-                    var colour = u < 0.5f ? BarrierRed : BarrierWhite;
+                    var colour = u < 0.5f ? (space ? BarrierViolet : BarrierRed) : (space ? BarrierIce : BarrierWhite);
                     colour *= 0.8f + 0.12f * Fractal(u, v, 16, 4, 3, BarrierSeed) + 0.08f * Hash(x, y, width, height, BarrierSeed + 2);
 
                     float grime = (1f - SmoothStep(0f, 0.35f, v)) * (0.6f + 0.4f * Fractal(u, v, 16, 4, 2, BarrierSeed + 1));
@@ -326,7 +337,7 @@ namespace CarRacer.Core.Art
         /// <paramref name="octaves"/> each twice as fine as the last, starting from a lattice
         /// <paramref name="cellsU"/> by <paramref name="cellsV"/> cells. Whole cells, so it tiles.
         /// </summary>
-        private static float Fractal(float u, float v, int cellsU, int cellsV, int octaves, int seed)
+        internal static float Fractal(float u, float v, int cellsU, int cellsV, int octaves, int seed)
         {
             float sum = 0f;
             float weight = 0f;
@@ -356,7 +367,7 @@ namespace CarRacer.Core.Art
         }
 
         /// <summary>A random value in [0, 1) for lattice point (x, y), wrapped to the period.</summary>
-        private static float Hash(int x, int y, int periodX, int periodY, int seed)
+        internal static float Hash(int x, int y, int periodX, int periodY, int seed)
         {
             unchecked
             {
@@ -369,13 +380,13 @@ namespace CarRacer.Core.Art
 
         private static int Wrap(int value, int period) => ((value % period) + period) % period;
 
-        private static float SmoothStep(float from, float to, float x)
+        internal static float SmoothStep(float from, float to, float x)
         {
             float t = Math.Max(0f, Math.Min(1f, (x - from) / (to - from)));
             return t * t * (3f - 2f * t);
         }
 
-        private static void Put(byte[] rgba, int i, Vec3 colour)
+        internal static void Put(byte[] rgba, int i, Vec3 colour)
         {
             var rgb = Rgb.FromFloats(colour.X, colour.Y, colour.Z);
             rgba[i] = rgb.R;

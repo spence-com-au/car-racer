@@ -461,6 +461,12 @@ namespace CarRacer.Game.Driving
                 _body.AddForce(Vector3.up * MonsterRules.AirLift, ForceMode.Acceleration);
             }
 
+            if (!Grounded && SpaceRules.Contains(_body.position.ToCore()))
+            {
+                float pull = -Physics.gravity.y + ExtraGravity;
+                _body.AddForce(Vector3.up * SpaceRules.AirLift(pull), ForceMode.Acceleration);
+            }
+
             if (_body.position.y < FallLimit)
             {
                 Respawn();

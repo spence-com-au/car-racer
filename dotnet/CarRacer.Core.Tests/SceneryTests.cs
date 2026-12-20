@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using CarRacer.Core.Art;
 using CarRacer.Core.Numerics;
+using CarRacer.Core.Platform;
 using CarRacer.Core.Track;
 using Xunit;
 
@@ -28,14 +29,28 @@ namespace CarRacer.Core.Tests
 
         public static IEnumerable<object[]> Tracks() => Enumerable.Range(0, TrackCatalog.Layouts.Count).Select(i => new object[] { i });
 
+        private static bool InSpace(int track) => TrackCatalog.Layouts[track].Definition.Setting == TrackSetting.Space;
+
+        /// <summary>The scenery of track <paramref name="track"/>, in its own setting.</summary>
+        private static List<PropPlacement> Place(int track, float treeShare = 1f, bool pit = false)
+        {
+            var layout = TrackCatalog.Layouts[track];
+            return TrackScenery.Place(
+                layout.Spline, Width, treeShare, pit ? layout.PitLane : null, layout.Definition.Setting);
+        }
+
+        /// <summary>The pieces scattered round a track, fewer on Low quality: trees, or meteors in space.</summary>
+        private static bool Scattered(PropPlacement p) => p.Model is TrackScenery.TreeLarge or TrackScenery.TreeSmall
+            or TrackScenery.Meteor or TrackScenery.MeteorRound;
+
         [Theory]
         [MemberData(nameof(Tracks))]
         public void EveryTrackGetsAGantryAndPlentyOfScenery(int track)
         {
             var spline = TrackCatalog.Layouts[track].Spline;
-            var placements = TrackScenery.Place(spline, Width);
+            var placements = Place(track);
             Assert.Single(placements, p => p.Model == TrackScenery.Gantry);
-            Assert.True(placements.Count(p => p.Model == TrackScenery.TreeLarge || p.Model == TrackScenery.TreeSmall) > 20, $"track {track}");
+            Assert.True(placements.Count(Scattered) > 20, $"track {track}");
 
             // The gantry spans the road at the start line, a metre past each wall.
             var gantry = placements.Single(p => p.Model == TrackScenery.Gantry);
@@ -50,7 +65,7 @@ namespace CarRacer.Core.Tests
         {
             var spline = TrackCatalog.Layouts[track].Spline;
             var road = spline.SampleEvenly(1f);
-            foreach (var p in TrackScenery.Place(spline, Width).Where(p => p.Model != TrackScenery.Gantry))
+            foreach (var p in Place(track).Where(p => p.Model != TrackScenery.Gantry))
             {
                 foreach (var s in road)
                 {
@@ -67,7 +82,7 @@ namespace CarRacer.Core.Tests
         {
             var layout = TrackCatalog.Layouts[track];
             var pit = layout.PitLane;
-            var placements = TrackScenery.Place(layout.Spline, Width, pit: pit);
+            var placements = Place(track, pit: true);
             var gantry = placements.Single(p => p.Model == TrackScenery.Gantry);
             var start = layout.Spline.SampleAtDistance(0f);
             float pitWidth = pit.WidthAt(0f);
@@ -95,6 +110,11 @@ namespace CarRacer.Core.Tests
                 case TrackScenery.TowerRed:
                 case TrackScenery.TowerGreen:
                     return TrackScenery.TowerRadius;
+                case TrackScenery.Meteor:
+                case TrackScenery.MeteorRound:
+                    return p.Scale * TrackScenery.MeteorRadiusPerScale;
+                case var model when TrackScenery.Spacecraft.Contains(model):
+                    return TrackScenery.SpacecraftRadius;
                 default:
                     return p.Scale * TrackScenery.TreeRadiusPerScale;
             }
@@ -104,7 +124,7 @@ namespace CarRacer.Core.Tests
         [MemberData(nameof(Tracks))]
         public void SceneryNeverOverlapsOtherScenery(int track)
         {
-            var pieces = TrackScenery.Place(TrackCatalog.Layouts[track].Spline, Width).Where(p => p.Model != TrackScenery.Gantry).ToList();
+            var pieces = Place(track).Where(p => p.Model != TrackScenery.Gantry).ToList();
             for (int i = 0; i < pieces.Count; i++)
             {
                 for (int j = i + 1; j < pieces.Count; j++)
@@ -129,11 +149,17 @@ namespace CarRacer.Core.Tests
         [MemberData(nameof(Tracks))]
         public void SceneryStaysAwayFromRaisedAndSunkenRoad(int track)
         {
+            // In space the scenery floats, with no ground to look wrong.
+            if (InSpace(track))
+            {
+                return;
+            }
+
             var spline = TrackCatalog.Layouts[track].Spline;
 
             // Sampled every 4 m, as placement does; a finer sample finds slivers of height that it never saw.
             var uneven = spline.SampleEvenly(4f).Where(s => Math.Abs(s.Position.Y) > TrackScenery.MaxRoadHeight).ToList();
-            foreach (var p in TrackScenery.Place(spline, Width).Where(p => p.Model != TrackScenery.Gantry))
+            foreach (var p in Place(track).Where(p => p.Model != TrackScenery.Gantry))
             {
                 foreach (var s in uneven)
                 {
@@ -165,16 +191,47 @@ namespace CarRacer.Core.Tests
         [MemberData(nameof(Tracks))]
         public void LowQualityGetsAboutHalfTheTrees(int track)
         {
-            var spline = TrackCatalog.Layouts[track].Spline;
-            int Trees(float share) => TrackScenery.Place(spline, Width, treeShare: share).Count(p => p.Model == TrackScenery.TreeLarge || p.Model == TrackScenery.TreeSmall);
-            int all = Trees(1f);
-            int low = Trees(CarRacer.Core.Platform.QualityPresets.For(CarRacer.Core.Platform.QualityLevel.Low).TreeShare);
+            int all = Place(track).Count(Scattered);
+            float lowShare = QualityPresets.For(QualityLevel.Low).TreeShare;
+            int low = Place(track, lowShare).Count(Scattered);
             Assert.Equal(all / 2, low);
 
-            // The gantry, towers and stands stay whatever the quality.
-            Assert.Equal(
-                TrackScenery.Place(spline, Width).Count(p => p.Model != TrackScenery.TreeLarge && p.Model != TrackScenery.TreeSmall),
-                TrackScenery.Place(spline, Width, treeShare: 0.5f).Count(p => p.Model != TrackScenery.TreeLarge && p.Model != TrackScenery.TreeSmall));
+            // The gantry, towers, stands and spacecraft stay whatever the quality.
+            Assert.Equal(Place(track).Count(p => !Scattered(p)), Place(track, 0.5f).Count(p => !Scattered(p)));
+        }
+
+        [Theory]
+        [MemberData(nameof(Tracks))]
+        public void InSpaceMeteorsFloatAndSpacecraftFlyTheWayTheRoadRuns(int track)
+        {
+            var spline = TrackCatalog.Layouts[track].Spline;
+            var placements = Place(track);
+            var models = placements.Select(p => p.Model).ToList();
+            if (!InSpace(track))
+            {
+                Assert.DoesNotContain(models, m => m.StartsWith("meteor") || m.StartsWith("spaceCraft"));
+                return;
+            }
+
+            Assert.DoesNotContain(
+                models, m => m is TrackScenery.TreeLarge or TrackScenery.TreeSmall or TrackScenery.StandModel);
+            var meteors = placements.Where(Scattered).ToList();
+            float Above(PropPlacement p) =>
+                p.Position.Y - spline.SampleAtDistance(spline.FindNearestDistance(p.Position)).Position.Y;
+            Assert.Contains(meteors, m => Above(m) < -5f);
+            Assert.Contains(meteors, m => Above(m) > 5f);
+
+            var craft = placements.Where(p => TrackScenery.Spacecraft.Contains(p.Model)).ToList();
+            Assert.True(craft.Count >= 4, $"{craft.Count} spacecraft");
+            var road = Enumerable.Range(0, (int)spline.Length).Select(d => spline.SampleAtDistance(d)).ToList();
+            foreach (var p in craft)
+            {
+                // A spacecraft's nose is its -z. It flies above a road beside it, though another may pass nearer.
+                var nose = new Vec3(-MathF.Sin(p.Yaw), 0f, -MathF.Cos(p.Yaw));
+                Assert.Contains(road, s => (p.Position - s.Position).Flattened.Length < 50f
+                    && Vec3.Dot(nose, s.Forward.Flattened.Normalized) > 0.99f
+                    && p.Position.Y - s.Position.Y > 5f);
+            }
         }
 
         [Fact]

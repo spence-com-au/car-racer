@@ -13,7 +13,7 @@ namespace CarRacer.Core.Audio
         public const string Arena = "arena";
 
         /// <summary>The track tunes, in <see cref="Track.TrackCatalog"/> order; any further track reuses them in turn.</summary>
-        public static readonly string[] TrackTunes = { "oval", "canyon", "figure_eight", "sweepers", "switchbacks", "dunes", "carousel", "ridge" };
+        public static readonly string[] TrackTunes = { "oval", "canyon", "figure_eight", "sweepers", "switchbacks", "dunes", "carousel", "ridge", "corkscrew" };
 
         /// <summary>Every tune in <c>Resources/Music</c>, so a test can check they all load.</summary>
         public static readonly string[] All = new[] { Menu, Arena }.Concat(TrackTunes).ToArray();

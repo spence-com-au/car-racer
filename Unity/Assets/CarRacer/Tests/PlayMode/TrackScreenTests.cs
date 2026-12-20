@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Linq;
 using CarRacer.Core.Driving;
 using CarRacer.Core.Items;
 using CarRacer.Core.Net;
@@ -168,6 +169,34 @@ namespace CarRacer.Tests
 
             Assert.That(car, Is.GreaterThan(0f));
             Assert.That(truck, Is.GreaterThan(car), "a truck feels less gravity in the air");
+        }
+
+        [UnityTest]
+        public IEnumerator InSpaceACarFloatsUnderTheStarsAndBackOnEarthTheSkyComesBack()
+        {
+            float earth = 0f;
+            yield return MeasureDrop(seconds => earth = seconds);
+            var sky = RenderSettings.skybox;
+            Assert.IsTrue(RenderSettings.fog, "haze on Earth");
+
+            var inSpace = Enumerable.Range(0, TrackCatalog.Count)
+                .First(i => TrackCatalog.Layouts[i].Definition.Setting == TrackSetting.Space);
+            _screen.UseTrack(inSpace);
+            _screen.PlaceLocalCarOnGrid(0);
+            float space = 0f;
+            yield return MeasureDrop(seconds => space = seconds);
+
+            // Falling feels 40% of the pull, so takes over 1.5 times as long.
+            Assert.That(space, Is.GreaterThan(1.4f * earth), "a car in the air floats in space");
+            Assert.AreNotEqual(sky, RenderSettings.skybox, "space has its own sky");
+            Assert.IsFalse(RenderSettings.fog, "no haze in space");
+
+            _screen.UseTrack(0);
+            _screen.PlaceLocalCarOnGrid(0);
+            yield return null;
+            yield return null;
+            Assert.AreEqual(sky, RenderSettings.skybox, "Earth's sky");
+            Assert.IsTrue(RenderSettings.fog, "haze on Earth");
         }
 
         [UnityTest]
@@ -539,7 +568,7 @@ namespace CarRacer.Tests
         /// <summary>
         /// Asserts that only track <paramref name="drawn"/> has its road, walls and scenery drawn, that every
         /// track's road, walls and ground collide, and that the grass under them all is drawn while each track's own
-        /// ground is not.
+        /// ground is not; a space track has none.
         /// </summary>
         private void AssertOnlyTrackDrawn(int drawn)
         {
@@ -565,6 +594,12 @@ namespace CarRacer.Tests
                 }
 
                 var ground = _screen.transform.Find(name + " ground");
+                if (TrackCatalog.Layouts[i].Definition.Setting == TrackSetting.Space)
+                {
+                    Assert.IsNull(ground, $"{name} has ground in space");
+                    continue;
+                }
+
                 Assert.IsFalse(IsDrawn(ground.GetComponent<Renderer>()), $"{name} ground is drawn");
                 Assert.IsTrue(ground.GetComponent<Collider>().enabled, $"{name} ground collides");
             }

@@ -625,7 +625,7 @@ looks like an item box), **Seeker** (hunts the leader) and **Nails** (a dropped 
 
 ## 10. Championship (`Championship`)
 
-- Cups: **Grand Prix** (a race on every track: 8) and **Mixed Cup** (the same 8 races + Sumo + Battle), or custom.
+- Cups: **Grand Prix** (a race on every track: 9) and **Mixed Cup** (the same 9 races + Sumo + Battle), or custom.
 - Points for 1st to 6th: **10 / 8 / 6 / 4 / 2 / 1**, the same for races and arenas. Arena order is last car standing
   first, then reverse elimination order.
 - **Reverse grid** (leader starts last) is on by default as a host toggle.
@@ -753,7 +753,7 @@ looks like an item box), **Seeker** (hunts the leader) and **Nails** (a dropped 
   same height, even where it climbs either side of them; and a banked road is raised, where it must be, so its low edge
   stays on the ground and its high one is lifted. Between two points banked opposite ways it eases from one's rise to
   the other's rather than drop to the ground and straight back up where the bank turns over.
-- Content: **8 tracks** and **3 arenas** (Sumo platform, Battle bowl, Monster Jam stadium):
+- Content: **9 tracks**, one of them in space, and **3 arenas** (Sumo platform, Battle bowl, Monster Jam stadium):
   - **Pebble Oval** (`oval`, ~390 m): an easy rounded rectangle.
   - **Canyon Hairpins** (`canyon`, ~590 m): a jump over a crest on the opening straight, two hairpins, a chicane and a
     fast sweeper.
@@ -768,7 +768,11 @@ looks like an item box), **Seeker** (hunts the leader) and **Nails** (a dropped 
   - **Carousel Ring** (`carousel`, ~440 m): a long loop banked at 12° to hold flat out, then back through the infield on
     tighter left-right esses.
   - **Ridge Run** (`ridge`, ~565 m): a steady climb to a tight hairpin 9 m up, along the top, and down a run of esses to
-    a sweeping finish. Each track has its own tune (credits).
+    a sweeping finish.
+  - **Comet Corkscrew** (`corkscrew`, ~715 m, in space): a turn and a quarter of a climbing helix that passes 14 m over
+    its own way in, then off the top along a skybridge that crests 22 m up and dives over a second crest to the start,
+    each crest throwing cars into a long, floating jump.
+  - Each track has its own tune (credits).
   - Both cups race every track, so a new track joins them (a test enforces it).
 - **In the scene** (`TrackCatalog`): every track is built at once, each moved to its own patch of ground clear of the
   others and of the arenas, and one grass grid covers them all (§13 Art). The host picks the track in the lobby
@@ -784,22 +788,23 @@ looks like an item box), **Seeker** (hunts the leader) and **Nails** (a dropped 
   least 50 m apart and up to four a track. A car on a pad gets a tier 2 drift boost, topped up while it stays on, with
   the boost's haptic pulse and whoosh as it runs on; a wrecked or spun-out car gets nothing. Each phone boosts its own
   car and the host its bots, as for every other boost. The shape and pads are generated in `Core`
-  (`RampsAndBoostsMeshBuilder`); the ramps collide like the road. Four of the eight tracks have room for a ramp; the
-  rest get pads only.
+  (`RampsAndBoostsMeshBuilder`); the ramps collide like the road. Four of the eight Earth tracks have room for a ramp;
+  the rest get pads only, as every space track does: a car floats so far there that its crests throw it into jumps
+  already, and a ramp's would come down past any landing.
 - **Gorillas** (`Gorillas`, the Gorillas rule in §11): two to four a track, one for about every 150 m, spread round the
-  lap on alternate sides where they can be. Each stands on the grass 2.2 m beyond a wall, where the road's edge is at
-  ground level and no other stretch of road is within 5 m, clear of the start, the item box rows, the pads and each
-  ramp's run-up and landing. It swings a hammer down onto the middle of its half of the road, over and over, every 4 s:
-  it lifts the hammer (1.4 s), holds it up while the patch it will hit glows red (1.2 s), then slams it down (0.3 s) and
-  leaves it there until the next swing. Neighbours start their swings 1.5 s apart. A car whose middle is within 2.8 m of
-  the patch's centre when the hammer lands is **squashed**: it stops dead, flattens, and has no control for 1.5 s
-  (`CarModel.Squash`), with a heavy crunch and a thump on the phone; a car in the air more than 2.5 m above the road
-  passes under nothing, and the far half of the road is always clear. The swings run on the **host's clock**
-  (`NetworkSession.HostNowMs`, each guest's clock offset from the session's clock sync), so every phone sees them in
-  step. As with every hit on a car, each phone squashes its own car and the host its bots, and the car state carries it
-  to everyone else (`CarStateFlags.Squashed`; the flags grew to 16 bits for it, protocol 31). The gorillas are drawn
-  from primitives (`GorillasView`) and collide with nothing. A ramp's run-up and landing are measured straight on from
-  it, as a car flies, whichever way the road bends.
+  lap on alternate sides where they can be. Each stands on the grass (on an asteroid in space) 2.2 m beyond a wall,
+  where the road's edge is at ground level and no other stretch of road is within 5 m, clear of the start, the item box
+  rows, the pads and each ramp's run-up and landing. It swings a hammer down onto the middle of its half of the road,
+  over and over, every 4 s: it lifts the hammer (1.4 s), holds it up while the patch it will hit glows red (1.2 s), then
+  slams it down (0.3 s) and leaves it there until the next swing. Neighbours start their swings 1.5 s apart. A car whose
+  middle is within 2.8 m of the patch's centre when the hammer lands is **squashed**: it stops dead, flattens, and has
+  no control for 1.5 s (`CarModel.Squash`), with a heavy crunch and a thump on the phone; a car in the air more than 2.5
+  m above the road passes under nothing, and the far half of the road is always clear. The swings run on the **host's
+  clock** (`NetworkSession.HostNowMs`, each guest's clock offset from the session's clock sync), so every phone sees
+  them in step. As with every hit on a car, each phone squashes its own car and the host its bots, and the car state
+  carries it to everyone else (`CarStateFlags.Squashed`; the flags grew to 16 bits for it, protocol 31). The gorillas
+  are drawn from primitives (`GorillasView`) and collide with nothing. A ramp's run-up and landing are measured straight
+  on from it, as a car flies, whichever way the road bends.
 - **Pit lane** (`PitLane`, `PitStop`, the Pit stops rule in §11): every track has one, 6 m wide, on the right of the
   start straight, from 26–30 m before the line to 40–44 m after it (`TrackDefinition.PitEntry` and `PitExit`; at least
   70 m long). It leaves the road through a 30 m mouth in the road's wall, opening out on a smooth curve whose wall is
@@ -818,12 +823,20 @@ looks like an item box), **Seeker** (hunts the leader) and **Nails** (a dropped 
   mouths' walls don't shut it in; it keeps its damage. Each phone runs its own car's stop and the host its bots', as for
   every hit (§2). The start line's gate reaches across the lane, so a car in it still laps; scenery and gorillas keep
   clear of it, and the gantry spans it too. Bots pit as §9 says.
+- **Space** (`TrackSetting`, `SpaceRules`): a space track is set out among the stars. They sit together past x = 2,500
+  m, so far from the grass (over 600 m) that no camera on one sees it, and anything out there is in space, so the sky,
+  the light and how cars fly are decided by where they are alone. There is no ground under the road, only the scenery
+  floating round it, and the fences keep every car on the road as everywhere else. A car on the road drives as it does
+  on Earth, but in the air it feels only 40% of the pull (`CarController` lifts it), so it floats off every crest: one
+  at the sharpest change of slope the track checks allow throws a car at top speed (26 m/s) about 30 m through the air
+  for 1.1 s rather than half a second, and a boosting one (38 m/s) about 70 m for 1.9 s.
 - **Track checks** (`TrackCatalogTests`, `PitLaneTests`): every track keeps its roads 4 m apart (or 6 m above each
   other), has no slope over 20% or bend under an 11 m radius and bots lap it at every difficulty without leaving the
-  road, and its fences stay 1 m below any road over them. Every pit lane is level, 10 m clear of the rest of the road
-  and out of reach of anyone on the road. Bots at every difficulty pit in it, are mended and rejoin without touching a
-  wall, and so does a player coming in flat out who steers a fifth of a second late and never past half lock; bots that
-  don't want to pit drive past it.
+  road, and its fences stay 1 m below any road over them. A car thrown off any crest at 26 or 38 m/s, in space or on
+  Earth, is never higher above the road than its fences reach before it lands. Every pit lane is level, 10 m clear of
+  the rest of the road and out of reach of anyone on the road. Bots at every difficulty pit in it, are mended and rejoin
+  without touching a wall, and so does a player coming in flat out who steers a fifth of a second late and never past
+  half lock; bots that don't want to pit drive past it.
 - **Crossovers:** `FindNearestDistance` measures in 3D, so a car under the bridge matches its own road, and checkpoint
   gates only reach 2 m below and 5 m above the road, so a car on the bridge doesn't cross the gate below it.
 - **Art:** CC0 low-poly packs (Kenney Car Kit, Racing Kit) out in the open on a clear afternoon: a real sky and sun,
@@ -833,7 +846,14 @@ looks like an item box), **Seeker** (hunts the leader) and **Nails** (a dropped 
     exponential haze the colour of the horizon, a third of the way to opaque at 80 m and nine tenths at 460 m, so the
     far grass fades out rather than ending at its edge. The settings are global, so the menus have them too, but they
     draw nothing far enough off to show the haze. A build keeps only the haze's fog variants (`ProjectConfigurator`):
-    automatic stripping keeps the fog the build's scenes use, and its one scene is empty.
+    automatic stripping keeps the fog the build's scenes use, and its one scene is empty. Out at the space tracks
+    (whenever the camera is past `SpaceRules.StartX`) the sky is `SpaceSky`'s instead, on Unity's panoramic skybox:
+    black space scattered with about 7,000 stars, evenly over the sky, a band of magenta and teal nebula slanting round
+    the horizon, a banded planet 13° across, lit on the sun's side, its rings crossing in front of it and its shadow
+    across them, and the sun where its light comes from. The panorama is 2048×1024, drawn in code once a launch when a
+    track screen with a camera opens (about 0.5 s on a desktop), with no mipmaps, which would draw a seam where it
+    wraps. The sun is the same, a little whiter; the ambient light a dim violet-blue; and there is no haze.
+    `ProjectConfigurator` keeps both skies' shaders in builds.
   - **Surfaces** (`SurfaceTextures`, `Surfaces`), drawn in code so no image files ship: asphalt as wide as the road,
     repeating every road width, with fine grain over broader blotches, dustier margins and a worn white line about 0.35
     m in from each edge; grass with lush, paler and dry patches, repeating every 12 m; and walls of 2 m concrete blocks
@@ -843,18 +863,20 @@ looks like an item box), **Seeker** (hunts the leader) and **Nails** (a dropped 
     texture coordinates by under half a tile a lap, so a lap holds a whole number of tiles and they meet at the start
     line without a seam. The walls cast shadows from both sides, since their meshes face the road only; the road and
     grass cast none. The pit lane is asphalt and barrier too, mapped the same way, with its service box painted flat
-    yellow. The arenas are textured too: the Sumo platform is packed clay over a grass catch floor, the Battle bowl
-    concrete in 5 m slabs and the Monster Jam stadium dirt, each floor's texture repeating every 5 m and centred, so the
-    shrinking Sumo platform's stays put; their walls are padded panels, orange in the bowl and blue in the stadium,
-    scuffed with tyre rubber at bumper height, a panel to each wall segment. Neighbouring segments overlap, so each
-    panel spans only the part of its segment's face that shows, its dark seams where the faces meet. Ramps, scenery and
-    items keep flat colours, lit by the same sky.
+    yellow. In space the asphalt is a bluer grey with a glowing cyan line, and the blocks are violet and ice. The arenas
+    are textured too: the Sumo platform is packed clay over a grass catch floor, the Battle bowl concrete in 5 m slabs
+    and the Monster Jam stadium dirt, each floor's texture repeating every 5 m and centred, so the shrinking Sumo
+    platform's stays put; their walls are padded panels, orange in the bowl and blue in the stadium, scuffed with tyre
+    rubber at bumper height, a panel to each wall segment. Neighbouring segments overlap, so each panel spans only the
+    part of its segment's face that shows, its dark seams where the faces meet. Ramps, scenery and items keep flat
+    colours, lit by the same sky.
   - **The ground** (`TrackCatalog.WorldGround`, `GroundMeshBuilder`): one grass grid under the whole scene, reaching as
-    far past every track's ground and every arena's as the cameras see (600 m), so wherever the camera is the grass runs
-    into the haze rather than ending where a track's or arena's own ground does. Each track's own patch is only a
-    collider, at the grass's height, and arenas draw their own floors on top. Phones work the haze out at each vertex,
-    so the grid's cells are at most 30 m across: across a bigger triangle the grass by the camera would take on the haze
-    of its far corners. It is 82 by 87 cells, under 15,000 triangles. The Sumo catch floor still floats 10 m above it.
+    far past every Earth track's ground and every arena's as the cameras see (600 m), with none under space's, so
+    wherever the camera is the grass runs into the haze rather than ending where a track's or arena's own ground does.
+    Each track's own patch is only a collider, at the grass's height, and arenas draw their own floors on top. Phones
+    work the haze out at each vertex, so the grid's cells are at most 30 m across: across a bigger triangle the grass by
+    the camera would take on the haze of its far corners. It is 82 by 87 cells, under 15,000 triangles. The Sumo catch
+    floor still floats 10 m above it.
   - **Skid marks** (`SkidMarks`, `CarSkids`): a car above 4 m/s that drifts, or slips sideways faster than 1.5 m/s as in
     a spin or after a knock, leaves a strip behind each rear wheel on whatever ground is under it, darker the harder it
     slides. Each strip starts softly, lasts 10 s and fades over the last 4. The multiply particle shader draws them,
@@ -886,7 +908,11 @@ looks like an item box), **Seeker** (hunts the leader) and **Nails** (a dropped 
     within 3 m of any road edge or the pit lane (so not on an oval's infield edge or a figure-eight's crossing), near a
     raised or sunken stretch or on another piece, and the placement is the same every time. Pieces are coloured by their
     OBJ materials and baked into one mesh per colour (`SceneryMesh`), so a track's scenery is a handful of draw calls,
-    with no colliders: it is all behind the walls.
+    with no colliders: it is all behind the walls. In space it is Kenney's Space Kit and floats: the gantry and towers
+    as on Earth, but no grandstands or trees; meteors instead (two shapes, 0.25–1.1× scale, random turns), tried every
+    14 m on each side, from 22 m below the road to 16 m above it and further out the bigger they are, and a spacecraft
+    every 90 m or so, 12–37 m beyond a wall and 6–20 m up, flying the way the road runs. Low quality keeps half the
+    meteors, as it does the trees.
 - **Audio:** CC0 sound effects (Kenney's Impact, Sci-fi and Interface packs, mono 22 kHz in `Resources/Audio`; see
   `docs/credits.md`), a crunch scaled by impact (light, medium or heavy, on the same range as the bump's haptic pulse),
   per-item sounds where each is used, a bang where a Missile ends or a Bomb goes off, a chime on picking up an item, a

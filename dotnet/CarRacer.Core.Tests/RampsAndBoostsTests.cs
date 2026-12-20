@@ -32,7 +32,7 @@ namespace CarRacer.Core.Tests
             {
                 var extras = layout.RampsAndBoosts;
                 Assert.InRange(extras.Pads.Count, 1, 4);
-                Assert.InRange(extras.Ramps.Count, 0, 2);
+                Assert.InRange(extras.Ramps.Count, 0, layout.Definition.Setting == TrackSetting.Space ? 0 : 2);
 
                 // Each ramp has a pad lined up before it, to boost into the jump.
                 foreach (var ramp in extras.Ramps)

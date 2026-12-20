@@ -22,11 +22,14 @@ namespace CarRacer.Tests
     public class BuildSettingsTests
     {
         [Test]
-        public void TheSkysShaderIsAlwaysIncludedInBuilds()
+        public void TheSkiesShadersAreAlwaysIncludedInBuilds()
         {
             ProjectConfigurator.Apply();
-            Assert.IsNotNull(Shader.Find(Daylight.SkyShaderName));
-            Assert.IsTrue(ProjectConfigurator.IsAlwaysIncluded(Daylight.SkyShaderName));
+            foreach (string shader in new[] { Daylight.SkyShaderName, Daylight.SpaceSkyShaderName })
+            {
+                Assert.IsNotNull(Shader.Find(shader), shader);
+                Assert.IsTrue(ProjectConfigurator.IsAlwaysIncluded(shader), shader);
+            }
         }
 
         [Test]

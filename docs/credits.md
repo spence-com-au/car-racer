@@ -17,6 +17,11 @@ And from Kenney's [Racing Kit](https://kenney.nl/assets/racing-kit), also CC0, u
 `overhead`, `grandStand`, `treeLarge`, `treeSmall`, `bannerTowerRed` and `bannerTowerGreen` (each `.obj.bytes` with its
 `.mtl.bytes`, from `Models/OBJ format`).
 
+And from version 1.0 of Kenney's [Space Kit](https://kenney.nl/assets/space-kit) (also on
+[OpenGameArt](https://opengameart.org/sites/default/files/space-kit-1.0.zip)), also CC0, unchanged except for the
+extension: `meteorFull`, `meteorFullRound` and `spaceCraft1` to `spaceCraft6` (each `.obj.bytes` with its `.mtl.bytes`,
+from `Models`).
+
 ## Sound effects
 
 From [Kenney](https://www.kenney.nl), released under [CC0 1.0](http://creativecommons.org/publicdomain/zero/1.0/). They
@@ -55,3 +60,4 @@ Ogg Vorbis.
 | `dunes.ogg`                                     | Dune Jumps        | [It Takes a Hero](https://opengameart.org/content/10-free-chiptune-tracks-a-bag-of-chips) by Zane Little Music              |
 | `carousel.ogg`                                  | Carousel Ring     | [Space Cadet Training Montage](https://opengameart.org/content/10-free-chiptune-tracks-a-bag-of-chips) by Zane Little Music |
 | `ridge.ogg`                                     | Ridge Run         | [Face the Facts](https://opengameart.org/content/10-free-chiptune-tracks-a-bag-of-chips) by Zane Little Music               |
+| `corkscrew.ogg`                                 | Comet Corkscrew   | [Interstellar Fleet 1](https://opengameart.org/content/interstellar-fleet-1) (loop) by Zane Little Music                    |

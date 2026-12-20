@@ -216,38 +216,43 @@ namespace CarRacer.Game.Screens
         }
 
         /// <summary>
-        /// Builds a track's road, fenced walls, pit lane (walled off until <see cref="ShowPits"/> opens it) and its own
-        /// patch of ground (<see cref="TrackCatalog.Ground"/>) to land on, which <see cref="BuildWorldGround"/>'s grass
-        /// covers.
+        /// Builds a track's road, fenced walls, pit lane (walled off until <see cref="ShowPits"/> opens it) and, on
+        /// Earth, its own patch of ground (<see cref="TrackCatalog.Ground"/>) to land on, which
+        /// <see cref="BuildWorldGround"/>'s grass covers. In space there is nothing under the road to land on.
         /// </summary>
         private void BuildTrack(TrackLayout layout)
         {
             string name = layout.Definition.DisplayName;
-            var (minX, maxX, minZ, maxZ) = TrackCatalog.Ground(layout);
+            var setting = layout.Definition.Setting;
+            if (setting == TrackSetting.Earth)
+            {
+                var (minX, maxX, minZ, maxZ) = TrackCatalog.Ground(layout);
 
-            // Unity's plane is 10 m square.
-            var ground = GameObject.CreatePrimitive(PrimitiveType.Plane);
-            ground.name = name + " ground";
-            ground.transform.SetParent(transform, false);
-            ground.transform.localPosition = new Vector3((minX + maxX) / 2f, GrassHeight, (minZ + maxZ) / 2f);
-            ground.transform.localScale = new Vector3((maxX - minX) / 10f, 1f, (maxZ - minZ) / 10f);
-            ground.GetComponent<Renderer>().enabled = false;
+                // Unity's plane is 10 m square.
+                var ground = GameObject.CreatePrimitive(PrimitiveType.Plane);
+                ground.name = name + " ground";
+                ground.transform.SetParent(transform, false);
+                ground.transform.localPosition = new Vector3((minX + maxX) / 2f, GrassHeight, (minZ + maxZ) / 2f);
+                ground.transform.localScale = new Vector3((maxX - minX) / 10f, 1f, (maxZ - minZ) / 10f);
+                ground.GetComponent<Renderer>().enabled = false;
+            }
 
             // The road, walls and scenery go under one object so they can be hidden together.
             var drawn = new GameObject(name).transform;
             drawn.SetParent(transform, false);
             var meshes = RoadMeshBuilder.Build(layout.Spline, layout.Definition.WallHeight, pit: layout.PitLane);
-            AddSurface(drawn, name + " road", meshes.Road, Surfaces.Road(), ShadowCastingMode.Off);
+            var road = Surfaces.Road(setting);
+            var wall = Surfaces.Wall(setting);
+            AddSurface(drawn, name + " road", meshes.Road, road, ShadowCastingMode.Off);
 
             // Each wall is one-sided, facing the road; it shades the road only if its back casts too.
-            AddSurface(drawn, name + " left wall", meshes.LeftWall, Surfaces.Wall(), ShadowCastingMode.TwoSided);
-            AddSurface(drawn, name + " right wall", meshes.RightWall, Surfaces.Wall(), ShadowCastingMode.TwoSided);
+            AddSurface(drawn, name + " left wall", meshes.LeftWall, wall, ShadowCastingMode.TwoSided);
+            AddSurface(drawn, name + " right wall", meshes.RightWall, wall, ShadowCastingMode.TwoSided);
             AddFence(drawn, name + " fences", meshes.Fences);
             GameObject mouths = null;
             if (meshes.PitRoad != null)
             {
-                var wall = Surfaces.Wall();
-                AddSurface(drawn, name + " pit lane", meshes.PitRoad, Surfaces.Road(), ShadowCastingMode.Off);
+                AddSurface(drawn, name + " pit lane", meshes.PitRoad, road, ShadowCastingMode.Off);
                 AddSurface(drawn, name + " pit walls", meshes.PitWalls, wall, ShadowCastingMode.TwoSided);
                 mouths = AddSurface(drawn, name + " pit mouths", meshes.PitMouths, wall, ShadowCastingMode.TwoSided);
                 AddFence(mouths.transform, name + " pit mouth fences", meshes.PitMouthFences);
@@ -348,6 +353,10 @@ namespace CarRacer.Game.Screens
             }
 
             _gorillas.Pose(ClockMs);
+            if (CameraRig != null)
+            {
+                Daylight.Follow(CameraRig.transform.position);
+            }
         }
 
         /// <summary>
