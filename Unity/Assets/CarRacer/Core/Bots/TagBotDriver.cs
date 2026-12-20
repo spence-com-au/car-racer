@@ -8,12 +8,12 @@ namespace CarRacer.Core.Bots
 {
     /// <summary>
     /// A bot's driving in Tag (design doc §7.0, §9), along the city's streets by <see cref="CityRoutes"/>. As It it
-    /// chases the runner nearest by road, going straight for it once it is close ahead with nothing in the way. As a runner it
-    /// cruises the streets at random until It comes within <see cref="FleeRange"/>, then drives flat out, taking the way
-    /// furthest from It at each junction. It follows the middle of the road, looking a little ahead and on round the
-    /// corner, so it lines up with a narrow alley rather than cut a corner into a building; it slows for each junction's
-    /// turn to within its skill, as on the track, and backs off anything it has stuck against. Difficulty scales its
-    /// speed as on the track.
+    /// chases the runner nearest by road, going straight for it once it is close ahead with nothing in the way. As a
+    /// runner it cruises the streets at random until It comes within <see cref="FleeRange"/>, then drives flat out,
+    /// taking the way furthest from It at each junction. It follows the middle of the road, looking a little ahead and
+    /// on round the corner, so it lines up with a narrow alley rather than cut a corner into a building; it slows for
+    /// each junction's turn to within its skill, as on the track, and backs off anything it has stuck against.
+    /// Difficulty scales its speed as on the track.
     /// </summary>
     public sealed class TagBotDriver
     {
@@ -23,16 +23,23 @@ namespace CarRacer.Core.Bots
         /// <summary>A runner cruises at this share of its top speed.</summary>
         public const float CruiseSpeedFactor = 0.7f;
 
-        /// <summary>It goes straight for a runner this close and ahead, within <see cref="RamCone"/>, with nothing in the way.</summary>
+        /// <summary>
+        /// It goes straight for a runner this close and ahead, within <see cref="RamCone"/>, with nothing in the way.
+        /// </summary>
         public const float RamRange = 25f;
 
-        /// <summary>How far either side of straight ahead (radians) a runner can be for It to go straight for it.</summary>
+        /// <summary>
+        /// How far either side of straight ahead (radians) a runner can be for It to go straight for it.
+        /// </summary>
         public const float RamCone = 0.5f;
 
         /// <summary>Half the width of the way a bot needs clear to go straight for a runner.</summary>
         public const float HalfCarWidth = 1.2f;
 
-        /// <summary>A bot keeps slow enough to stop, at <see cref="BrakingShare"/>, this short of anything straight ahead.</summary>
+        /// <summary>
+        /// A bot keeps slow enough to be down to <see cref="TightTurnSpeed"/>, braking at <see cref="BrakingShare"/>,
+        /// this short of anything straight ahead: slow enough to turn away from it rather than stop.
+        /// </summary>
         public const float StopShort = 4f;
 
         /// <summary>How far ahead a bot looks for anything in its way.</summary>
@@ -41,7 +48,9 @@ namespace CarRacer.Core.Bots
         /// <summary>This close to the node it is driving for, a bot is there and drives for the next.</summary>
         public const float ArriveRadius = 5f;
 
-        /// <summary>A bot steers for the spot this many seconds of driving ahead along its way, within these bounds (m).</summary>
+        /// <summary>
+        /// A bot steers for the spot this many seconds of driving ahead along its way, within these bounds (m).
+        /// </summary>
         public const float LookAheadSeconds = 0.5f;
 
         public const float MinLookAhead = 5f;
@@ -51,8 +60,8 @@ namespace CarRacer.Core.Bots
         public const float TightTurnSpeed = 9f;
 
         /// <summary>
-        /// A bot finding its way onto a road heads for whichever end suits it only if it is slower than this, on a road as
-        /// wide as a street: turning back takes room. Otherwise it carries on the way it is facing.
+        /// A bot finding its way onto a road heads for whichever end suits it only if it is slower than this, on a road
+        /// as wide as a street: turning back takes room. Otherwise it carries on the way it is facing.
         /// </summary>
         public const float TurnBackSpeed = 2f;
 
@@ -65,13 +74,17 @@ namespace CarRacer.Core.Bots
         /// </summary>
         public const float CommitDistance = 20f;
 
-        /// <summary>The radius a bot takes a right-angled turn between streets at; a gentler one it takes wider.</summary>
+        /// <summary>
+        /// The radius a bot takes a right-angled turn between streets at; a gentler one it takes wider.
+        /// </summary>
         public const float CornerRadius = 9f;
 
         /// <summary>The share of its brakes a bot plans to slow for a turn with.</summary>
         public const float BrakingShare = 0.5f;
 
-        /// <summary>Further than this from the road it is driving, a bot finds its way again from the nearest one.</summary>
+        /// <summary>
+        /// Further than this from the road it is driving, a bot finds its way again from the nearest one.
+        /// </summary>
         public const float OffRoad = 12f;
 
         /// <summary>A bot that has wanted to go but stayed under <see cref="StuckSpeed"/> this long is stuck.</summary>
@@ -126,7 +139,9 @@ namespace CarRacer.Core.Bots
             }
 
             float bearing = Angles.WrapSigned(Angles.Heading(quarry - position) - state.Heading);
-            if (Vec3.WithinFlat(position, quarry, RamRange) && Math.Abs(bearing) < RamCone && ClearBetween(position, quarry))
+            if (Vec3.WithinFlat(position, quarry, RamRange)
+                && Math.Abs(bearing) < RamCone
+                && ClearBetween(position, quarry))
             {
                 // Off its way along the map: it finds it again when this ends.
                 _to = -1;
@@ -140,7 +155,8 @@ namespace CarRacer.Core.Bots
         public CarInput Flee(CarState state, Vec3 position, float deltaSeconds, Vec3 it)
         {
             bool fleeing = Vec3.WithinFlat(position, it, FleeRange);
-            return Drive(state, position, deltaSeconds, fleeing ? Goal.Flee : Goal.Cruise, it, TopSpeed(fleeing ? 1f : CruiseSpeedFactor));
+            var goal = fleeing ? Goal.Flee : Goal.Cruise;
+            return Drive(state, position, deltaSeconds, goal, it, TopSpeed(fleeing ? 1f : CruiseSpeedFactor));
         }
 
         private float TopSpeed(float factor) => _tuning.MaxSpeed * _skill.TopSpeedFactor * factor;
@@ -173,12 +189,14 @@ namespace CarRacer.Core.Bots
 
             float speed = Math.Max(0f, Vec3.Dot(state.Velocity, state.Forward));
             float lookAhead = Math.Max(MinLookAhead, Math.Min(MaxLookAhead, speed * LookAheadSeconds));
-            return Steer(state, position, deltaSeconds, Ahead(position, nodes[_from], nodes[_to], nodes[after], lookAhead), allowed);
+            var target = Ahead(position, nodes[_from], nodes[_to], nodes[after], lookAhead);
+            return Steer(state, position, deltaSeconds, target, allowed);
         }
 
         /// <summary>
-        /// The spot <paramref name="lookAhead"/> along the road from <paramref name="from"/> to <paramref name="to"/> past
-        /// the one nearest <paramref name="position"/>, carrying on round the corner towards <paramref name="after"/>.
+        /// The spot <paramref name="lookAhead"/> along the road from <paramref name="from"/> to <paramref name="to"/>
+        /// past the one nearest <paramref name="position"/>, carrying on round the corner towards
+        /// <paramref name="after"/>.
         /// </summary>
         private static Vec3 Ahead(Vec3 position, Vec3 from, Vec3 to, Vec3 after, float lookAhead)
         {
@@ -195,14 +213,19 @@ namespace CarRacer.Core.Bots
             return onwardLength < 1e-3f ? to : to + onward * (Math.Min(spot - length, onwardLength) / onwardLength);
         }
 
-        /// <summary>How far along the road from <paramref name="from"/> to <paramref name="to"/> the spot nearest <paramref name="position"/> is, 0 to 1 between them.</summary>
+        /// <summary>
+        /// How far along the road from <paramref name="from"/> to <paramref name="to"/> the spot nearest
+        /// <paramref name="position"/> is, 0 to 1 between them.
+        /// </summary>
         private static float Along(Vec3 position, Vec3 from, Vec3 to)
         {
             var road = (to - from).Flattened;
             return Vec3.Dot((position - from).Flattened, road) / Math.Max(1e-4f, road.LengthSquared);
         }
 
-        /// <summary>Steers for <paramref name="target"/> at up to <paramref name="allowed"/>, backing off when stuck.</summary>
+        /// <summary>
+        /// Steers for <paramref name="target"/> at up to <paramref name="allowed"/>, backing off when stuck.
+        /// </summary>
         private CarInput Steer(CarState state, Vec3 position, float deltaSeconds, Vec3 target, float allowed)
         {
             float turn = Angles.WrapSigned(Angles.Heading(target - position) - state.Heading);
@@ -221,7 +244,8 @@ namespace CarRacer.Core.Bots
             }
 
             float clear = Math.Max(0f, ClearAhead(position, state.Forward) - StopShort);
-            allowed = Math.Min(allowed, MathF.Sqrt(TightTurnSpeed * TightTurnSpeed + 2f * _tuning.Braking * BrakingShare * clear));
+            float braking = 2f * _tuning.Braking * BrakingShare;
+            allowed = Math.Min(allowed, MathF.Sqrt(TightTurnSpeed * TightTurnSpeed + braking * clear));
 
             float throttle = speed < allowed ? 1f : speed > allowed + 1f ? -1f : 0f;
             _stuckSeconds = throttle > 0f && speed < StuckSpeed ? _stuckSeconds + deltaSeconds : 0f;
@@ -235,7 +259,10 @@ namespace CarRacer.Core.Bots
             return new CarInput(steer, throttle);
         }
 
-        /// <summary>Onto the road the bot is driving (<see cref="CityRoutes.RoadAlong"/>), for whichever end suits <paramref name="goal"/>.</summary>
+        /// <summary>
+        /// Onto the road the bot is driving (<see cref="CityRoutes.RoadAlong"/>), for whichever end suits
+        /// <paramref name="goal"/>.
+        /// </summary>
         private void Join(CarState state, Vec3 position, Goal goal, Vec3 point)
         {
             var road = CityLayout.Roads[CityRoutes.RoadAlong(position, state.Forward, out float along)];
@@ -246,7 +273,8 @@ namespace CarRacer.Core.Bots
             {
                 if (goal == Goal.Chase)
                 {
-                    toward = length - along + CityRoutes.ToNode(point, road.To) <= along + CityRoutes.ToNode(point, road.From);
+                    toward = length - along + CityRoutes.ToNode(point, road.To)
+                        <= along + CityRoutes.ToNode(point, road.From);
                 }
                 else if (goal == Goal.Flee)
                 {
@@ -260,7 +288,9 @@ namespace CarRacer.Core.Bots
             _turnSpeed = float.MaxValue;
         }
 
-        /// <summary>The way on from the node ahead, <see cref="_to"/>: chosen afresh until the bot is close, then kept.</summary>
+        /// <summary>
+        /// The way on from the node ahead, <see cref="_to"/>: chosen afresh until the bot is close, then kept.
+        /// </summary>
         private int WayOn(Vec3 position, Goal goal, Vec3 point)
         {
             bool settled = _afterFor == _to
@@ -317,7 +347,8 @@ namespace CarRacer.Core.Bots
 
         /// <summary>
         /// The speed to take the turn at node <paramref name="at"/> from node <paramref name="from"/> on to node
-        /// <paramref name="next"/>: slower the sharper it is, and slower again where either road is narrower than a street.
+        /// <paramref name="next"/>: slower the sharper it is, and slower again where either road is narrower than a
+        /// street.
         /// </summary>
         private float CornerSpeed(int from, int at, int next, float top)
         {
@@ -362,7 +393,10 @@ namespace CarRacer.Core.Bots
             return best < float.MaxValue;
         }
 
-        /// <summary>Whether a car could drive straight from <paramref name="a"/> to <paramref name="b"/>: open ground all the way, a car wide.</summary>
+        /// <summary>
+        /// Whether a car could drive straight from <paramref name="a"/> to <paramref name="b"/>: open ground all the
+        /// way, a car wide.
+        /// </summary>
         private static bool ClearBetween(Vec3 a, Vec3 b)
         {
             var line = (b - a).Flattened;
@@ -381,7 +415,10 @@ namespace CarRacer.Core.Bots
             return true;
         }
 
-        /// <summary>How far a car can go straight on from <paramref name="position"/> before it meets anything, up to <see cref="LookForWalls"/>.</summary>
+        /// <summary>
+        /// How far a car can go straight on from <paramref name="position"/> before it meets anything, up to
+        /// <see cref="LookForWalls"/>.
+        /// </summary>
         private static float ClearAhead(Vec3 position, Vec3 forward)
         {
             var step = forward.Flattened.Normalized;

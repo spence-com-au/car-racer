@@ -55,7 +55,8 @@ namespace CarRacer.Core.Tests
             // Either side of a block: round it by road, either way.
             Assert.Equal(88f, CityRoutes.Apart(At(-66f, -44f), At(-22f, -44f)), 2);
             Assert.Equal(10f, CityRoutes.Apart(At(-66f, -60f), At(-66f, -50f)), 2);
-            Assert.Equal(CityRoutes.Apart(At(-66f, -44f), At(-22f, -44f)), CityRoutes.Apart(At(-22f, -44f), At(-66f, -44f)), 2);
+            Assert.Equal(
+                CityRoutes.Apart(At(-66f, -44f), At(-22f, -44f)), CityRoutes.Apart(At(-22f, -44f), At(-66f, -44f)), 2);
         }
     }
 
@@ -67,7 +68,8 @@ namespace CarRacer.Core.Tests
 
         private static CarState Facing(Vec3 forward) => new CarState { Heading = MathF.Atan2(forward.X, forward.Z) };
 
-        private static TagBotDriver Bot(int seed = 0) => new TagBotDriver(BotSkill.For(BotDifficulty.Normal), new CarTuning(), seed);
+        private static TagBotDriver Bot(int seed = 0) =>
+            new TagBotDriver(BotSkill.For(BotDifficulty.Normal), new CarTuning(), seed);
 
         [Fact]
         public void ItGoesForTheRunnerNearestByRoadNotAsTheCrowFlies()
@@ -103,11 +105,13 @@ namespace CarRacer.Core.Tests
             var bot = Bot();
             var state = Facing(start.Forward);
             var position = start.Position;
-            float cruise = tuning.MaxSpeed * BotSkill.For(BotDifficulty.Normal).TopSpeedFactor * TagBotDriver.CruiseSpeedFactor;
+            float cruise =
+                tuning.MaxSpeed * BotSkill.For(BotDifficulty.Normal).TopSpeedFactor * TagBotDriver.CruiseSpeedFactor;
             float fastest = 0f;
             for (float t = 0f; t < 6f; t += Step)
             {
-                state = CarModel.Step(state, bot.Flee(state, position, Step, At(66f, 66f)), grounded: true, Step, tuning);
+                var input = bot.Flee(state, position, Step, At(66f, 66f));
+                state = CarModel.Step(state, input, grounded: true, Step, tuning);
                 position += state.Velocity * Step;
                 fastest = Math.Max(fastest, state.Velocity.Length);
             }
@@ -146,7 +150,8 @@ namespace CarRacer.Core.Tests
                 position += state.Velocity * Step;
             }
 
-            // South, where It would have to go round a block; east and north it would only have to cut through the plaza.
+            // South, where It would have to go round a block; east and north it would only have to cut through the
+            // plaza.
             Assert.Equal(CityLayout.Junction(1, 0), bot.NextNode);
         }
 
@@ -167,8 +172,8 @@ namespace CarRacer.Core.Tests
         }
 
         /// <summary>
-        /// Four bots play Tag by the rules, from the starting spots, with cars' handling but no collisions: It tags a car
-        /// it gets within a car's length of. Every car keeps to open ground, and It changes hands.
+        /// Four bots play Tag by the rules, from the starting spots, with cars' handling but no collisions: It tags a
+        /// car it gets within a car's length of. Every car keeps to open ground, and It changes hands.
         /// </summary>
         [Theory]
         [InlineData(BotDifficulty.Normal)]
@@ -179,7 +184,9 @@ namespace CarRacer.Core.Tests
             const int cars = 4;
             var tuning = new CarTuning();
             var tags = new TagTracker(Enumerable.Range(0, cars), 0);
-            var bots = Enumerable.Range(0, cars).Select(i => new TagBotDriver(BotSkill.For(difficulty), tuning, i)).ToArray();
+            var bots = Enumerable.Range(0, cars)
+                .Select(i => new TagBotDriver(BotSkill.For(difficulty), tuning, i))
+                .ToArray();
             var states = new CarState[cars];
             var positions = new Vec3[cars];
             for (int i = 0; i < cars; i++)
@@ -206,7 +213,8 @@ namespace CarRacer.Core.Tests
                     }
                     else
                     {
-                        input = bots[i].Chase(states[i], positions[i], Step, positions.Where((_, j) => j != i).ToList());
+                        var others = positions.Where((_, j) => j != i).ToList();
+                        input = bots[i].Chase(states[i], positions[i], Step, others);
                     }
 
                     states[i] = CarModel.Step(states[i], input, grounded: true, Step, tuning);

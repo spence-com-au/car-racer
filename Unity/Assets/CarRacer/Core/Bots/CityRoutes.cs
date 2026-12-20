@@ -67,21 +67,30 @@ namespace CarRacer.Core.Bots
         /// <summary>The nodes a road joins <paramref name="node"/> to.</summary>
         public static IReadOnlyList<int> Neighbours(int node) => Links[node];
 
-        /// <summary>The width of the road between neighbouring nodes <paramref name="a"/> and <paramref name="b"/>.</summary>
+        /// <summary>
+        /// The width of the road between neighbouring nodes <paramref name="a"/> and <paramref name="b"/>.
+        /// </summary>
         public static float Width(int a, int b) => Widths[a, b];
 
         /// <summary>How far node <paramref name="to"/> is from node <paramref name="from"/> by road.</summary>
         public static float Between(int from, int to) => Distances[from, to];
 
-        /// <summary>The next node after <paramref name="from"/> on the shortest way to <paramref name="to"/>; <paramref name="from"/> itself if they are one.</summary>
+        /// <summary>
+        /// The next node after <paramref name="from"/> on the shortest way to <paramref name="to"/>;
+        /// <paramref name="from"/> itself if they are one.
+        /// </summary>
         public static int FirstStep(int from, int to) => FirstSteps[from, to];
 
-        public static float Length(CityRoad road) => (CityLayout.Nodes[road.To] - CityLayout.Nodes[road.From]).Flattened.Length;
+        public static float Length(CityRoad road) =>
+            (CityLayout.Nodes[road.To] - CityLayout.Nodes[road.From]).Flattened.Length;
 
         /// <summary>Roads up to this much further from a car than the nearest count as alongside it too.</summary>
         public const float AlongsideSlack = 4f;
 
-        /// <summary>The road nearest <paramref name="point"/>, by index, and how far along it from its From node the spot nearest the point is.</summary>
+        /// <summary>
+        /// The road nearest <paramref name="point"/>, by index, and how far along it from its From node the spot
+        /// nearest the point is.
+        /// </summary>
         public static int NearestRoad(Vec3 point, out float along)
         {
             int nearest = 0;
@@ -102,9 +111,9 @@ namespace CarRacer.Core.Bots
         }
 
         /// <summary>
-        /// The road a car at <paramref name="point"/> heading along <paramref name="forward"/> is driving: of those within
-        /// <see cref="AlongsideSlack"/> of the nearest, the one most nearly along its heading, either way. Where a street
-        /// passes an alley's mouth, that is the street.
+        /// The road a car at <paramref name="point"/> heading along <paramref name="forward"/> is driving: of those
+        /// within <see cref="AlongsideSlack"/> of the nearest, the one most nearly along its heading, either way. Where
+        /// a street passes an alley's mouth, that is the street.
         /// </summary>
         public static int RoadAlong(Vec3 point, Vec3 forward, out float along)
         {
@@ -120,7 +129,8 @@ namespace CarRacer.Core.Bots
                 }
 
                 var road = CityLayout.Roads[i];
-                float alignment = Math.Abs(Vec3.Dot(heading, (CityLayout.Nodes[road.To] - CityLayout.Nodes[road.From]).Flattened.Normalized));
+                var direction = (CityLayout.Nodes[road.To] - CityLayout.Nodes[road.From]).Flattened.Normalized;
+                float alignment = Math.Abs(Vec3.Dot(heading, direction));
                 if (alignment > bestAlignment)
                 {
                     bestAlignment = alignment;
@@ -132,7 +142,10 @@ namespace CarRacer.Core.Bots
             return best;
         }
 
-        /// <summary>How far <paramref name="point"/> is from road <paramref name="index"/>, and how far along it from its From node.</summary>
+        /// <summary>
+        /// How far <paramref name="point"/> is from road <paramref name="index"/>, and how far along it from its From
+        /// node.
+        /// </summary>
         private static float Offset(int index, Vec3 point, out float along)
         {
             var road = CityLayout.Roads[index];
@@ -144,7 +157,10 @@ namespace CarRacer.Core.Bots
             return (offset - line * (along / length)).Length;
         }
 
-        /// <summary>How far <paramref name="node"/> is from <paramref name="point"/> by road: to an end of the point's road, then on.</summary>
+        /// <summary>
+        /// How far <paramref name="node"/> is from <paramref name="point"/> by road: to an end of the point's road,
+        /// then on.
+        /// </summary>
         public static float ToNode(Vec3 point, int node)
         {
             var road = CityLayout.Roads[NearestRoad(point, out float along)];
@@ -152,9 +168,9 @@ namespace CarRacer.Core.Bots
         }
 
         /// <summary>
-        /// How far apart <paramref name="a"/> and <paramref name="b"/> are by road: along it if they are on the same one,
-        /// else from <paramref name="a"/> to an end of its road, by road to an end of <paramref name="b"/>'s and along
-        /// that.
+        /// How far apart <paramref name="a"/> and <paramref name="b"/> are by road: along it if they are on the same
+        /// one, else from <paramref name="a"/> to an end of its road, by road to an end of <paramref name="b"/>'s and
+        /// along that.
         /// </summary>
         public static float Apart(Vec3 a, Vec3 b)
         {
@@ -172,8 +188,12 @@ namespace CarRacer.Core.Bots
             float fromSecondsFrom = alongB;
             float fromSecondsTo = Length(second) - alongB;
             return Math.Min(
-                Math.Min(toFirstsFrom + Distances[first.From, second.From] + fromSecondsFrom, toFirstsFrom + Distances[first.From, second.To] + fromSecondsTo),
-                Math.Min(toFirstsTo + Distances[first.To, second.From] + fromSecondsFrom, toFirstsTo + Distances[first.To, second.To] + fromSecondsTo));
+                Math.Min(
+                    toFirstsFrom + Distances[first.From, second.From] + fromSecondsFrom,
+                    toFirstsFrom + Distances[first.From, second.To] + fromSecondsTo),
+                Math.Min(
+                    toFirstsTo + Distances[first.To, second.From] + fromSecondsFrom,
+                    toFirstsTo + Distances[first.To, second.To] + fromSecondsTo));
         }
     }
 }
