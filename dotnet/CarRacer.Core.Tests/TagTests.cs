@@ -168,6 +168,39 @@ namespace CarRacer.Core.Tests
         }
 
         [Fact]
+        public void EveryPhoneHoldsItAtTheStartGivesItTheSpeedEdgeAndKnowsWhenItCanTag()
+        {
+            Start();
+            byte it = _race.ItId;
+            byte runner = Runner;
+            foreach (IRaceView race in new IRaceView[] { _race, _guestRace })
+            {
+                Assert.True(EventCars.HeldAtStart(race, it, _now + TagRules.StartHoldMs - 1));
+                Assert.False(EventCars.HeldAtStart(race, it, _now + TagRules.StartHoldMs));
+                Assert.False(EventCars.HeldAtStart(race, runner, _now));
+                Assert.Equal(TagRules.ItSpeedFactor, EventCars.SpeedEdge(race, it));
+                Assert.Equal(1f, EventCars.SpeedEdge(race, runner));
+            }
+
+            foreach (IRaceView race in new IRaceView[] { _race, _guestRace })
+            {
+                Assert.Equal(_now + TagRules.StartHoldMs, EventCars.ItCanTagFromMs(race));
+            }
+
+            _now += TagRules.StartHoldMs + 500;
+            Together();
+            GuestBumpsHost();
+            Tick();
+            foreach (IRaceView race in new IRaceView[] { _race, _guestRace })
+            {
+                Assert.Equal(TagRules.ItSpeedFactor, EventCars.SpeedEdge(race, runner));
+                Assert.Equal(1f, EventCars.SpeedEdge(race, it));
+                Assert.False(EventCars.HeldAtStart(race, runner, _now), "only at the start");
+                Assert.Equal(_now + TagRules.CooldownMs, EventCars.ItCanTagFromMs(race));
+            }
+        }
+
+        [Fact]
         public void AGuestCannotReportATouchForAnotherPlayer()
         {
             Start(afterGoMs: TagRules.StartHoldMs + 1_000);

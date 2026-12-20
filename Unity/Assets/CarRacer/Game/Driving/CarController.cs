@@ -119,8 +119,28 @@ namespace CarRacer.Game.Driving
         /// </summary>
         public void UseBodyStats(bool on)
         {
+            _bodyStats = on;
             (on ? BodyStats : CarStats.Balanced).ApplyTo(Tuning);
+            Tuning.MaxSpeed *= _speedEdge;
+            Tuning.Acceleration *= _speedEdge;
             _body.mass = on ? BodyWeight : 1f;
+        }
+
+        /// <summary>
+        /// How many times its own top speed and acceleration the car has: Tag's It has an edge
+        /// (<see cref="Core.Race.EventCars.SpeedEdge"/>), 1 otherwise.
+        /// </summary>
+        public float SpeedEdge
+        {
+            get => _speedEdge;
+            set
+            {
+                if (value != _speedEdge)
+                {
+                    _speedEdge = value;
+                    UseBodyStats(_bodyStats);
+                }
+            }
         }
 
         /// <summary>
@@ -162,6 +182,8 @@ namespace CarRacer.Game.Driving
         private float _visualDriftYaw;
         private float _visualLean;
         private bool _damageEnabled;
+        private bool _bodyStats = true;
+        private float _speedEdge = 1f;
         private bool _onBoostPad;
         private long? _gorillaClockMs;
         private float _flatness;

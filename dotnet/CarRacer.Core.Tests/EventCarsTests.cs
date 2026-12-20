@@ -40,10 +40,23 @@ namespace CarRacer.Core.Tests
         [InlineData(GameMode.Race, RacePhase.Lobby, 3000f, BodyStyle.Car)]
         [InlineData(GameMode.Monster, RacePhase.Racing, 0f, BodyStyle.MonsterTruck)]
         [InlineData(GameMode.Monster, RacePhase.Lobby, -3000f, BodyStyle.Boat)]
+        [InlineData(GameMode.Tag, RacePhase.Racing, 350f, BodyStyle.Car)]
         public void CarsAreBoatsOnTheWaterAndTrucksThroughMonsterJam(
             GameMode mode, RacePhase phase, float x, BodyStyle expected)
         {
             Assert.Equal(expected, EventCars.StyleAt(mode, phase, new Vec3(x, 0f, 0f)));
+        }
+
+        [Theory]
+        [InlineData(GameMode.Tag, RacePhase.Countdown, true)]
+        [InlineData(GameMode.Tag, RacePhase.Racing, true)]
+        [InlineData(GameMode.Tag, RacePhase.Results, true)]
+        [InlineData(GameMode.Tag, RacePhase.Lobby, false)]
+        [InlineData(GameMode.Race, RacePhase.Racing, false)]
+        [InlineData(GameMode.Battle, RacePhase.Racing, false)]
+        public void CarsAreInTheCityThroughTagButNotInItsLobby(GameMode mode, RacePhase phase, bool expected)
+        {
+            Assert.Equal(expected, EventCars.InCity(mode, phase));
         }
 
         [Theory]

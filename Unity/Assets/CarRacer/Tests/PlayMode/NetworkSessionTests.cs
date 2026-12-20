@@ -318,6 +318,50 @@ namespace CarRacer.Tests
         }
 
         [UnityTest]
+        public IEnumerator TagPutsEveryoneInTheCityAndMarksItWhichIsHeldThenFaster()
+        {
+            _screen = TrackScreen.Create(new NoInput(), () => NetworkSession.StartHosting("Host", TestPort + 21));
+            yield return null;
+            yield return null;
+
+            var session = _screen.Session;
+            var settings = LobbySettings.Default;
+            settings.Mode = CarRacer.Core.Arena.GameMode.Tag;
+            session.ChangeSettings(settings);
+            session.Command(LobbyCommand.Start);
+            yield return null;
+            yield return null;
+
+            var race = (HostRace)session.Race;
+            Assert.AreEqual(CarRacer.Core.Arena.GameMode.Tag, race.Mode);
+            Assert.AreEqual(CarRacer.Core.Arena.TagRules.LoneBotFill, session.Players.Count, "a lone host gets bots to play with");
+            Assert.IsTrue(CarRacer.Core.Arena.CityLayout.Fenced.Contains(_screen.Car.BodyPosition.ToCore()), "the car starts in the city");
+            Assert.IsTrue(GameObject.Find("City buildings 0").GetComponent<Renderer>().enabled, "the city shows");
+            Assert.IsNull(_screen.CameraRig.ArenaCentre, "Tag keeps the chase camera");
+
+            var bots = _screen.GetComponent<BotCars>();
+            byte it = race.ItId;
+            var itCar = it == session.HostSide.HostPlayerId ? _screen.Car : bots.CarOf(it);
+            var beacon = GameObject.Find("Tag beacon");
+            Assert.IsNotNull(beacon, "It wears the beacon");
+            Assert.Less(Vector3.Distance(beacon.transform.position, itCar.BodyPosition), 3f, "on its roof");
+
+            yield return new WaitForSeconds((HostRace.StartLeadMs + HostRace.CountdownMs) / 1000f + 0.1f);
+            Assert.AreEqual(RacePhase.Racing, race.Phase);
+            var start = itCar.BodyPosition;
+            yield return new WaitForSeconds(1f);
+            Assert.Less(Vector3.Distance(start, itCar.BodyPosition), 0.5f, "It is held while the runners scatter");
+            Assert.AreEqual(CarRacer.Core.Arena.TagRules.ItSpeedFactor, itCar.SpeedEdge, "It is faster");
+            foreach (var player in session.Players)
+            {
+                if (player.IsBot && player.PlayerId != it)
+                {
+                    Assert.AreEqual(1f, bots.CarOf(player.PlayerId).SpeedEdge, "a runner is not");
+                }
+            }
+        }
+
+        [UnityTest]
         public IEnumerator BotsFillTheGridAreHeldUntilGoThenDriveOffAndReportCheckpoints()
         {
             _screen = TrackScreen.Create(new NoInput(), () => NetworkSession.StartHosting("Host", TestPort + 5));

@@ -19,7 +19,7 @@ namespace CarRacer.Game.Screens
     /// <summary>
     /// The driving HUD (design doc §5, §6), on a UI Toolkit layer under the session screens: the
     /// touch controls and the steering thumb's gauge, a drift charge meter, the "Wrong way!"
-    /// warning, a mini-map with a dot for every car, arrows at the screen's edge for cars behind or
+    /// warning, a mini-map with a dot for every car (in Tag, of the city, with a ring round It), arrows at the screen's edge for cars behind or
     /// beside you, a warning when a Missile is chasing you and a top bar with the speed, Back and
     /// quick toggles. Shapes are drawn with the vector painter on one full-screen canvas, repainted
     /// every frame; text is labels. Works alone and in a session.
@@ -35,6 +35,10 @@ namespace CarRacer.Game.Screens
         private static readonly Color MissileColour = new Color(1f, 0.2f, 0.15f);
         private static readonly Color WrongWayColour = new Color(1f, 0.25f, 0.2f);
         private static readonly Color PitColour = new Color(1f, 0.85f, 0.2f);
+        private static readonly Color StreetColour = new Color(0.6f, 0.6f, 0.64f, 0.55f);
+        private static readonly Color LotColour = new Color(0.12f, 0.12f, 0.16f, 0.85f);
+        private static readonly Color FountainColour = new Color(0.4f, 0.7f, 1f);
+        private static readonly Color ItColour = new Color(1f, 0.2f, 0.15f);
 
         private static readonly Color[] TierColours =
         {
@@ -58,6 +62,7 @@ namespace CarRacer.Game.Screens
         private TrackProgress _progress;
         private MiniMap _map;
         private TrackLayout _mapTrack;
+        private readonly MiniMap _cityMap = new MiniMap(CityLayout.Fenced);
         private NetworkedCars _cars;
         private BotCars _bots;
 
@@ -162,14 +167,17 @@ namespace CarRacer.Game.Screens
             return button;
         }
 
-        /// <summary>True when the car is on a track, not in an arena or the Monster Jam stadium, so the map and wrong-way warning mean something.</summary>
+        /// <summary>
+        /// True when the car is on a track, not in an arena, the Monster Jam stadium or Tag's city, so the map and
+        /// wrong-way warning mean something.
+        /// </summary>
         private bool OnTrack
         {
             get
             {
                 var race = _screen.Session != null ? _screen.Session.Race : null;
-                bool stadium = race != null && EventCars.AreTrucks(race.Mode, race.Phase);
-                return !stadium && !_screen.CameraRig.ArenaCentre.HasValue;
+                bool away = race != null && (EventCars.AreTrucks(race.Mode, race.Phase) || EventCars.InCity(race.Mode, race.Phase));
+                return !away && !_screen.CameraRig.ArenaCentre.HasValue;
             }
         }
 
@@ -464,12 +472,19 @@ namespace CarRacer.Game.Screens
 
             float width = UiMetrics.Width(Screen.width, Screen.height);
 
-            // The track's map means nothing in an arena, which has the overhead camera instead, or in the Monster Jam stadium.
+            // The track's map means nothing in an arena, which has the overhead camera instead, the Monster Jam stadium or
+            // Tag's city, which has its own.
+            // Opposite Look back, which moves top-right with left-handed controls (design doc §5).
+            bool left = Accessibility.LeftHanded;
+            var mapArea = new Rect(left ? 24f : width - MapSize - 24f, left ? 184f + SessionOverlay.LeftCornerDrop : 184f, MapSize, MapSize);
+            var race = _screen.Session != null ? _screen.Session.Race : null;
             if (OnTrack)
             {
-                // Opposite Look back, which moves top-right with left-handed controls (design doc §5).
-                bool left = Accessibility.LeftHanded;
-                DrawMiniMap(paint, new Rect(left ? 24f : width - MapSize - 24f, left ? 184f + SessionOverlay.LeftCornerDrop : 184f, MapSize, MapSize));
+                DrawMiniMap(paint, mapArea);
+            }
+            else if (race != null && EventCars.InCity(race.Mode, race.Phase))
+            {
+                DrawCityMap(paint, mapArea, EventCars.MarkedIt(race));
             }
 
             DrawDriftMeter(paint, car, width);
@@ -552,6 +567,48 @@ namespace CarRacer.Game.Screens
             Dot(paint, area, me, 10f, _screen.CarColour);
         }
 
+        /// <summary>
+        /// Tag's city from above (design doc §7.0): its streets and alleys round the dark lots, the fountain, a dot for
+        /// every car as on a track's map, and a ring round <paramref name="it"/>'s, so everyone can find It.
+        /// </summary>
+        private void DrawCityMap(Painter2D paint, Rect area, byte it)
+        {
+            Box(paint, area, new Color(0f, 0f, 0f, 0.35f));
+            Box(paint, OnMap(area, CityLayout.Fenced), StreetColour);
+            foreach (var lot in CityLayout.Buildings)
+            {
+                Box(paint, OnMap(area, lot), LotColour);
+            }
+
+            float r = CityLayout.FountainRadius;
+            var fountain = OnMap(area, new GroundRect(-r, r, -r, r).Moved(CityLayout.Centre));
+            Disc(paint, fountain.center, fountain.width / 2f, FountainColour);
+            for (int i = 0; i < _rivalPositions.Count; i++)
+            {
+                Dot(paint, area, _cityMap.ToMap(_rivalPositions[i]), 10f, _rivalColours[i]);
+            }
+
+            Vec2 me = _cityMap.ToMap(_screen.Car.BodyPosition.ToCore());
+            Dot(paint, area, me, 14f, Color.white);
+            Dot(paint, area, me, 10f, _screen.CarColour);
+            if (_cars != null && _cars.TryGetCarPosition(it, out var itPosition))
+            {
+                paint.lineWidth = 3f;
+                Ring(paint, InArea(area, _cityMap.ToMap(itPosition)), 11f, ItColour);
+            }
+        }
+
+        /// <summary>Where <paramref name="rect"/> on the ground is drawn on the city's map in <paramref name="area"/>.</summary>
+        private Rect OnMap(Rect area, GroundRect rect)
+        {
+            var southWest = InArea(area, _cityMap.ToMap(new Vec3(rect.MinX, 0f, rect.MinZ)));
+            var northEast = InArea(area, _cityMap.ToMap(new Vec3(rect.MaxX, 0f, rect.MaxZ)));
+            return Rect.MinMaxRect(southWest.x, northEast.y, northEast.x, southWest.y);
+        }
+
+        /// <summary>A map point (0..1 from the bottom-left) in HUD pixels in <paramref name="area"/>.</summary>
+        private static Vector2 InArea(Rect area, Vec2 point) => new Vector2(area.x + point.X * area.width, area.y + (1f - point.Y) * area.height);
+
         /// <summary>A triangle pointing at <paramref name="bearing"/> (0 is up the screen), centred on <paramref name="at"/>.</summary>
         private static void DrawArrow(Painter2D paint, Vector2 at, float size, float bearing, Color colour)
         {
@@ -571,9 +628,16 @@ namespace CarRacer.Game.Screens
         /// <summary>Map points run 0..1 from the bottom-left; the HUD runs from the top-left.</summary>
         private static void Dot(Painter2D paint, Rect area, Vec2 point, float size, Color colour)
         {
-            float x = area.x + point.X * area.width;
-            float y = area.y + (1f - point.Y) * area.height;
-            Box(paint, new Rect(x - size / 2f, y - size / 2f, size, size), colour);
+            var at = InArea(area, point);
+            Box(paint, new Rect(at.x - size / 2f, at.y - size / 2f, size, size), colour);
+        }
+
+        private static void Ring(Painter2D paint, Vector2 centre, float radius, Color colour)
+        {
+            paint.strokeColor = colour;
+            paint.BeginPath();
+            paint.Arc(centre, radius, new Angle(0f, AngleUnit.Degree), new Angle(360f, AngleUnit.Degree));
+            paint.Stroke();
         }
 
         private static void Line(Painter2D paint, Vector2 from, Vector2 to, Color colour)

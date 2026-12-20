@@ -116,10 +116,13 @@ namespace CarRacer.Core.Bots
         /// <summary>The node the bot is driving for, or -1 before it sets off.</summary>
         public int NextNode => _to;
 
-        /// <summary>Drives as It after the nearest by road of <paramref name="runners"/>, every other car.</summary>
+        /// <summary>
+        /// Drives as It after the nearest by road of <paramref name="runners"/>, every other car. The car's tuning carries
+        /// It's speed edge (<see cref="TagRules.ItSpeedFactor"/>).
+        /// </summary>
         public CarInput Chase(CarState state, Vec3 position, float deltaSeconds, IReadOnlyList<Vec3> runners)
         {
-            float top = TopSpeed(TagRules.ItSpeedFactor);
+            float top = TopSpeed(1f);
             if (!TryNearestByRoad(position, runners, out var quarry))
             {
                 return Drive(state, position, deltaSeconds, Goal.Cruise, default, top);
@@ -137,11 +140,14 @@ namespace CarRacer.Core.Bots
         }
 
         /// <summary>Drives as a runner, from It at <paramref name="it"/>.</summary>
-        public CarInput Flee(CarState state, Vec3 position, float deltaSeconds, Vec3 it)
-        {
-            bool fleeing = Vec3.WithinFlat(position, it, FleeRange);
-            return Drive(state, position, deltaSeconds, fleeing ? Goal.Flee : Goal.Cruise, it, TopSpeed(fleeing ? 1f : CruiseSpeedFactor));
-        }
+        public CarInput Flee(CarState state, Vec3 position, float deltaSeconds, Vec3 it) =>
+            Vec3.WithinFlat(position, it, FleeRange)
+                ? Drive(state, position, deltaSeconds, Goal.Flee, it, TopSpeed(1f))
+                : Cruise(state, position, deltaSeconds);
+
+        /// <summary>Drives as a runner with It nowhere near, or nowhere to be seen.</summary>
+        public CarInput Cruise(CarState state, Vec3 position, float deltaSeconds) =>
+            Drive(state, position, deltaSeconds, Goal.Cruise, default, TopSpeed(CruiseSpeedFactor));
 
         private float TopSpeed(float factor) => _tuning.MaxSpeed * _skill.TopSpeedFactor * factor;
 

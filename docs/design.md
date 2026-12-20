@@ -453,13 +453,14 @@ Sumo (a floating platform that shrank until one car was left on it) was dropped:
   the closing) makes that car It. The event lasts 3 minutes and the least time as It wins; ties keep the order players
   joined. There are no items, so no Item button (§5).
   - **Start:** the host draws who starts as It at random, bots included, and puts them on pole (`HostRace`), so every
-    phone knows from the countdown's grid order and the countdown can say "Sam is It!". It starts in the city's plaza
-    and the runners at junctions round its edge, and It is held still for 3 s after GO while they scatter
+    phone knows from the countdown's grid order and the countdown can say "Sam is It". It starts in the city's plaza and
+    the runners at junctions round its edge, and It is held still for 3 s after GO while they scatter
     (`TagRules.StartHoldMs`). Time as It counts from when It is let go.
-  - **After a tag** the new It can't tag anyone for 2 s (`TagRules.CooldownMs`), shown as "Tag in 2…1" on its phone and
-    a dimmed beacon, so it can't tag straight back or flick It round a pile-up.
-  - **Speed edge:** while It, a car's top speed and acceleration are 10% more than its own (`TagRules.ItSpeedFactor`),
-    so a chase between equal cars can end.
+  - **After a tag** the new It can't tag anyone for 2 s (`TagRules.CooldownMs`), shown as "Tag in 2…1" on its phone (as
+    the hold is at the start) and a dark light bar, so it can't tag straight back or flick It round a pile-up.
+  - **Speed edge:** while It, a car's top speed and acceleration are 10% more than its own (`TagRules.ItSpeedFactor`,
+    `EventCars.SpeedEdge`), so a chase between equal cars can end. Each phone gives it to its own car and the host to
+    its bots, as each holds It at the start (`EventCars.HeldAtStart`).
   - **Who tags:** either phone of a touch reports it: a guest by the reliable `HitMessage` it already sends the host for
     every bump with another car (§2.2), and the host its own car's and its bots'. The host's `TagTracker` takes the
     first report it believes, judging by its own It rather than a phone's: one of the two cars is It, the host sees them
@@ -486,17 +487,19 @@ Sumo (a floating platform that shrank until one car was left on it) was dropped:
     edge, the corners first, each facing clockwise along the outer street. Bots drive by a map of the city
     (`CityLayout.Nodes` and `Roads`): the junctions, the alleys' mouths and the middles of the plaza's sides, joined by
     the streets, the alleys and a way across each of the plaza's corners.
-  - **In the game:** the chase camera, with Look back. It carries a flashing red-and-blue light bar on its roof and a
-    tall beam that shows over the rooftops, with a siren that fades with distance; with reduced motion they glow
-    steadily. The HUD shows place, time as It and the time left, a city mini-map with It's dot ringed, the edge arrows
-    and "You're It!" or "Tagged Sam!" for the two cars of a tag (with a thump for the one tagged) and "Sam is It" for
-    everyone else. Bots route along the streets (§9): It chases the runner nearest by road, and a runner cruises until
-    It is within about 40 m, then turns at each junction for the way furthest from It. A dropped or backgrounded
-    player's car is driven by a bot as in any event, still It if it was, and its time as It counts for that player. Tag
-    stays out of the cups, and Car stats and Vehicles apply as in any event. The TV shows the city from above with It
-    ringed, and Tag has its own tune.
-  - **Built so far:** the rules and the referee, the city's layout and ground, the bots' driving and the city in the
-    scene, hidden. The game, the TV view and the tune are to come (M26); until then the lobby doesn't offer Tag.
+  - **In the game:** the lobby offers it as a fourth mode, after Monster Jam, with the hint "Bump a car to make it It.
+    Least time as It after 3 minutes wins." The chase camera, with Look back. It carries a flashing red-and-blue light
+    bar on its roof and a tall red beam that shows over the rooftops (`TagBeacon`), with a siren that fades with
+    distance; with reduced motion the lights glow steadily. The HUD shows place, time as It and the time left, "You're
+    It", "Tag in 2" or "Runner" in the item slot, a city mini-map with It's dot ringed, the edge arrows and "You're It!"
+    or "Tagged Sam!" for the two cars of a tag (with a thump for the one tagged) and "Sam is It" for everyone else. Bots
+    route along the streets (§9): It chases the runner nearest by road, and a runner cruises until It is within about 40
+    m, then turns at each junction for the way furthest from It. A dropped or backgrounded player's car is driven by a
+    bot as in any event, still It if it was, and its time as It counts for that player. Tag stays out of the cups, and
+    Car stats and Vehicles apply as in any event. The TV shows the city from above with It ringed, and Tag has its own
+    tune.
+  - **Built so far:** everything but the TV view and the tune (M26): until they come, the TV draws a track and Tag plays
+    the arenas' tune.
 - **Placings** (`EliminationTracker`): survivors first (most lives first), then everyone else in reverse order of going
   out, each with the time they lasted. An event with one player lasts until they are out.
 - **Start:** cars start evenly round a circle at 70% of the arena's radius, facing the centre.
@@ -1063,6 +1066,9 @@ effects look is in §13 Art (**Item effects**).
     at the sound-effects volume. Ordinary buttons tick high, Back and leaving a screen or cup tick lower, and the main
     action on a page (a yellow button) plays two rising notes. Each is a sine note or two, under 0.2 s, faded to silence
     so it never clicks.
+  - **Tag's siren** is made in code too (`SirenTone`): a one-second loop of 960 Hz then 770 Hz, each with odd harmonics
+    for a horn's edge and a whole number of cycles in its half, so it clicks neither where the notes change nor where it
+    wraps.
 
 ## 14. Devices and performance
 

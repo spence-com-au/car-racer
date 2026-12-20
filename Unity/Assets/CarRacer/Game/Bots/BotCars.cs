@@ -26,7 +26,8 @@ namespace CarRacer.Game.Bots
     /// was, at its speed and with its laps. In Battle an <see cref="ArenaBotDriver"/> drives
     /// it instead, its spin-outs are reported to the referee, and it stops once it is out. In
     /// Monster Jam it is a monster truck driven by a <see cref="MonsterBotDriver"/>, and its jumps
-    /// and crushes are reported for its score.
+    /// and crushes are reported for its score. In Tag a <see cref="TagBotDriver"/> drives it along the city's streets,
+    /// its touches are reported to the referee, and as It it is held at the start and has It's speed edge.
     /// </summary>
     public sealed class BotCars : MonoBehaviour
     {
@@ -41,6 +42,7 @@ namespace CarRacer.Game.Bots
             public BotDriver Driver;
             public ArenaBotDriver ArenaDriver;
             public MonsterBotDriver MonsterDriver;
+            public TagBotDriver TagDriver;
 
             /// <summary>
             /// The body the car is drawn with now (its garage body or a silly vehicle), and in what style: as itself, a
@@ -63,6 +65,11 @@ namespace CarRacer.Game.Bots
 
             public CarInput Read()
             {
+                if (TagDriver != null)
+                {
+                    return Owner.DriveTag(this);
+                }
+
                 if (MonsterDriver != null)
                 {
                     return MonsterDriver.Drive(Car.State, Car.BodyPosition.ToCore(), Owner.RivalsOf(PlayerId));
@@ -221,10 +228,30 @@ namespace CarRacer.Game.Bots
             }
         }
 
-        /// <summary>Takes a bot's controls away once it is out of an arena event.</summary>
+        /// <summary>
+        /// Takes a bot's controls away once it is out of an arena event, or while Tag holds it as It at the start, and
+        /// gives it It's speed edge.
+        /// </summary>
         private static void FollowArenaState(Bot bot, HostRace race)
         {
-            bot.Car.InputLocked = ArenaStandings.IsOut(race, bot.PlayerId);
+            bot.Car.InputLocked = ArenaStandings.IsOut(race, bot.PlayerId) || EventCars.HeldAtStart(race, bot.PlayerId, NetworkSession.NowMs);
+            bot.Car.SpeedEdge = EventCars.SpeedEdge(race, bot.PlayerId);
+        }
+
+        /// <summary>Tag: as It, after the nearest runner by road; as a runner, away from It once it comes close.</summary>
+        private CarInput DriveTag(Bot bot)
+        {
+            var car = bot.Car;
+            var position = car.BodyPosition.ToCore();
+            byte it = _session.Race.ItId;
+            if (it == bot.PlayerId)
+            {
+                return bot.TagDriver.Chase(car.State, position, Time.fixedDeltaTime, RivalsOf(bot.PlayerId));
+            }
+
+            return _cars.TryGetCarPosition(it, out var itPosition)
+                ? bot.TagDriver.Flee(car.State, position, Time.fixedDeltaTime, itPosition)
+                : bot.TagDriver.Cruise(car.State, position, Time.fixedDeltaTime);
         }
 
         private void UseItem(Bot bot, HostItems items, HostRace race)
@@ -300,6 +327,7 @@ namespace CarRacer.Game.Bots
             foreach (var other in _cars.BumpOffOthers(bot.Car, bot.PlayerId, bot.Bumps))
             {
                 ReportCrush(bot, bot.Car.BodyVelocity.ToCore(), other.PlayerId, other.Position, other.Velocity);
+                (_session.Race as HostRace)?.ReportBotTouch(bot.PlayerId, other.PlayerId);
             }
         }
 
@@ -404,11 +432,12 @@ namespace CarRacer.Game.Bots
         /// <summary>The mode of the event under way, or Race in the lobby.</summary>
         private GameMode CurrentMode => _session.Race.Phase == RacePhase.Lobby ? GameMode.Race : _session.Race.Mode;
 
-        /// <summary>Gives a bot the arena or stadium driver for the event under way, or neither for a race.</summary>
+        /// <summary>Gives a bot the arena, stadium or city driver for the event under way, or none for a race.</summary>
         private void GiveDrivers(Bot bot)
         {
             var mode = CurrentMode;
             bot.ArenaDriver = mode == GameMode.Battle ? new ArenaBotDriver(bot.Skill, bot.Car.Tuning, bot.PlayerId) : null;
+            bot.TagDriver = mode == GameMode.Tag ? new TagBotDriver(bot.Skill, bot.Car.Tuning, bot.PlayerId) : null;
             bot.MonsterDriver = mode == GameMode.Monster
                 ? new MonsterBotDriver(bot.Skill, bot.Car.Tuning, ArenaLayout.MonsterRamps(ArenaLayout.MonsterCentre), ArenaLayout.MonsterCentre, MonsterRules.StadiumRadius, bot.PlayerId)
                 : null;
@@ -422,6 +451,7 @@ namespace CarRacer.Game.Bots
             // Monster Jam's trucks or the silly vehicles for the event (this resets the handling, so it comes first).
             Dress(bot);
             bot.Car.InputLocked = race.Phase != RacePhase.Racing;
+            bot.Car.SpeedEdge = EventCars.SpeedEdge(race, bot.PlayerId);
             bot.Car.DamageEnabled = race.Rules.DamageIn(race.Mode, race.Phase);
             bot.Car.Damage.MendsItself = !race.Rules.Pits;
             bot.Car.UseBodyStats(race.Rules.CarStatsIn(race.Phase));
