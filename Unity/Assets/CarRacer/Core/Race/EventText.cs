@@ -12,12 +12,13 @@ namespace CarRacer.Core.Race
     /// <summary>How events and their rules read on screen, the same on the phones' lobby and the TV viewer.</summary>
     public static class EventText
     {
-        /// <summary>"Race", "Battle", "Monster Jam" or "Tag".</summary>
+        /// <summary>"Race", "Battle", "Monster Jam", "Tag" or "Reverse Tag".</summary>
         public static string ModeName(GameMode mode) => mode switch
         {
             GameMode.Battle => "Battle",
             GameMode.Monster => "Monster Jam",
             GameMode.Tag => "Tag",
+            GameMode.ReverseTag => "Reverse Tag",
             _ => "Race",
         };
 
@@ -25,14 +26,13 @@ namespace CarRacer.Core.Race
         public static string DifficultyName(BotDifficulty difficulty) => difficulty == BotDifficulty.VeryEasy ? "Very easy" : difficulty.ToString();
 
         /// <summary>
-        /// The track's name for a race ("Canyon Hairpins"), Tag's with its city ("Tag in Old Town"), or the arena's.
+        /// The track's name for a race ("Canyon Hairpins"), Tag's or Reverse Tag's with its city ("Tag in Old Town"),
+        /// or the arena's.
         /// </summary>
-        public static string EventName(GameMode mode, int trackIndex, int city) => mode switch
-        {
-            GameMode.Race => TrackCatalog.Layouts[TrackCatalog.Clamp(trackIndex)].Definition.DisplayName,
-            GameMode.Tag => $"Tag in {CityCatalog.Layouts[CityCatalog.Clamp(city)].Name}",
-            _ => ModeName(mode),
-        };
+        public static string EventName(GameMode mode, int trackIndex, int city) =>
+            mode == GameMode.Race ? TrackCatalog.Layouts[TrackCatalog.Clamp(trackIndex)].Definition.DisplayName
+            : TagRules.IsTag(mode) ? $"{ModeName(mode)} in {CityCatalog.Layouts[CityCatalog.Clamp(city)].Name}"
+            : ModeName(mode);
 
         /// <summary>
         /// What the next event will be: "Race, 3 laps, Canyon Hairpins", "Tag in Old Town" or "Grand Prix, 3 laps a
@@ -70,19 +70,20 @@ namespace CarRacer.Core.Race
 
         /// <summary>
         /// A result's time on the results screen: the race time ("1:23.45"), "DNF", Monster Jam's points ("37 pts") or
-        /// Tag's time as It ("It 0:42.30").
+        /// Tag's and Reverse Tag's time as It ("It 0:42.30").
         /// </summary>
         public static string ResultDetail(GameMode mode, RaceResultEntry result) => mode switch
         {
             GameMode.Monster => result.Points + " pts",
-            GameMode.Tag => "It " + RaceFormat.Time(result.RaceTimeMs),
+            GameMode.Tag or GameMode.ReverseTag => "It " + RaceFormat.Time(result.RaceTimeMs),
             _ => result.DidNotFinish ? "DNF" : RaceFormat.Time(result.RaceTimeMs),
         };
 
         /// <summary>
         /// Tag's line where the item slot would be (design doc §7.0), from the countdown to the end of the event:
         /// "Runner", or for It "You're It", or "Tag in 2" until it can tag at <paramref name="nowMs"/> (this phone's
-        /// clock); null in any other event.
+        /// clock). In Reverse Tag, "Chaser", or for It "You're It", or "Safe 2" until it can lose It. Null in any other
+        /// event.
         /// </summary>
         public static string TagRole(IRaceView race, byte playerId, long nowMs)
         {
@@ -92,23 +93,40 @@ namespace CarRacer.Core.Race
                 return null;
             }
 
+            bool reverse = race.Mode == GameMode.ReverseTag;
+            if (it != playerId)
+            {
+                return reverse ? "Chaser" : "Runner";
+            }
+
             long waitMs = race.ItCanTagFromLocalMs - nowMs;
-            return it != playerId ? "Runner" : waitMs > 0 ? $"Tag in {(waitMs + 999) / 1000}" : "You're It";
+            return waitMs > 0 ? $"{(reverse ? "Safe" : "Tag in")} {(waitMs + 999) / 1000}" : "You're It";
         }
 
         /// <summary>
         /// What pops up on <paramref name="me"/>'s phone when It goes from <paramref name="previousIt"/> to
         /// <paramref name="it"/> in Tag (design doc §7.0): "You're It!", "Tagged Sam!" when it was theirs to pass on,
-        /// or "Sam is It", and null if It is still the same or nobody.
+        /// or "Sam is It", and null if It is still the same or nobody. In Reverse Tag, "Sam took It!" in place of
+        /// "Tagged Sam!", as there It is taken rather than passed on.
         /// </summary>
-        public static string TagBanner(byte previousIt, byte it, byte me, Func<byte, string> nameOf)
+        public static string TagBanner(GameMode mode, byte previousIt, byte it, byte me, Func<byte, string> nameOf)
         {
             if (it == previousIt || it == HostSession.NoPlayer)
             {
                 return null;
             }
 
-            return it == me ? "You're It!" : previousIt == me ? $"Tagged {nameOf(it)}!" : $"{nameOf(it)} is It";
+            if (it == me)
+            {
+                return "You're It!";
+            }
+
+            if (previousIt == me)
+            {
+                return mode == GameMode.ReverseTag ? $"{nameOf(it)} took It!" : $"Tagged {nameOf(it)}!";
+            }
+
+            return $"{nameOf(it)} is It";
         }
 
         /// <summary>How a player reads in the phones' lobby: "host", "bot", "runs the room", "ready" or "not ready".</summary>
@@ -131,8 +149,8 @@ namespace CarRacer.Core.Race
         /// The three lines in the corner of the phone's HUD for <paramref name="playerId"/>'s car (design doc §7.0), each
         /// empty while there is nothing to show. In a race, its place (or "Finished 2nd" once home) and its lap; the
         /// third line stays empty, as the mini-map overlaps it, and the rules are left to the lobby and the TV. In
-        /// Monster Jam, its place, its points and the time left. In Tag, its place, its time as It and the time left.
-        /// In Battle, its lives or the place it went out in, how many cars are left and the time left.
+        /// Monster Jam, its place, its points and the time left. In Tag and Reverse Tag, its place, its time as It and
+        /// the time left. In Battle, its lives or the place it went out in, how many cars are left and the time left.
         /// <paramref name="lapsCompleted"/> is this car's own count, which is known before the host's standings catch up;
         /// <paramref name="sinceStartMs"/> is the time since the start, negative before it.
         /// </summary>
@@ -163,6 +181,7 @@ namespace CarRacer.Core.Race
                 case GameMode.Monster:
                     return (place, index < 0 ? string.Empty : $"{standings.Order[index].Points} pts", timeLeft);
                 case GameMode.Tag:
+                case GameMode.ReverseTag:
                     return (place, index < 0 ? string.Empty : "It " + RaceFormat.Clock(standings.Order[index].ItMs), timeLeft);
                 default:
                     int left = 0;

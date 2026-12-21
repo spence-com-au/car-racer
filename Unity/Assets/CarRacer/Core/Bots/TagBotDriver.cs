@@ -11,10 +11,11 @@ namespace CarRacer.Core.Bots
     /// A bot's driving in Tag (design doc §7.0, §9), along the city's streets by <see cref="CityRoutes"/>. As It it
     /// chases the runner nearest by road, going straight for it once it is close ahead with nothing in the way. As a
     /// runner it cruises the streets at random until It comes within <see cref="FleeRange"/>, then drives flat out,
-    /// taking the way furthest from It at each junction. It follows the middle of the road, looking a little ahead and
-    /// on round the corner, so it lines up with a narrow alley rather than cut a corner into a building; it slows for
-    /// each junction's turn to within its skill, as on the track, and backs off anything it has stuck against.
-    /// Difficulty scales its speed as on the track.
+    /// taking the way furthest from It at each junction. In Reverse Tag the roles swap: the others chase It, and It
+    /// runs from the nearest of them. It follows the middle of the road, looking a little ahead and on round the
+    /// corner, so it lines up with a narrow alley rather than cut a corner into a building; it slows for each
+    /// junction's turn to within its skill, as on the track, and backs off anything it has stuck against. Difficulty
+    /// scales its speed as on the track.
     /// </summary>
     public sealed class TagBotDriver
     {
@@ -172,6 +173,15 @@ namespace CarRacer.Core.Bots
         public CarInput Flee(CarState state, Vec3 position, float deltaSeconds, Vec3 it) =>
             Vec3.WithinFlat(position, it, FleeRange)
                 ? Drive(state, position, deltaSeconds, Goal.Flee, it, TopSpeed(1f))
+                : Cruise(state, position, deltaSeconds);
+
+        /// <summary>
+        /// Drives as Reverse Tag's It, running from the nearest by road of <paramref name="chasers"/>, every other car,
+        /// once it comes within <see cref="FleeRange"/>.
+        /// </summary>
+        public CarInput KeepAway(CarState state, Vec3 position, float deltaSeconds, IReadOnlyList<Vec3> chasers) =>
+            TryNearestByRoad(position, chasers, out var chaser)
+                ? Flee(state, position, deltaSeconds, chaser)
                 : Cruise(state, position, deltaSeconds);
 
         /// <summary>Drives as a runner with It nowhere near, or nowhere to be seen.</summary>

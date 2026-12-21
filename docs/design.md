@@ -412,6 +412,7 @@ rows land on top of each other instead of scrolling.
 | **Battle**       | Item-based arena mode.                                                                                              |
 | **Monster Jam**  | Everyone drives a monster truck in a stunt stadium; most points for air time and crushes in 2 minutes wins.         |
 | **Tag**          | One car is It and passes it on by bumping another, round the streets of a city; least time as It in 3 minutes wins. |
+| **Reverse Tag**  | Tag the other way round: everyone chases It, and bumping It takes it; most time as It in 3 minutes wins.            |
 | **Championship** | A cup of races and arena events with points (§10).                                                                  |
 | **Practice**     | Offline: the host code runs alone with bots. Time trials.                                                           |
 | **Demo**         | Offline: bots race each other with nobody driving, one race after another, to show the game off (§7.3).             |
@@ -507,6 +508,21 @@ Sumo (a floating platform that shrank until one car was left on it) was dropped:
     dropped or backgrounded player's car is driven by a bot as in any event, still It if it was, and its time as It
     counts for that player. Tag stays out of the cups, and Car stats and Vehicles apply as in any event. The TV shows
     the city from above with It ringed and each standing's time as It, and Tag has its own tune (`MusicChoice.City`).
+- **Reverse Tag** (`GameMode.ReverseTag`): Tag the other way round, in the same cities by the same touches, cooldown,
+  bot fill and clock, but being It is good: the others chase It, the first touch of any contact between It and another
+  car makes that car It, and the **most** time as It wins (`TagTracker`'s `mostWins`). Everything Tag does that isn't
+  said otherwise here, it does too (`TagRules.IsTag`).
+  - **Start:** It is drawn and starts in the plaza as in Tag, but the chasers are held at their junctions for the 3 s
+    instead (`EventCars.HeldAtStart`), so It gets away first. Time as It counts from when the chasers are let go.
+  - **Handicap:** It's top speed and acceleration are 10% **less** than its own (`TagRules.ReverseItSpeedFactor`), so
+    the pack can catch it. After a touch the new It is safe for the 2 s cooldown, so It isn't snatched straight back.
+  - **In the game:** the lobby offers it as a fifth mode, after Tag, with the hint "Bump It to take it. Most time as It
+    after 3 minutes wins." and the same City button; the lobby's next event and the TV's title read "Reverse Tag in Old
+    Town". The HUD's item slot says "You're It", "Safe 2" while It can't be taken, or "Chaser". The pop-ups are "You're
+    It!" for the car that took It, "Sam took It!" for the one it was taken from (with the thump, as it is the one that
+    lost out) and "Sam is It" for everyone else. The beacon, siren, mini-map, TV view and city tune are Tag's. Bots swap
+    roles: It runs from the chaser nearest by road once one is within 40 m, cruising otherwise, and a chaser drives as
+    Tag's It does after its one quarry (§9). Like Tag it stays out of the cups. Protocol 44.
 - **Placings** (`EliminationTracker`): survivors first (most lives first), then everyone else in reverse order of going
   out, each with the time they lasted. An event with one player lasts until they are out.
 - **Start:** cars start evenly round a circle at 70% of the arena's radius, facing the centre.
@@ -682,13 +698,14 @@ effects look is in §13 Art (**Item effects**).
   10% edge, and goes straight for one within 25 m and about 30° of straight ahead with 5 m clear between them, a car's
   width and room to spare as it steers round to the runner. A runner cruises at 70% of its top speed, turning at random,
   until It is within 40 m as the crow flies, then drives flat out, turning at each junction for the way furthest by road
-  from It. A bot that has wanted to go but stayed under 1 m/s for 1.5 s backs off for 1 s and finds its way again. It
-  takes the road it is on, the one most nearly along its heading within half the road's width of it. An alley ends in
-  the middle of the street it opens onto, so a car in the street by its mouth is on the street. A bot slow enough to
-  turn its tightest (6 m/s, a 2.3 m radius) that has more than a radian to turn checks the way round first: at full lock
-  until it faces the spot it steers for, then straight to it, half a car's width either side on open ground. If that
-  would take it into a lot, or the spot is inside its turning circle, it backs round for 1 s first, as in a three-point
-  turn.
+  from It. In Reverse Tag the roles swap: It runs from the chaser nearest by road as a runner runs from It, and each
+  chaser chases It as Tag's It chases a runner. A bot that has wanted to go but stayed under 1 m/s for 1.5 s backs off
+  for 1 s and finds its way again. It takes the road it is on, the one most nearly along its heading within half the
+  road's width of it, or of a street and its pavement. An alley ends in the middle of the street it opens onto, so a car
+  in the street by its mouth, or on the pavement across it, is on the street. A bot slow enough to turn its tightest (6
+  m/s, a 2.3 m radius) that has more than a radian to turn checks the way round first: at full lock until it faces the
+  spot it steers for, then straight to it, half a car's width either side on open ground. If that would take it into a
+  lot, or the spot is inside its turning circle, it backs round for 1 s first, as in a three-point turn.
 - Difficulty scales top speed, line accuracy and item timing, with optional catch-up.
 - A guest who disconnects mid-race is **taken over by a bot** (shown as "(bot)").
 - **Driving** (`BotDriver`): a bot chases a point on the track 6 m plus 0.45 s of travel ahead, wandering a little
@@ -786,7 +803,7 @@ effects look is in §13 Art (**Item effects**).
    through the tracks and back to no vote (`VoteTrackMessage`), every lobby shows the count ("Votes: Canyon 2 · Oval 1",
    `TrackVotes`), and the host gets a "Go with it" button when the most-voted track isn't their pick. A tie never
    overrides the host's pick. Votes go in the roster (protocol 17) and are cleared when the lobby reopens after an
-   event. In Tag the host picks a city rather than a track (§7.0), and guests have no vote on it.
+   event. In Tag and Reverse Tag the host picks a city rather than a track (§7.0), and guests have no vote on it.
    - **Tabs** (`SessionOverlay`): the lobby panel splits these settings over three tabs, so no one page carries them
      all. On the room leader's phone, **Players** lists who is in, then the join address, the next event in a line
      ("Next: Race, 3 laps, Canyon Hairpins") and the guests' votes with "Go with it". **Event** has single event or cup,
@@ -1174,6 +1191,7 @@ effects look is in §13 Art (**Item effects**).
 | **M25: Realistic items**                      | Explosions with fire, smoke, sparks and scorches, finned rockets with flames and trails, a Bomb with a lit fuse, a Shockwave throwing up dust, forked Lightning, an oil puddle with a sheen, real nails, a Shield bubble, boost flames, blasts that fade with range and throw cars up, and oil that makes cars slip.  |
 | **M26: Tag**                                  | A new event type: Tag round a city of blocks. The rules and referee (protocol 42), the city and its street meshes, street-routing bots, the city in the scene with a mini-map, the mode in the game (lobby, touches, speed edge, beacon and siren, HUD), the TV view and a city tune.                                 |
 | **M27: More cities**                          | Two more cities for Tag, Old Town and Uptown, each with its own layout and share of towers, chosen in the lobby and carried in the countdown (protocol 43).                                                                                                                                                           |
+| **M28: Reverse Tag**                          | A fifth event type: Tag the other way round, where the chasers take It by bumping it and the most time as It wins. The rules, a handicap for It, held chasers at the start, role-swapped bots and the lobby, HUD and pop-ups (protocol 44).                                                                           |
 | Later                                         | A custom Cast receiver drawing the viewer on the TV.                                                                                                                                                                                                                                                                  |
 
 Not planned: internet play, accounts, analytics, host migration, publishing to Google Play (releases go to GitHub

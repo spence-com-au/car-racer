@@ -467,7 +467,7 @@ namespace CarRacer.Game.Screens
             }
             else
             {
-                var spot = mode == GameMode.Tag ? EventCity.StartSlot(slot) : ArenaLayout.StartSlotFor(mode, slot);
+                var spot = TagRules.IsTag(mode) ? EventCity.StartSlot(slot) : ArenaLayout.StartSlotFor(mode, slot);
                 position = spot.Position;
                 forward = spot.Forward;
             }

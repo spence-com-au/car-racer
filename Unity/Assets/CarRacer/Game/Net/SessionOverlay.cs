@@ -624,13 +624,14 @@ namespace CarRacer.Game.Net
                 var hint = UiKit.Hint(
                     settings.Mode == GameMode.Monster ? "Monster trucks: big air and crushes score"
                     : settings.Mode == GameMode.Tag ? "Bump a car to make it It. Least time as It after 3 minutes wins."
+                    : settings.Mode == GameMode.ReverseTag ? "Bump It to take it. Most time as It after 3 minutes wins."
                     : $"{BattleRules.StartingLives} lives, items only");
                 hint.style.flexShrink = 1f;
                 row.Add(hint);
             }
 
             panel.Add(row);
-            if (settings.Mode == GameMode.Tag)
+            if (TagRules.IsTag(settings.Mode))
             {
                 string city = CityCatalog.Layouts[CityCatalog.Clamp(settings.City)].Name;
                 panel.Add(UiKit.Button("City: " + city, () => Change(s =>
@@ -896,18 +897,19 @@ namespace CarRacer.Game.Net
 
         /// <summary>
         /// Pops up each change of It in Tag (design doc §7.0) where Monster Jam's scores pop up, and thumps the phone
-        /// of the player tagged.
+        /// of the player tagged, or in Reverse Tag of the player It was taken from.
         /// </summary>
         private void PopUpTags(IRaceView race, byte me)
         {
             byte it = EventCars.MarkedIt(race);
             string tag = EventText.TagBanner(
-                _shownIt, it, me, id => _session.TryFindPlayer(id, out var player) ? player.Name : "Someone");
+                race.Mode, _shownIt, it, me, id => _session.TryFindPlayer(id, out var player) ? player.Name : "Someone");
             if (tag != null)
             {
                 _stuntText = tag;
                 _stuntUntil = Time.unscaledTime + TagPopupSeconds;
-                if (it == me && _shownIt != HostSession.NoPlayer)
+                bool thump = race.Mode == GameMode.ReverseTag ? _shownIt == me : it == me && _shownIt != HostSession.NoPlayer;
+                if (thump)
                 {
                     Vibration.Play(Core.Driving.HapticPatterns.Tagged);
                 }
