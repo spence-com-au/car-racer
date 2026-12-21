@@ -114,12 +114,11 @@ namespace CarRacer.Core.Bots
         private readonly BotSkill _skill;
         private readonly CarTuning _tuning;
         private readonly Random _random;
+        private int _from = -1;
+        private int _to = -1;
 
         /// <summary>The ways on <see cref="Choose"/> chooses between, kept to save making a list each frame.</summary>
         private readonly List<int> _ways = new List<int>();
-
-        private int _from = -1;
-        private int _to = -1;
 
         /// <summary>The way on from <see cref="_to"/>, chosen for it (<see cref="_afterFor"/>).</summary>
         private int _after = -1;
