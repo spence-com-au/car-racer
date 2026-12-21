@@ -645,7 +645,7 @@ namespace CarRacer.Game.Net
                 return;
             }
 
-            // The leader picks the track (design doc §11); everyone moves to it at the countdown.
+            // The leader picks the track (design doc §11); everyone moves to it as soon as it is picked.
             panel.Add(UiKit.Button("Track: " + TrackCatalog.Layouts[settings.Track].Definition.DisplayName, () => Change(s =>
             {
                 s.Track = (s.Track + 1) % TrackCatalog.Count;
