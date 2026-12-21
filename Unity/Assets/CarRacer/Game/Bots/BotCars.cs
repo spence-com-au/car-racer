@@ -442,7 +442,9 @@ namespace CarRacer.Game.Bots
         {
             var mode = CurrentMode;
             bot.ArenaDriver = mode == GameMode.Battle ? new ArenaBotDriver(bot.Skill, bot.Car.Tuning, bot.PlayerId) : null;
-            bot.TagDriver = mode == GameMode.Tag ? new TagBotDriver(bot.Skill, bot.Car.Tuning, bot.PlayerId) : null;
+            bot.TagDriver = mode == GameMode.Tag
+                ? new TagBotDriver(CityCatalog.Downtown, bot.Skill, bot.Car.Tuning, bot.PlayerId)
+                : null;
             bot.MonsterDriver = mode == GameMode.Monster
                 ? new MonsterBotDriver(bot.Skill, bot.Car.Tuning, ArenaLayout.MonsterRamps(ArenaLayout.MonsterCentre), ArenaLayout.MonsterCentre, MonsterRules.StadiumRadius, bot.PlayerId)
                 : null;

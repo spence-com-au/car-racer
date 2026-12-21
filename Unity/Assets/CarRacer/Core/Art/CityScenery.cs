@@ -6,13 +6,13 @@ using CarRacer.Core.Numerics;
 namespace CarRacer.Core.Art
 {
     /// <summary>
-    /// Tag's city's buildings (design doc §7.0, §13), from Kenney's City Kit (Commercial): rows of shops and offices,
-    /// with a tower here and there, their shopfronts to the street. On a block's lot a row runs along each side, each
-    /// taking the corner ahead of it, so the four leave a hidden courtyard in the middle; on a lot beside an alley one
-    /// row faces the street, its back to the alley; and the fronts round the outer street face in. A row's buildings
-    /// stand front to the lot's edge and side by side, any length left over shared out as gaps between them. The
-    /// placement is the same every time, and comes in <see cref="Chunks"/> to bake one mesh each, so a camera in one
-    /// street doesn't draw the far side of the city.
+    /// The buildings of Tag's cities (design doc §7.0, §13), from Kenney's City Kit (Commercial): rows of shops and
+    /// offices, with a tower here and there, their shopfronts to the street. On a block's lot a row runs along each
+    /// side, each taking the corner ahead of it, so the four leave a hidden courtyard in the middle; on a lot beside an
+    /// alley one row faces the street, its back to the alley; and the fronts round the outer street face in. A row's
+    /// buildings stand front to the lot's edge and side by side, any length left over shared out as gaps between them.
+    /// The placement is the same every time, and comes in <see cref="Chunks"/> to bake one mesh each, so a camera in
+    /// one street doesn't draw the far side of the city.
     /// </summary>
     public static class CityScenery
     {
@@ -44,41 +44,55 @@ namespace CarRacer.Core.Art
         /// <summary>The share of buildings that are towers.</summary>
         public const float TowerShare = 0.2f;
 
-        /// <summary>The fronts round the outer street come in chunks this long, one street's pitch.</summary>
-        public const float FrontsChunkLength = CityLayout.StreetPitch;
+        /// <summary>
+        /// The fronts round the outer street come in chunks no longer than this, about a block and a street.
+        /// </summary>
+        public const float FrontsChunkLength = 44f;
 
         /// <summary>
-        /// The buildings, in chunks: one for each lot in <see cref="CityLayout.Buildings"/>, then the fronts a stretch
-        /// at a time. <paramref name="size"/> gives a model's extent before scaling, or zero for one that isn't loaded,
-        /// which is left out.
+        /// <paramref name="city"/>'s buildings, in chunks: one for each lot in <see cref="CityLayout.Buildings"/>, then
+        /// the fronts a stretch at a time. <paramref name="size"/> gives a model's extent before scaling, or zero for
+        /// one that isn't loaded, which is left out.
         /// </summary>
-        public static List<List<PropPlacement>> Chunks(Func<string, Vec3> size)
+        public static List<List<PropPlacement>> Chunks(CityLayout city, Func<string, Vec3> size)
         {
             // A fixed seed, so the placement is the same every time.
             var random = new Random(1);
             var chunks = new List<List<PropPlacement>>();
-            foreach (var lot in CityLayout.Buildings)
+            foreach (var lot in city.Buildings)
             {
                 var chunk = new List<PropPlacement>();
                 chunks.Add(chunk);
-                if (lot.Depth >= 2f * BlockRowDepth)
+                if (Math.Min(lot.Width, lot.Depth) >= 2f * BlockRowDepth)
                 {
                     AddPinwheel(chunk, lot, size, random);
                     continue;
                 }
 
                 // Beside an alley: one row, facing the street rather than the alley.
-                bool south = lot.Middle.Z < CityLayout.Centre.Z;
-                var edge = south ? lot.MinZ : lot.MaxZ;
-                var outward = new Vec3(0f, 0f, south ? -1f : 1f);
-                var west = new Vec3(lot.MinX, 0f, edge);
-                AddRow(chunk, west, new Vec3(lot.MaxX, 0f, edge), outward, lot.Depth, size, random);
+                var (alley, ground) = AlleyBeside(city, lot);
+                if (alley.AlongX)
+                {
+                    bool south = lot.Middle.Z < ground.Middle.Z;
+                    float edge = south ? lot.MinZ : lot.MaxZ;
+                    var outward = new Vec3(0f, 0f, south ? -1f : 1f);
+                    var from = new Vec3(lot.MinX, 0f, edge);
+                    AddRow(chunk, from, new Vec3(lot.MaxX, 0f, edge), outward, lot.Depth, size, random);
+                }
+                else
+                {
+                    bool west = lot.Middle.X < ground.Middle.X;
+                    float edge = west ? lot.MinX : lot.MaxX;
+                    var outward = new Vec3(west ? -1f : 1f, 0f, 0f);
+                    var from = new Vec3(edge, 0f, lot.MinZ);
+                    AddRow(chunk, from, new Vec3(edge, 0f, lot.MaxZ), outward, lot.Width, size, random);
+                }
             }
 
-            foreach (var strip in CityLayout.Fronts)
+            foreach (var strip in city.Fronts)
             {
                 // Facing in, across the outer street, from the strip's side nearest the city.
-                var towards = CityLayout.Centre - strip.Middle;
+                var towards = city.Centre - strip.Middle;
                 bool alongX = strip.Width > strip.Depth;
                 var inward = alongX ? new Vec3(0f, 0f, Math.Sign(towards.Z)) : new Vec3(Math.Sign(towards.X), 0f, 0f);
                 float depth = alongX ? strip.Depth : strip.Width;
@@ -99,6 +113,24 @@ namespace CarRacer.Core.Art
             }
 
             return chunks;
+        }
+
+        /// <summary>
+        /// The alley whose block <paramref name="lot"/> stands in, and the ground it takes: a lot too narrow to build
+        /// round a courtyard is only ever one side of an alley.
+        /// </summary>
+        private static (CityAlley Alley, GroundRect Ground) AlleyBeside(CityLayout city, GroundRect lot)
+        {
+            foreach (var alley in city.Alleys)
+            {
+                if (city.Block(alley.Column, alley.Row).Contains(lot.Middle))
+                {
+                    return (alley, city.Ground(alley));
+                }
+            }
+
+            throw new InvalidOperationException(
+                $"The lot {lot} in {city.Name} is too narrow for a courtyard and beside no alley to face away from.");
         }
 
         /// <summary>

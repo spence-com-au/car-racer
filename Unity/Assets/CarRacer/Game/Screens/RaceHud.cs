@@ -62,7 +62,8 @@ namespace CarRacer.Game.Screens
         private TrackProgress _progress;
         private MiniMap _map;
         private TrackLayout _mapTrack;
-        private readonly MiniMap _cityMap = new MiniMap(CityLayout.Fenced);
+        private CityLayout _mapCity;
+        private MiniMap _cityMap;
         private NetworkedCars _cars;
         private BotCars _bots;
 
@@ -489,7 +490,7 @@ namespace CarRacer.Game.Screens
             }
             else if (race != null && EventCars.InCity(race.Mode, race.Phase))
             {
-                DrawCityMap(paint, mapArea, EventCars.MarkedIt(race));
+                DrawCityMap(paint, mapArea, CityCatalog.Downtown, EventCars.MarkedIt(race));
             }
 
             DrawDriftMeter(paint, car, width);
@@ -576,21 +577,32 @@ namespace CarRacer.Game.Screens
         }
 
         /// <summary>
-        /// Tag's city from above (design doc §7.0): its streets and alleys round the dark lots, the fountain, a dot for
-        /// every car as on a track's map, and a ring round <paramref name="it"/>'s, so everyone can find It.
+        /// <paramref name="city"/> from above (design doc §7.0): its streets and alleys round the dark lots, the
+        /// fountains, a dot for every car as on a track's map, and a ring round <paramref name="it"/>'s, so everyone
+        /// can find It.
         /// </summary>
-        private void DrawCityMap(Painter2D paint, Rect area, byte it)
+        private void DrawCityMap(Painter2D paint, Rect area, CityLayout city, byte it)
         {
+            if (_mapCity != city)
+            {
+                _mapCity = city;
+                _cityMap = new MiniMap(city.Fenced);
+            }
+
             Box(paint, area, MapBackgroundColour);
-            Box(paint, OnMap(area, CityLayout.Fenced), StreetColour);
-            foreach (var lot in CityLayout.Buildings)
+            Box(paint, OnMap(area, city.Fenced), StreetColour);
+            foreach (var lot in city.Buildings)
             {
                 Box(paint, OnMap(area, lot), LotColour);
             }
 
             float r = CityLayout.FountainRadius;
-            var fountain = OnMap(area, new GroundRect(-r, r, -r, r).Moved(CityLayout.Centre));
-            Disc(paint, fountain.center, fountain.width / 2f, FountainColour);
+            foreach (var middle in city.Fountains)
+            {
+                var fountain = OnMap(area, new GroundRect(-r, r, -r, r).Moved(middle));
+                Disc(paint, fountain.center, fountain.width / 2f, FountainColour);
+            }
+
             DrawMiniMap(paint, area, _cityMap);
             if (_cars != null && _cars.TryGetCarPosition(it, out var itPosition))
             {

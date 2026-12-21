@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using CarRacer.Core.Bots;
 using CarRacer.Core.Numerics;
 
 namespace CarRacer.Core.Arena
@@ -58,22 +60,33 @@ namespace CarRacer.Core.Arena
         }
     }
 
-    /// <summary>
-    /// Tag's city (design doc §7.0), generated rather than placed by hand (§13): a grid of 3×3 blocks with streets
-    /// between and round them, the middle block a plaza with a fountain. An alley runs through each block either side
-    /// of it, on the fountain's line. A pavement, kerbed and flush with the street, rings every block, and buildings
-    /// stand on the rest of it; the plaza is paved all over. A fence keeps cars to the outer street, and a row of
-    /// building fronts lines it from outside. Columns run west to east along X and rows south to north along Z, both
-    /// from 0.
-    /// </summary>
-    public static class CityLayout
+    /// <summary>An alley through a block's middle, from the street on one side to the street on the other.</summary>
+    public readonly struct CityAlley
     {
-        /// <summary>The fountain's spot in the middle of the city, south of the track scene.</summary>
-        public static readonly Vec3 Centre = new Vec3(350f, 0f, -380f);
+        public readonly int Column;
+        public readonly int Row;
 
-        public const int BlocksAcross = 3;
-        public const int StreetsAcross = BlocksAcross + 1;
-        public const float BlockSize = 30f;
+        /// <summary>Whether it runs along X, west to east, rather than along Z, south to north.</summary>
+        public readonly bool AlongX;
+
+        public CityAlley(int column, int row, bool alongX)
+        {
+            Column = column;
+            Row = row;
+            AlongX = alongX;
+        }
+    }
+
+    /// <summary>
+    /// One of Tag's cities (design doc §7.0), generated rather than placed by hand (§13): a grid of blocks with streets
+    /// between and round them. Some blocks are plazas with a fountain in the middle, and an alley runs through the
+    /// middle of some others, along X or along Z. A pavement, kerbed and flush with the street, rings every block, and
+    /// buildings stand on the rest of it; a plaza is paved all over. A fence keeps cars to the outer street, and a row
+    /// of building fronts lines it from outside. Columns run west to east along X and rows south to north along Z,
+    /// both from 0; the streets are numbered the same way, the first on the west or south side of block 0.
+    /// </summary>
+    public sealed class CityLayout
+    {
         public const float StreetWidth = 14f;
         public const float AlleyWidth = 6f;
         public const float FountainRadius = 4f;
@@ -87,146 +100,279 @@ namespace CarRacer.Core.Arena
         /// <summary>The depth of the row of building fronts outside the outer street's pavement.</summary>
         public const float FrontsDepth = 12f;
 
-        /// <summary>From one street's centre line to the next.</summary>
-        public const float StreetPitch = BlockSize + StreetWidth;
-
-        /// <summary>The fence's distance from the centre along X and Z: the outer street's outside edge.</summary>
-        public const float FenceReach = (BlocksAcross * BlockSize + StreetsAcross * StreetWidth) / 2f;
-
-        /// <summary>How far the city's ground reaches from the centre along X and Z, a little past the fronts.</summary>
-        public const float GroundReach = FenceReach + PavementWidth + FrontsDepth + 2f;
-
-        /// <summary>The plaza's column and row.</summary>
-        public const int PlazaBlock = BlocksAcross / 2;
-
-        /// <summary>How wide a way past the fountain, across a corner of the plaza, is clear to drive.</summary>
+        /// <summary>How wide a way past a fountain, across a corner of its plaza, is clear to drive.</summary>
         public const float PlazaPathWidth = 10f;
 
-        /// <summary>It starts this far south of the fountain's middle, facing the street.</summary>
+        /// <summary>It starts this far south of the first plaza's fountain, facing the street.</summary>
         public const float ItStartDistance = FountainRadius + 5f;
 
-        /// <summary>Where buildings stand: every block but the plaza, inside its pavement and either side of any alley.</summary>
-        public static readonly IReadOnlyList<GroundRect> Buildings = BuildingFootprints();
+        private readonly int[,] _alongXMiddles;
+        private readonly int[,] _alongZMiddles;
 
-        /// <summary>The row of building fronts outside the outer street's pavement, as one strip along each side.</summary>
-        public static readonly IReadOnlyList<GroundRect> Fronts = FrontStrips();
+        /// <summary>The order the runners take <see cref="EdgeJunctions"/> in, by their place in it.</summary>
+        private readonly List<int> _runnerSpots;
 
         /// <summary>
-        /// The map bots drive by: a node at every <see cref="Junction"/>, at the middle of each street beside the plaza
-        /// and where each alley meets a street; and the <see cref="Roads"/> between them: the streets, the alleys and a
-        /// way across each of the plaza's corners, round the fountain.
+        /// A city of <paramref name="columns"/> by <paramref name="rows"/> blocks, each <paramref name="blockWidth"/>
+        /// along X and <paramref name="blockDepth"/> along Z, round <paramref name="centre"/>. A block is a plaza or
+        /// has an alley through it, not both, and there is at least one plaza for It to start in.
         /// </summary>
-        public static readonly IReadOnlyList<Vec3> Nodes;
-
-        public static readonly IReadOnlyList<CityRoad> Roads;
-
-        /// <summary>The junctions round the city's edge in clockwise order from the south-west corner.</summary>
-        public static readonly IReadOnlyList<int> EdgeJunctions = EdgeRing();
-
-        static CityLayout()
+        /// <exception cref="ArgumentException">A plaza or alley is off the grid or shares its block.</exception>
+        public CityLayout(
+            string name,
+            Vec3 centre,
+            int columns,
+            int rows,
+            float blockWidth,
+            float blockDepth,
+            IReadOnlyList<(int Column, int Row)> plazas,
+            IReadOnlyList<CityAlley> alleys)
         {
-            var nodes = new List<Vec3>();
-            for (int row = 0; row < StreetsAcross; row++)
+            Name = name;
+            Centre = centre;
+            Columns = columns;
+            Rows = rows;
+            BlockWidth = blockWidth;
+            BlockDepth = blockDepth;
+            Plazas = plazas;
+            Alleys = alleys;
+            CheckBlocks();
+            Fenced = new GroundRect(
+                StreetLineX(0) - StreetWidth / 2f,
+                StreetLineX(columns) + StreetWidth / 2f,
+                StreetLineZ(0) - StreetWidth / 2f,
+                StreetLineZ(rows) + StreetWidth / 2f).Moved(centre);
+
+            var fountains = new List<Vec3>();
+            foreach (var (column, row) in plazas)
             {
-                for (int column = 0; column < StreetsAcross; column++)
+                fountains.Add(Block(column, row).Middle);
+            }
+
+            Fountains = fountains;
+            Buildings = BuildingFootprints();
+            Fronts = FrontStrips();
+
+            var nodes = new List<Vec3>();
+            for (int row = 0; row <= rows; row++)
+            {
+                for (int column = 0; column <= columns; column++)
                 {
-                    nodes.Add(At(StreetLine(column), StreetLine(row)));
+                    nodes.Add(At(StreetLineX(column), StreetLineZ(row)));
                 }
             }
 
-            // The middle of each street along Z beside the middle row of blocks: where an alley meets it, or the
-            // middle of a side of the plaza; and the middles of the plaza's other two sides.
-            var middles = new int[StreetsAcross];
-            for (int column = 0; column < StreetsAcross; column++)
+            // A node halfway along each stretch of street that an alley meets or that runs along a plaza: first those
+            // along Z, then those along X.
+            _alongZMiddles = new int[columns + 1, rows];
+            for (int row = 0; row < rows; row++)
             {
-                middles[column] = nodes.Count;
-                nodes.Add(At(StreetLine(column), 0f));
+                for (int column = 0; column <= columns; column++)
+                {
+                    bool met = MeetsStreet(column - 1, row, alongX: true) || MeetsStreet(column, row, alongX: true);
+                    _alongZMiddles[column, row] = met ? nodes.Count : -1;
+                    if (met)
+                    {
+                        nodes.Add(At(StreetLineX(column), (StreetLineZ(row) + StreetLineZ(row + 1)) / 2f));
+                    }
+                }
             }
 
-            int plazaSouth = nodes.Count;
-            nodes.Add(At(0f, StreetLine(PlazaBlock)));
-            int plazaNorth = nodes.Count;
-            nodes.Add(At(0f, StreetLine(PlazaBlock + 1)));
+            _alongXMiddles = new int[columns, rows + 1];
+            for (int row = 0; row <= rows; row++)
+            {
+                for (int column = 0; column < columns; column++)
+                {
+                    bool met = MeetsStreet(column, row - 1, alongX: false) || MeetsStreet(column, row, alongX: false);
+                    _alongXMiddles[column, row] = met ? nodes.Count : -1;
+                    if (met)
+                    {
+                        nodes.Add(At((StreetLineX(column) + StreetLineX(column + 1)) / 2f, StreetLineZ(row)));
+                    }
+                }
+            }
 
             var roads = new List<CityRoad>();
-            for (int row = 0; row < StreetsAcross; row++)
+            for (int row = 0; row <= rows; row++)
             {
-                for (int column = 0; column < BlocksAcross; column++)
+                for (int column = 0; column < columns; column++)
                 {
-                    int via = -1;
-                    if (column == PlazaBlock)
-                    {
-                        via = row == PlazaBlock ? plazaSouth : row == PlazaBlock + 1 ? plazaNorth : -1;
-                    }
-
-                    AddStreet(roads, Junction(column, row), Junction(column + 1, row), via);
+                    AddStreet(roads, Junction(column, row), Junction(column + 1, row), _alongXMiddles[column, row]);
                 }
             }
 
-            for (int column = 0; column < StreetsAcross; column++)
+            for (int column = 0; column <= columns; column++)
             {
-                for (int row = 0; row < BlocksAcross; row++)
+                for (int row = 0; row < rows; row++)
                 {
-                    AddStreet(roads, Junction(column, row), Junction(column, row + 1), row == PlazaBlock ? middles[column] : -1);
+                    AddStreet(roads, Junction(column, row), Junction(column, row + 1), _alongZMiddles[column, row]);
                 }
             }
 
-            for (int column = 0; column < BlocksAcross; column++)
+            foreach (var alley in alleys)
             {
-                if (HasAlley(column, PlazaBlock))
-                {
-                    roads.Add(new CityRoad(middles[column], middles[column + 1], AlleyWidth));
-                }
+                var (from, to) = alley.AlongX
+                    ? (_alongZMiddles[alley.Column, alley.Row], _alongZMiddles[alley.Column + 1, alley.Row])
+                    : (_alongXMiddles[alley.Column, alley.Row], _alongXMiddles[alley.Column, alley.Row + 1]);
+                roads.Add(new CityRoad(from, to, AlleyWidth));
             }
 
-            int plazaWest = middles[PlazaBlock];
-            int plazaEast = middles[PlazaBlock + 1];
-            roads.Add(new CityRoad(plazaWest, plazaSouth, PlazaPathWidth));
-            roads.Add(new CityRoad(plazaSouth, plazaEast, PlazaPathWidth));
-            roads.Add(new CityRoad(plazaEast, plazaNorth, PlazaPathWidth));
-            roads.Add(new CityRoad(plazaNorth, plazaWest, PlazaPathWidth));
+            foreach (var (column, row) in plazas)
+            {
+                int west = _alongZMiddles[column, row];
+                int east = _alongZMiddles[column + 1, row];
+                int south = _alongXMiddles[column, row];
+                int north = _alongXMiddles[column, row + 1];
+                roads.Add(new CityRoad(west, south, PlazaPathWidth));
+                roads.Add(new CityRoad(south, east, PlazaPathWidth));
+                roads.Add(new CityRoad(east, north, PlazaPathWidth));
+                roads.Add(new CityRoad(north, west, PlazaPathWidth));
+            }
 
             Nodes = nodes;
             Roads = roads;
+            EdgeJunctions = EdgeRing();
+            _runnerSpots = RunnerSpots();
+            Routes = new CityRoutes(this);
         }
 
-        /// <summary>The fenced square cars drive in.</summary>
-        public static GroundRect Fenced => new GroundRect(-FenceReach, FenceReach, -FenceReach, FenceReach).Moved(Centre);
+        /// <summary>What the lobby calls it.</summary>
+        public string Name { get; }
+
+        /// <summary>The middle of the city.</summary>
+        public Vec3 Centre { get; }
+
+        /// <summary>How many blocks there are along X.</summary>
+        public int Columns { get; }
+
+        /// <summary>How many blocks there are along Z.</summary>
+        public int Rows { get; }
+
+        /// <summary>A block's size along X, from kerb to kerb.</summary>
+        public float BlockWidth { get; }
+
+        /// <summary>A block's size along Z, from kerb to kerb.</summary>
+        public float BlockDepth { get; }
+
+        /// <summary>The blocks that are plazas, the first where It starts.</summary>
+        public IReadOnlyList<(int Column, int Row)> Plazas { get; }
+
+        public IReadOnlyList<CityAlley> Alleys { get; }
+
+        /// <summary>Where each plaza's fountain stands, in the same order: in its middle.</summary>
+        public IReadOnlyList<Vec3> Fountains { get; }
+
+        /// <summary>The fenced rectangle cars drive in.</summary>
+        public GroundRect Fenced { get; }
+
+        /// <summary>How far the city's ground reaches from the centre along X and Z, a little past the fronts.</summary>
+        public float GroundReach =>
+            Math.Max(Fenced.Width, Fenced.Depth) / 2f + PavementWidth + FrontsDepth + 2f;
 
         /// <summary>
-        /// The centre line of street <paramref name="index"/>, from 0 to <see cref="StreetsAcross"/> - 1 west to east
-        /// (along Z) or south to north (along X), as an offset from <see cref="Centre"/>.
+        /// Where buildings stand: every block but the plazas, inside its pavement and either side of any alley.
         /// </summary>
-        public static float StreetLine(int index) => (index - BlocksAcross / 2f) * StreetPitch;
+        public IReadOnlyList<GroundRect> Buildings { get; }
+
+        /// <summary>The row of building fronts outside the outer street's pavement, as one strip along each side.</summary>
+        public IReadOnlyList<GroundRect> Fronts { get; }
+
+        /// <summary>
+        /// The map bots drive by: a node at every <see cref="Junction"/>, halfway along each stretch of street that an
+        /// alley meets or that runs along a plaza; and the <see cref="Roads"/> between them: the streets, the alleys
+        /// and a way across each corner of a plaza, round its fountain.
+        /// </summary>
+        public IReadOnlyList<Vec3> Nodes { get; }
+
+        public IReadOnlyList<CityRoad> Roads { get; }
+
+        /// <summary>The junctions round the city's edge in clockwise order from the south-west corner.</summary>
+        public IReadOnlyList<int> EdgeJunctions { get; }
+
+        /// <summary>The shortest ways round the city by road, for its bots.</summary>
+        public CityRoutes Routes { get; }
+
+        /// <summary>
+        /// The centre line of the street along Z numbered <paramref name="column"/>, as an offset along X from
+        /// <see cref="Centre"/>.
+        /// </summary>
+        public float StreetLineX(int column) => (column - Columns / 2f) * (BlockWidth + StreetWidth);
+
+        /// <summary>
+        /// The centre line of the street along X numbered <paramref name="row"/>, as an offset along Z from
+        /// <see cref="Centre"/>.
+        /// </summary>
+        public float StreetLineZ(int row) => (row - Rows / 2f) * (BlockDepth + StreetWidth);
 
         /// <summary>The node of the junction of street <paramref name="column"/> along Z and street <paramref name="row"/> along X.</summary>
-        public static int Junction(int column, int row) => row * StreetsAcross + column;
+        public int Junction(int column, int row) => row * (Columns + 1) + column;
 
         /// <summary>A block from kerb to kerb.</summary>
-        public static GroundRect Block(int column, int row) => new GroundRect(
-            StreetLine(column) + StreetWidth / 2f,
-            StreetLine(column + 1) - StreetWidth / 2f,
-            StreetLine(row) + StreetWidth / 2f,
-            StreetLine(row + 1) - StreetWidth / 2f).Moved(Centre);
+        public GroundRect Block(int column, int row) => new GroundRect(
+            StreetLineX(column) + StreetWidth / 2f,
+            StreetLineX(column + 1) - StreetWidth / 2f,
+            StreetLineZ(row) + StreetWidth / 2f,
+            StreetLineZ(row + 1) - StreetWidth / 2f).Moved(Centre);
 
-        public static bool IsPlaza(int column, int row) => column == PlazaBlock && row == PlazaBlock;
-
-        /// <summary>Whether an alley runs west to east through the block, on the fountain's line: either side of the plaza.</summary>
-        public static bool HasAlley(int column, int row) => row == PlazaBlock && column != PlazaBlock;
-
-        /// <summary>The alley through the block in <paramref name="column"/> of the middle row, from street to street.</summary>
-        public static GroundRect Alley(int column)
+        public bool IsPlaza(int column, int row)
         {
-            var block = Block(column, PlazaBlock);
-            return new GroundRect(block.MinX, block.MaxX, Centre.Z - AlleyWidth / 2f, Centre.Z + AlleyWidth / 2f);
+            foreach (var plaza in Plazas)
+            {
+                if (plaza.Column == column && plaza.Row == row)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
-        /// <summary>Whether a car can be at <paramref name="point"/>: inside the fence, clear of the buildings and the fountain.</summary>
-        public static bool IsOpen(Vec3 point)
+        /// <summary>The alley through the block, if it has one.</summary>
+        public bool TryGetAlley(int column, int row, out CityAlley alley)
         {
-            if (!Fenced.Contains(point) || Vec3.WithinFlat(point, Centre, FountainRadius))
+            foreach (var each in Alleys)
+            {
+                if (each.Column == column && each.Row == row)
+                {
+                    alley = each;
+                    return true;
+                }
+            }
+
+            alley = default;
+            return false;
+        }
+
+        /// <summary>
+        /// The ground <paramref name="alley"/> takes, through its block's middle from street to street.
+        /// </summary>
+        public GroundRect Ground(CityAlley alley)
+        {
+            var block = Block(alley.Column, alley.Row);
+            var middle = block.Middle;
+            float half = AlleyWidth / 2f;
+            return alley.AlongX
+                ? new GroundRect(block.MinX, block.MaxX, middle.Z - half, middle.Z + half)
+                : new GroundRect(middle.X - half, middle.X + half, block.MinZ, block.MaxZ);
+        }
+
+        /// <summary>
+        /// Whether a car can be at <paramref name="point"/>: inside the fence, clear of the buildings and the
+        /// fountains.
+        /// </summary>
+        public bool IsOpen(Vec3 point)
+        {
+            if (!Fenced.Contains(point))
             {
                 return false;
+            }
+
+            foreach (var fountain in Fountains)
+            {
+                if (Vec3.WithinFlat(point, fountain, FountainRadius))
+                {
+                    return false;
+                }
             }
 
             foreach (var building in Buildings)
@@ -242,26 +388,63 @@ namespace CarRacer.Core.Arena
 
         /// <summary>
         /// The starting spot of the car on grid slot <paramref name="slot"/>. Slot 0 is It's, as It starts on pole: in
-        /// the plaza south of the fountain, facing the street. The runners start at <see cref="EdgeJunctions"/>, the
-        /// corners first and then spread round between them, each facing clockwise along the outer street.
+        /// the first plaza south of its fountain, facing the street. The runners start at <see cref="EdgeJunctions"/>,
+        /// the corners first and then spread round between them, each facing clockwise along the outer street.
         /// </summary>
-        public static ArenaSlot StartSlot(int slot)
+        public ArenaSlot StartSlot(int slot)
         {
             if (slot <= 0)
             {
-                return new ArenaSlot { Position = Centre - Vec3.Forward * ItStartDistance, Forward = -Vec3.Forward };
+                return new ArenaSlot
+                {
+                    Position = Fountains[0] - Vec3.Forward * ItStartDistance,
+                    Forward = -Vec3.Forward,
+                };
             }
 
-            int side = StreetsAcross - 1;
-            int runner = (slot - 1) % EdgeJunctions.Count;
-            int[] corners = { 0, 2 * side, side, 3 * side };
-            int index = (corners[runner % 4] + runner / 4) % EdgeJunctions.Count;
+            int index = _runnerSpots[(slot - 1) % _runnerSpots.Count];
             var here = Nodes[EdgeJunctions[index]];
             var next = Nodes[EdgeJunctions[(index + 1) % EdgeJunctions.Count]];
             return new ArenaSlot { Position = here, Forward = (next - here).Normalized };
         }
 
-        private static Vec3 At(float x, float z) => Centre + new Vec3(x, 0f, z);
+        private Vec3 At(float x, float z) => Centre + new Vec3(x, 0f, z);
+
+        private void CheckBlocks()
+        {
+            if (Plazas.Count == 0)
+            {
+                throw new ArgumentException($"{Name} has no plaza for It to start in.");
+            }
+
+            var taken = new HashSet<(int, int)>();
+            var blocks = new List<(int Column, int Row)>(Plazas);
+            foreach (var alley in Alleys)
+            {
+                blocks.Add((alley.Column, alley.Row));
+            }
+
+            foreach (var (column, row) in blocks)
+            {
+                if (column < 0 || column >= Columns || row < 0 || row >= Rows)
+                {
+                    throw new ArgumentException($"Block ({column}, {row}) is off {Name}'s {Columns}×{Rows} grid.");
+                }
+
+                if (!taken.Add((column, row)))
+                {
+                    throw new ArgumentException($"Block ({column}, {row}) of {Name} is both a plaza and an alley's.");
+                }
+            }
+        }
+
+        /// <summary>
+        /// Whether block <paramref name="column"/>, <paramref name="row"/> opens onto the streets either side of it
+        /// along <paramref name="alongX"/>: it is a plaza, or an alley runs through it that way. A block off the grid
+        /// opens onto none.
+        /// </summary>
+        private bool MeetsStreet(int column, int row, bool alongX) =>
+            IsPlaza(column, row) || (TryGetAlley(column, row, out var alley) && alley.AlongX == alongX);
 
         /// <summary>A street from node <paramref name="from"/> to <paramref name="to"/>, through node <paramref name="via"/> if it is one.</summary>
         private static void AddStreet(List<CityRoad> roads, int from, int to, int via)
@@ -276,12 +459,12 @@ namespace CarRacer.Core.Arena
             roads.Add(new CityRoad(via, to, StreetWidth));
         }
 
-        private static List<GroundRect> BuildingFootprints()
+        private List<GroundRect> BuildingFootprints()
         {
             var footprints = new List<GroundRect>();
-            for (int row = 0; row < BlocksAcross; row++)
+            for (int row = 0; row < Rows; row++)
             {
-                for (int column = 0; column < BlocksAcross; column++)
+                for (int column = 0; column < Columns; column++)
                 {
                     if (IsPlaza(column, row))
                     {
@@ -289,54 +472,83 @@ namespace CarRacer.Core.Arena
                     }
 
                     var lot = Block(column, row).Inset(PavementWidth);
-                    if (!HasAlley(column, row))
+                    if (!TryGetAlley(column, row, out var alley))
                     {
                         footprints.Add(lot);
                         continue;
                     }
 
-                    var alley = Alley(column);
-                    footprints.Add(new GroundRect(lot.MinX, lot.MaxX, lot.MinZ, alley.MinZ));
-                    footprints.Add(new GroundRect(lot.MinX, lot.MaxX, alley.MaxZ, lot.MaxZ));
+                    var ground = Ground(alley);
+                    if (alley.AlongX)
+                    {
+                        footprints.Add(new GroundRect(lot.MinX, lot.MaxX, lot.MinZ, ground.MinZ));
+                        footprints.Add(new GroundRect(lot.MinX, lot.MaxX, ground.MaxZ, lot.MaxZ));
+                    }
+                    else
+                    {
+                        footprints.Add(new GroundRect(lot.MinX, ground.MinX, lot.MinZ, lot.MaxZ));
+                        footprints.Add(new GroundRect(ground.MaxX, lot.MaxX, lot.MinZ, lot.MaxZ));
+                    }
                 }
             }
 
             return footprints;
         }
 
-        private static List<GroundRect> FrontStrips()
+        private List<GroundRect> FrontStrips()
         {
-            float inner = FenceReach + PavementWidth;
-            float outer = inner + FrontsDepth;
+            var inner = Fenced.Inset(-PavementWidth);
+            var outer = inner.Inset(-FrontsDepth);
             return new List<GroundRect>
             {
-                new GroundRect(-outer, outer, -outer, -inner).Moved(Centre),
-                new GroundRect(-outer, outer, inner, outer).Moved(Centre),
-                new GroundRect(-outer, -inner, -inner, inner).Moved(Centre),
-                new GroundRect(inner, outer, -inner, inner).Moved(Centre),
+                new GroundRect(outer.MinX, outer.MaxX, outer.MinZ, inner.MinZ),
+                new GroundRect(outer.MinX, outer.MaxX, inner.MaxZ, outer.MaxZ),
+                new GroundRect(outer.MinX, inner.MinX, inner.MinZ, inner.MaxZ),
+                new GroundRect(inner.MaxX, outer.MaxX, inner.MinZ, inner.MaxZ),
             };
         }
 
-        private static List<int> EdgeRing()
+        /// <summary>
+        /// The corners round <see cref="EdgeJunctions"/>, the south-west and north-east first, then the junctions one
+        /// clockwise of each, two of each and so on until each side is taken.
+        /// </summary>
+        private List<int> RunnerSpots()
         {
-            int last = StreetsAcross - 1;
+            var corners = new[] { (0, Rows), (Rows + Columns, Rows), (Rows, Columns), (2 * Rows + Columns, Columns) };
+            var spots = new List<int>();
+            for (int along = 0; spots.Count < EdgeJunctions.Count; along++)
+            {
+                foreach (var (corner, side) in corners)
+                {
+                    if (along < side)
+                    {
+                        spots.Add(corner + along);
+                    }
+                }
+            }
+
+            return spots;
+        }
+
+        private List<int> EdgeRing()
+        {
             var ring = new List<int>();
-            for (int row = 0; row < last; row++)
+            for (int row = 0; row < Rows; row++)
             {
                 ring.Add(Junction(0, row));
             }
 
-            for (int column = 0; column < last; column++)
+            for (int column = 0; column < Columns; column++)
             {
-                ring.Add(Junction(column, last));
+                ring.Add(Junction(column, Rows));
             }
 
-            for (int row = last; row > 0; row--)
+            for (int row = Rows; row > 0; row--)
             {
-                ring.Add(Junction(last, row));
+                ring.Add(Junction(Columns, row));
             }
 
-            for (int column = last; column > 0; column--)
+            for (int column = Columns; column > 0; column--)
             {
                 ring.Add(Junction(column, 0));
             }

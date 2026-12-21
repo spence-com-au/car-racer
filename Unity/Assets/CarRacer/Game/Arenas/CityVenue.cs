@@ -10,10 +10,10 @@ using UnityEngine.Rendering;
 namespace CarRacer.Game.Arenas
 {
     /// <summary>
-    /// Tag's city (design doc §7.0), built from code beside the arenas: its flat ground
-    /// (<see cref="CityMeshBuilder"/>), a barrier round the outer street as round a track, the plaza's fountain and
+    /// One of Tag's cities (design doc §7.0), built from code beside the arenas: its flat ground
+    /// (<see cref="CityMeshBuilder"/>), a barrier round the outer street as round a track, the plazas' fountains and
     /// Kenney City Kit buildings (<see cref="CityScenery"/>) baked a block, or a stretch of fronts, to a mesh. Cars
-    /// collide with the ground, the barrier, the fountain and each block's lot as a whole, so a gap between two
+    /// collide with the ground, the barrier, the fountains and each block's lot as a whole, so a gap between two
     /// buildings is no way in. It is drawn only while <see cref="Show"/> says so; its colliders stay, as another
     /// track's do. Unity doesn't free meshes and materials made in code with their objects, so it destroys its own.
     /// </summary>
@@ -42,16 +42,18 @@ namespace CarRacer.Game.Arenas
         private static Texture2D _texture;
 
         private readonly List<Object> _owned = new List<Object>();
+        private CityLayout _layout;
         private Renderer[] _renderers;
 
-        /// <summary>Builds the city under <paramref name="parent"/>, hidden.</summary>
-        public static CityVenue Build(Transform parent)
+        /// <summary>Builds <paramref name="layout"/> under <paramref name="parent"/>, hidden.</summary>
+        public static CityVenue Build(Transform parent, CityLayout layout)
         {
             var city = new GameObject("City").AddComponent<CityVenue>();
+            city._layout = layout;
             city.transform.SetParent(parent, false);
             city.BuildGround();
             city.BuildBarrier();
-            city.BuildFountain();
+            city.BuildFountains();
             city.BuildBuildings();
             city.BuildLots();
             city._renderers = city.GetComponentsInChildren<Renderer>();
@@ -70,7 +72,7 @@ namespace CarRacer.Game.Arenas
 
         private void BuildGround()
         {
-            var ground = CityMeshBuilder.Build();
+            var ground = CityMeshBuilder.Build(_layout);
             Surface("City streets", ground.Asphalt, Own(Surfaces.StreetAsphalt()), solid: true);
             Surface("City pavements", ground.Paving, Own(Surfaces.Paving()), solid: true);
             Surface("City kerbs", ground.Kerbs, SimpleMaterials.Get(KerbColour), solid: true);
@@ -85,14 +87,18 @@ namespace CarRacer.Game.Arenas
         /// </summary>
         private void BuildBarrier()
         {
-            float length = 2f * (CityLayout.FenceReach + BarrierThickness);
-            var barrier = Own(new Material(Surfaces.Wall(TrackSetting.Earth)));
-            barrier.mainTextureScale = new Vector2(length / RoadMeshBuilder.WallTileMetres, 1f);
-            var centre = CityLayout.Centre.ToUnity();
+            var fenced = _layout.Fenced;
+            var centre = _layout.Centre.ToUnity();
             for (int side = 0; side < 4; side++)
             {
+                // The north and south sides run along X, the east and west along Z.
+                bool alongX = side % 2 == 0;
+                float length = (alongX ? fenced.Width : fenced.Depth) + 2f * BarrierThickness;
+                float reach = (alongX ? fenced.Depth : fenced.Width) / 2f;
+                var barrier = Own(new Material(Surfaces.Wall(TrackSetting.Earth)));
+                barrier.mainTextureScale = new Vector2(length / RoadMeshBuilder.WallTileMetres, 1f);
                 var rotation = Quaternion.Euler(0f, 90f * side, 0f);
-                var offset = new Vector3(0f, BarrierHeight / 2f, CityLayout.FenceReach + BarrierThickness / 2f);
+                var offset = new Vector3(0f, BarrierHeight / 2f, reach + BarrierThickness / 2f);
                 var part = GameObject.CreatePrimitive(PrimitiveType.Cube);
                 part.name = $"City barrier {side}";
                 part.transform.SetParent(transform, false);
@@ -106,29 +112,32 @@ namespace CarRacer.Game.Arenas
         }
 
         /// <summary>
-        /// The plaza's fountain: a stone basin brimming with water round a column with a bowl on top. Cars hit it as a
+        /// Each plaza's fountain: a stone basin brimming with water round a column with a bowl on top. Cars hit it as a
         /// drum <see cref="RoadMeshBuilder.FenceHeight"/> higher than the basin.
         /// </summary>
-        private void BuildFountain()
+        private void BuildFountains()
         {
-            var centre = CityLayout.Centre.ToUnity();
             float radius = CityLayout.FountainRadius;
             var stone = SimpleMaterials.Get(StoneColour);
-            Drum("Fountain basin", centre, radius, 0f, BasinHeight, stone);
             var water = SimpleMaterials.Get(WaterColour);
-            Drum("Fountain water", centre, radius - RimWidth, BasinHeight, WaterDepth, water);
-            Drum("Fountain column", centre, 0.45f, BasinHeight, 1.8f, stone);
-            Drum("Fountain bowl", centre, 1.5f, BasinHeight + 1.4f, 0.3f, stone);
+            foreach (var middle in _layout.Fountains)
+            {
+                var centre = middle.ToUnity();
+                Drum("Fountain basin", centre, radius, 0f, BasinHeight, stone);
+                Drum("Fountain water", centre, radius - RimWidth, BasinHeight, WaterDepth, water);
+                Drum("Fountain column", centre, 0.45f, BasinHeight, 1.8f, stone);
+                Drum("Fountain bowl", centre, 1.5f, BasinHeight + 1.4f, 0.3f, stone);
 
-            var wall = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            wall.name = "Fountain wall";
-            DestroyImmediate(wall.GetComponent<Collider>());
-            DestroyImmediate(wall.GetComponent<Renderer>());
-            wall.transform.SetParent(transform, false);
-            float height = BasinHeight + RoadMeshBuilder.FenceHeight;
-            wall.transform.position = centre + Vector3.up * (height / 2f);
-            wall.transform.localScale = new Vector3(2f * radius, height / 2f, 2f * radius);
-            wall.AddComponent<MeshCollider>().sharedMesh = wall.GetComponent<MeshFilter>().sharedMesh;
+                var wall = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                wall.name = "Fountain wall";
+                DestroyImmediate(wall.GetComponent<Collider>());
+                DestroyImmediate(wall.GetComponent<Renderer>());
+                wall.transform.SetParent(transform, false);
+                float height = BasinHeight + RoadMeshBuilder.FenceHeight;
+                wall.transform.position = centre + Vector3.up * (height / 2f);
+                wall.transform.localScale = new Vector3(2f * radius, height / 2f, 2f * radius);
+                wall.AddComponent<MeshCollider>().sharedMesh = wall.GetComponent<MeshFilter>().sharedMesh;
+            }
         }
 
         /// <summary>The buildings, a mesh to each of <see cref="CityScenery.Chunks"/>, if the kit loads.</summary>
@@ -140,7 +149,8 @@ namespace CarRacer.Game.Arenas
             }
 
             var material = Own(SimpleMaterials.Textured(_texture));
-            var chunks = CityScenery.Chunks(model => _models.TryGetValue(model, out var m) ? m.Max - m.Min : Vec3.Zero);
+            var chunks = CityScenery.Chunks(
+                _layout, model => _models.TryGetValue(model, out var m) ? m.Max - m.Min : Vec3.Zero);
             for (int i = 0; i < chunks.Count; i++)
             {
                 foreach (var (_, data) in SceneryMesh.Build(chunks[i], _models, NoColours))
@@ -153,7 +163,7 @@ namespace CarRacer.Game.Arenas
         /// <summary>Each block's lot as one solid, so cars keep to the streets whatever is drawn on it.</summary>
         private void BuildLots()
         {
-            foreach (var lot in CityLayout.Buildings)
+            foreach (var lot in _layout.Buildings)
             {
                 var box = new GameObject("City lot").AddComponent<BoxCollider>();
                 box.transform.SetParent(transform, false);

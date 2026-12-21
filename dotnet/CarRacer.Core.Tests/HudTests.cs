@@ -152,7 +152,7 @@ namespace CarRacer.Core.Tests
         [Fact]
         public void TheCitysMapFitsItsFenceInsideTheMargins()
         {
-            var fenced = CityLayout.Fenced;
+            var fenced = CityCatalog.Downtown.Fenced;
             var map = new MiniMap(fenced);
             Assert.Empty(map.Outline);
             Vec2 southWest = map.ToMap(new Vec3(fenced.MinX, 0f, fenced.MinZ));
