@@ -115,6 +115,20 @@ namespace CarRacer.Core.Art
         }
 
         /// <summary>
+        /// The ground a placed building stands on, turned as it is, with <paramref name="size"/> its model's extent
+        /// before scaling: buildings are only ever turned square to the streets.
+        /// </summary>
+        public static GroundRect Footprint(PropPlacement building, Vec3 size)
+        {
+            var scaled = size * building.Scale;
+            bool turned = MathF.Abs(MathF.Sin(building.Yaw)) > 0.5f;
+            float halfX = (turned ? scaled.Z : scaled.X) / 2f;
+            float halfZ = (turned ? scaled.X : scaled.Z) / 2f;
+            var at = building.Position;
+            return new GroundRect(at.X - halfX, at.X + halfX, at.Z - halfZ, at.Z + halfZ);
+        }
+
+        /// <summary>
         /// The alley whose block <paramref name="lot"/> stands in, and the ground it takes: a lot too narrow to build
         /// round a courtyard is only ever one side of an alley.
         /// </summary>
