@@ -373,6 +373,18 @@ namespace CarRacer.Tests
                     Assert.AreEqual(1f, bots.CarOf(player.PlayerId).SpeedEdge, "a runner is not");
                 }
             }
+
+            // A car that gets past the barrier, the host's own or a bot's, is put back on the street.
+            var fenced = oldTown.Fenced;
+            var beyond = new Vector3(fenced.MaxX + 2f, CarController.SphereRadius + 0.1f, fenced.Middle.Z);
+            var strays = new[] { _screen.Car, bots.CarOf(session.Players.First(p => p.IsBot).PlayerId) };
+            foreach (var stray in strays)
+            {
+                stray.Place(beyond, 0f);
+                yield return new WaitForFixedUpdate();
+                yield return new WaitForFixedUpdate();
+                Assert.IsTrue(fenced.Contains(stray.BodyPosition.ToCore()), $"{stray.name} is back in the city");
+            }
         }
 
         [UnityTest]

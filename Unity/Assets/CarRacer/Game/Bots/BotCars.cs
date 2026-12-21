@@ -200,6 +200,7 @@ namespace CarRacer.Game.Bots
             {
                 ResolveBumps(bot);
                 bot.Car.PitLane = _screen.PitLane;
+                bot.Car.City = _screen.FencedCity;
             }
 
             if (_phase != RacePhase.Racing)

@@ -308,6 +308,38 @@ namespace CarRacer.Tests
         }
 
         [UnityTest]
+        public IEnumerator ACarShovedAgainstAWallIsNotMovedThroughIt()
+        {
+            yield return new WaitForSeconds(0.5f);
+            Vector3 forward = Car.State.Forward.ToUnity();
+            forward.y = 0f;
+            forward.Normalize();
+            Vector3 start = Car.BodyPosition;
+
+            // As thick as a city's barrier, with its near face 1 m ahead of the car's middle.
+            const float thickness = 0.6f;
+            var wall = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            wall.transform.SetParent(_screen.transform, true);
+            wall.transform.position = start + forward * (1f + thickness / 2f);
+            wall.transform.rotation = Quaternion.LookRotation(forward);
+            wall.transform.localScale = new Vector3(30f, 6f, thickness);
+            yield return new WaitForFixedUpdate();
+
+            // One long shove, and then small ones that would creep through it.
+            Car.Shift(forward * 3f);
+            for (int i = 0; i < 20; i++)
+            {
+                yield return new WaitForFixedUpdate();
+                float ahead = Vector3.Dot(Car.BodyPosition - start, forward);
+                Assert.That(ahead, Is.LessThan(1f), "this side of the wall");
+                Car.Shift(forward * 0.4f);
+            }
+
+            float reached = Vector3.Dot(Car.BodyPosition - start, forward);
+            Assert.That(reached, Is.GreaterThan(0.2f), "moved up to the wall");
+        }
+
+        [UnityTest]
         public IEnumerator CarsPassThroughEachOtherInThePhysicsEngine()
         {
             // Their bump monitors resolve car-to-car contact, as rectangles that push and turn each other, wherever the

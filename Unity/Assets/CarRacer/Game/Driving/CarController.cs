@@ -1,5 +1,6 @@
 using CarRacer.Core.Arena;
 using CarRacer.Core.Driving;
+using CarRacer.Core.Numerics;
 using CarRacer.Core.Physics;
 using CarRacer.Core.Track;
 using CarRacer.Game.Platform;
@@ -42,6 +43,15 @@ namespace CarRacer.Game.Driving
         /// <summary>How far below the sphere the ground can be and still count as touching it.</summary>
         public const float GroundProbe = 0.25f;
 
+        /// <summary>
+        /// How near a wall a <see cref="Shift"/> can bring the car's middle: a little inside the sphere, as a sweep
+        /// misses anything it starts out touching and the car may be resting against the wall.
+        /// </summary>
+        private const float ShiftProbeRadius = SphereRadius - 0.1f;
+
+        /// <summary>How far short of a wall a shift stops, so that the next one's sweep still meets it.</summary>
+        private const float ShiftGap = 0.05f;
+
         /// <summary>How quickly a wreck slides to a stop (per second, exponential).</summary>
         private const float WreckDrag = 4f;
 
@@ -80,6 +90,12 @@ namespace CarRacer.Game.Driving
         /// The open pit lane of the track the car is on, or null; whoever runs the car sets it each step.
         /// </summary>
         public PitLane PitLane;
+
+        /// <summary>
+        /// The city whose barrier holds the car in while Tag is played (design doc §7.0), or null; whoever runs the car
+        /// sets it each step.
+        /// </summary>
+        public CityLayout City;
 
         /// <summary>The smoke that shows this car's damage, if it has any.</summary>
         public CarSmoke Smoke;
@@ -276,7 +292,7 @@ namespace CarRacer.Game.Driving
 
         /// <summary>
         /// Moves the car by <paramref name="offset"/> at the start of the next physics step, out of another car it
-        /// overlaps. A squashed car stays where the hammer left it.
+        /// overlaps, but never through a wall. A squashed car stays where the hammer left it.
         /// </summary>
         public void Shift(Vector3 offset)
         {
@@ -432,7 +448,7 @@ namespace CarRacer.Game.Driving
         {
             if (_pendingShift != Vector3.zero && !_state.Squashed)
             {
-                _body.position += _pendingShift;
+                _body.position += ShortOfWalls(_pendingShift);
             }
 
             _pendingShift = Vector3.zero;
@@ -452,6 +468,12 @@ namespace CarRacer.Game.Driving
             if (wayOut.HasValue)
             {
                 MoveOut(wayOut.Value);
+            }
+
+            var inside = City?.BackInside(_body.position.ToCore());
+            if (inside.HasValue)
+            {
+                PutAtRest(inside.Value);
             }
 
             PitStop.Step(PitLane, _body.position.ToCore(), ForwardSpeed, Damage, Time.fixedDeltaTime);
@@ -511,16 +533,40 @@ namespace CarRacer.Game.Driving
         }
 
         /// <summary>
+        /// As much of <paramref name="shift"/> as the car can move before it meets a wall. Setting a body's position
+        /// skips the physics engine's own collision, so cars piling into one against a wall would push it through.
+        /// </summary>
+        private Vector3 ShortOfWalls(Vector3 shift)
+        {
+            float distance = shift.magnitude;
+            bool blocked = Physics.SphereCast(
+                _body.position,
+                ShiftProbeRadius,
+                shift,
+                out var hit,
+                distance + ShiftGap,
+                GroundLayers,
+                QueryTriggerInteraction.Ignore);
+            return blocked ? shift * (Mathf.Max(0f, hit.distance - ShiftGap) / distance) : shift;
+        }
+
+        /// <summary>
         /// Puts the car at rest on <paramref name="road"/>, facing along it, as when the pits close round it (design
         /// doc §13). Unlike a respawn it keeps its damage, and its spawn point stays where it was.
         /// </summary>
         private void MoveOut(TrackSample road)
         {
-            var position = road.Position.ToUnity() + Vector3.up * (SphereRadius + 0.1f);
+            PutAtRest(road.Position);
+            _state.Heading = Mathf.Atan2(road.Forward.X, road.Forward.Z);
+        }
+
+        /// <summary>Stands the car still on the ground at <paramref name="ground"/>, facing as it was.</summary>
+        private void PutAtRest(Vec3 ground)
+        {
+            var position = ground.ToUnity() + Vector3.up * (SphereRadius + 0.1f);
             _body.position = position;
             transform.position = position;
             _body.linearVelocity = Vector3.zero;
-            _state.Heading = Mathf.Atan2(road.Forward.X, road.Forward.Z);
         }
 
         private void Update()

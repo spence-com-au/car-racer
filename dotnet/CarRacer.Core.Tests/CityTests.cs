@@ -51,6 +51,31 @@ namespace CarRacer.Core.Tests
 
         [Theory]
         [MemberData(nameof(Cities))]
+        public void ACarPastTheBarrierIsPutBackOnTheStreetNearestIt(string name)
+        {
+            var city = TestCities.Named(name);
+            var fenced = city.Fenced;
+            float inside = CityLayout.BarrierClearance;
+            var middle = fenced.Middle;
+
+            Assert.Null(city.BackInside(middle));
+            Assert.Null(city.BackInside(new Vec3(fenced.MaxX - 0.1f, 0.6f, middle.Z)));
+            Assert.Equal(
+                new Vec3(fenced.MaxX - inside, 0f, middle.Z),
+                city.BackInside(new Vec3(fenced.MaxX + 0.1f, 0.6f, middle.Z)));
+            Assert.Equal(
+                new Vec3(fenced.MinX + inside, 0f, fenced.MinZ + inside),
+                city.BackInside(new Vec3(fenced.MinX - 3f, 9f, fenced.MinZ - 5f)));
+
+            // Anywhere along a side, it comes back to where a car can be.
+            for (float x = fenced.MinX - 2f; x <= fenced.MaxX + 2f; x += 1f)
+            {
+                Assert.True(city.IsOpen(city.BackInside(new Vec3(x, 0f, fenced.MinZ - 1f)).Value), $"x {x}");
+            }
+        }
+
+        [Theory]
+        [MemberData(nameof(Cities))]
         public void TheBlocksStandInAGridWithStreetsBetweenAndRoundThem(string name)
         {
             var city = TestCities.Named(name);
