@@ -416,24 +416,14 @@ namespace CarRacer.Game.Net
 
             panel.Add(Pinned(leads ? StartButtons() : ReadyButton()));
 
-            // On the right: the host's QR code (scanned with a guest's camera app, it opens the game
-            // straight into joining, design doc §1.1), then this phone's car picker.
+            // On the right: this phone's car picker. It stands over the middle of the screen, so it is kept short for
+            // this phone's car to show below it; the host's QR code goes in the list instead (`AddJoinInfo`).
             var side = new VisualElement();
             side.style.position = Position.Absolute;
             side.style.left = 584f;
             side.style.top = 100f;
             side.style.width = 248f;
             side.pickingMode = PickingMode.Ignore;
-            if (_session.IsHost && _joinQr != null)
-            {
-                var qr = new Image { image = _joinQr, scaleMode = ScaleMode.ScaleToFit };
-                qr.style.width = qr.style.height = 200f;
-                qr.pickingMode = PickingMode.Ignore;
-                side.Add(qr);
-                side.Add(UiKit.Hint("Scan to join"));
-                side.Add(UiKit.Space(12f));
-            }
-
             AddCarPicker(side, me);
             _view.Add(side);
         }
@@ -477,13 +467,46 @@ namespace CarRacer.Game.Net
         private void AddRoomInfo(VisualElement content)
         {
             _tv.AddTo(content);
-            if (_session.IsHost && _hostAddresses.Length > 0)
+            if (_session.IsHost)
             {
-                content.Add(UiKit.Hint(_hostAddresses));
+                AddJoinInfo(content);
             }
 
             content.Add(UiKit.Hint("Next: " + EventText.SettingsSummary(_session.Settings)));
             AddVotes(content);
+        }
+
+        /// <summary>
+        /// The host's QR code (scanned with a guest's camera app, it opens the game straight into joining, design doc
+        /// §1.1) beside its addresses for joining by IP.
+        /// </summary>
+        private void AddJoinInfo(VisualElement content)
+        {
+            var row = UiKit.Row();
+            if (_joinQr != null)
+            {
+                var qr = new Image { image = _joinQr, scaleMode = ScaleMode.ScaleToFit };
+                qr.style.width = qr.style.height = 160f;
+                qr.style.flexShrink = 0f;
+                qr.pickingMode = PickingMode.Ignore;
+                row.Add(qr);
+                row.Add(UiKit.Space(16f));
+            }
+
+            var text = new VisualElement { pickingMode = PickingMode.Ignore };
+            text.style.flexShrink = 1f;
+            if (_joinQr != null)
+            {
+                text.Add(UiKit.Hint("Scan to join"));
+            }
+
+            if (_hostAddresses.Length > 0)
+            {
+                text.Add(UiKit.Hint(_hostAddresses));
+            }
+
+            row.Add(text);
+            content.Add(row);
         }
 
         /// <summary>The leader's Event tab: a single event or a cup, what and where to play, and the bots.</summary>

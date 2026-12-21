@@ -788,10 +788,12 @@ effects look is in §13 Art (**Item effects**).
      vehicle is picked in the lobby. The camera stands back for one that sweeps a wider circle than any garage body as
      it turns (`Turntable`), so the tank's gun and the semi's and bus's ends stay in shot.
    - **In the lobby**, a "Your car" panel beside the lobby list has the same arrows, compact stat bars and swatches
-     (colours other players have are drawn small and can't be picked). A guest sends `ChangeCarMessage`; the host takes
-     any body, and the colour unless someone else has it, then sends the roster, and every phone swaps that car's body
-     where it stands. Not mid-event. The body and colour are remembered in the garage too. While the host's Vehicles
-     rule is on (below), the arrows step through the silly vehicles too.
+     (colours other players have are drawn small and can't be picked). It stands over the middle of the screen, so it is
+     kept short for the player's own car to show below it: the host's QR code sits in the lobby list, by the addresses.
+     A guest sends `ChangeCarMessage`; the host takes any body, and the colour unless someone else has it, then sends
+     the roster, and every phone swaps that car's body where it stands. Not mid-event. The body and colour are
+     remembered in the garage too. While the host's Vehicles rule is on (below), the arrows step through the silly
+     vehicles too.
 4. Host lobby: mode, track/arena (or random), laps, bots and difficulty, and the event's **rules** (`EventRules`,
    remembered on the host's phone): **Damage**, **Pit stops**, **Items** and **Car stats**, each on or off. They go out
    in every countdown (`RaceCountdownMessage.Rules`, a byte where zero means the default rules), so each phone plays the
