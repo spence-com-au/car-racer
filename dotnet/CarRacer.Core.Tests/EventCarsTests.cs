@@ -2,6 +2,7 @@ using CarRacer.Core.Arena;
 using CarRacer.Core.Art;
 using CarRacer.Core.Numerics;
 using CarRacer.Core.Race;
+using CarRacer.Core.Session;
 using Xunit;
 
 namespace CarRacer.Core.Tests
@@ -19,6 +20,23 @@ namespace CarRacer.Core.Tests
         public void CarsLineUpAtTheCountdownOrAtAGoThatCameWithoutOne(RacePhase previous, RacePhase phase, bool expected)
         {
             Assert.Equal(expected, EventCars.LinesUp(previous, phase));
+        }
+
+        [Theory]
+        [InlineData(RacePhase.Lobby, GameMode.Race, 0, 2)]
+        [InlineData(RacePhase.Lobby, GameMode.Race, 1, 1)]
+        [InlineData(RacePhase.Lobby, GameMode.Battle, 0, 1)]
+        [InlineData(RacePhase.Lobby, GameMode.Tag, 0, 1)]
+        [InlineData(RacePhase.Countdown, GameMode.Race, 0, 1)]
+        [InlineData(RacePhase.Racing, GameMode.Race, 0, 1)]
+        [InlineData(RacePhase.Results, GameMode.Race, 0, 1)]
+        public void TheLobbyShowsTheTrackPickedForASingleRace(RacePhase phase, GameMode mode, int cup, int expected)
+        {
+            var next = LobbySettings.Default;
+            next.Mode = mode;
+            next.Track = 2;
+            next.Cup = cup;
+            Assert.Equal(expected, EventCars.LobbyTrack(phase, next, current: 1));
         }
 
         [Theory]

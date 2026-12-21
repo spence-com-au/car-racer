@@ -13,6 +13,9 @@ namespace CarRacer.Game
 
         public static Vector2 ToUnity(this Vec2 v) => new Vector2(v.X, v.Y);
 
+        /// <summary>A colour, or a tint, that the core holds as red, green and blue in X, Y and Z.</summary>
+        public static Color ToColour(this Vec3 v) => new Color(v.X, v.Y, v.Z);
+
         /// <summary>Copies generated mesh buffers into a new Unity mesh.</summary>
         public static Mesh ToUnityMesh(this MeshData data, string name)
         {

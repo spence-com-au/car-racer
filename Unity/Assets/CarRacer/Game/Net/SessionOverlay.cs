@@ -646,7 +646,7 @@ namespace CarRacer.Game.Net
                 return;
             }
 
-            // The leader picks the track (design doc §11); everyone moves to it at the countdown.
+            // The leader picks the track (design doc §11); everyone moves to it as soon as it is picked.
             panel.Add(UiKit.Button("Track: " + TrackCatalog.Layouts[settings.Track].Definition.DisplayName, () => Change(s =>
             {
                 s.Track = (s.Track + 1) % TrackCatalog.Count;
@@ -903,12 +903,18 @@ namespace CarRacer.Game.Net
         {
             byte it = EventCars.MarkedIt(race);
             string tag = EventText.TagBanner(
-                race.Mode, _shownIt, it, me, id => _session.TryFindPlayer(id, out var player) ? player.Name : "Someone");
+                race.Mode,
+                _shownIt,
+                it,
+                me,
+                id => _session.TryFindPlayer(id, out var player) ? player.Name : "Someone");
             if (tag != null)
             {
                 _stuntText = tag;
                 _stuntUntil = Time.unscaledTime + TagPopupSeconds;
-                bool thump = race.Mode == GameMode.ReverseTag ? _shownIt == me : it == me && _shownIt != HostSession.NoPlayer;
+                bool thump = race.Mode == GameMode.ReverseTag
+                    ? _shownIt == me
+                    : it == me && _shownIt != HostSession.NoPlayer;
                 if (thump)
                 {
                     Vibration.Play(Core.Driving.HapticPatterns.Tagged);
