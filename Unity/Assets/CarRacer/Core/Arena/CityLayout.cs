@@ -115,7 +115,8 @@ namespace CarRacer.Core.Arena
         /// <summary>
         /// A city of <paramref name="columns"/> by <paramref name="rows"/> blocks, each <paramref name="blockWidth"/>
         /// along X and <paramref name="blockDepth"/> along Z, round <paramref name="centre"/>. A block is a plaza or
-        /// has an alley through it, not both, and there is at least one plaza for It to start in.
+        /// has an alley through it, not both, and there is at least one plaza for It to start in. About
+        /// <paramref name="towerShare"/> of its buildings are towers.
         /// </summary>
         /// <exception cref="ArgumentException">A plaza or alley is off the grid or shares its block.</exception>
         public CityLayout(
@@ -126,7 +127,8 @@ namespace CarRacer.Core.Arena
             float blockWidth,
             float blockDepth,
             IReadOnlyList<(int Column, int Row)> plazas,
-            IReadOnlyList<CityAlley> alleys)
+            IReadOnlyList<CityAlley> alleys,
+            float towerShare)
         {
             Name = name;
             Centre = centre;
@@ -136,6 +138,7 @@ namespace CarRacer.Core.Arena
             BlockDepth = blockDepth;
             Plazas = plazas;
             Alleys = alleys;
+            TowerShare = towerShare;
             CheckBlocks();
             Fenced = new GroundRect(
                 StreetLineX(0) - StreetWidth / 2f,
@@ -258,6 +261,9 @@ namespace CarRacer.Core.Arena
         public IReadOnlyList<(int Column, int Row)> Plazas { get; }
 
         public IReadOnlyList<CityAlley> Alleys { get; }
+
+        /// <summary>The share of its buildings that are towers rather than shops and offices.</summary>
+        public float TowerShare { get; }
 
         /// <summary>Where each plaza's fountain stands, in the same order: in its middle.</summary>
         public IReadOnlyList<Vec3> Fountains { get; }

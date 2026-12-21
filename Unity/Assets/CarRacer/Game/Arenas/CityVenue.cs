@@ -48,7 +48,7 @@ namespace CarRacer.Game.Arenas
         /// <summary>Builds <paramref name="layout"/> under <paramref name="parent"/>, hidden.</summary>
         public static CityVenue Build(Transform parent, CityLayout layout)
         {
-            var city = new GameObject("City").AddComponent<CityVenue>();
+            var city = new GameObject($"City {layout.Name}").AddComponent<CityVenue>();
             city._layout = layout;
             city.transform.SetParent(parent, false);
             city.BuildGround();

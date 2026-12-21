@@ -65,7 +65,8 @@ namespace CarRacer.Core.Viewer
         private static readonly Rgb RampColour = new Rgb(170, 130, 85);
         private static readonly Rgb Outline = new Rgb(12, 12, 16);
 
-        private readonly Dictionary<int, RgbImage> _maps = new Dictionary<int, RgbImage>();
+        private readonly Dictionary<(GameMode, int, int), RgbImage> _maps =
+            new Dictionary<(GameMode, int, int), RgbImage>();
         private readonly Dictionary<string, QrCode> _qrCodes = new Dictionary<string, QrCode>();
 
         /// <summary>Draws <paramref name="scene"/> into <paramref name="frame"/>, which must be <see cref="Width"/> × <see cref="Height"/>.</summary>
@@ -185,13 +186,13 @@ namespace CarRacer.Core.Viewer
 
         private void DrawMap(ViewerScene scene, RgbImage frame)
         {
-            var map = MapFor(scene.Mode, scene.TrackIndex);
+            var map = MapFor(scene.Mode, scene.TrackIndex, scene.City);
             for (int y = 0; y < MapSize; y++)
             {
                 Buffer.BlockCopy(map.Pixels, y * MapSize * 3, frame.Pixels, ((MapY + y) * Width + MapX) * 3, MapSize * 3);
             }
 
-            var view = ViewFor(scene.Mode, scene.TrackIndex);
+            var view = ViewFor(scene.Mode, scene.TrackIndex, scene.City);
 
             // Back markers first, so the leader's dot is on top.
             var cars = new List<ViewerCar>(scene.Cars);
@@ -223,17 +224,17 @@ namespace CarRacer.Core.Viewer
             }
         }
 
-        /// <summary>The map of a track, arena or the city, without cars.</summary>
-        private RgbImage MapFor(GameMode mode, int trackIndex)
+        /// <summary>The map of a track, arena or city, without cars.</summary>
+        private RgbImage MapFor(GameMode mode, int trackIndex, int city)
         {
-            int key = mode == GameMode.Race ? trackIndex : -1 - (int)mode;
+            var key = (mode, trackIndex, city);
             if (_maps.TryGetValue(key, out var cached))
             {
                 return cached;
             }
 
             var map = new RgbImage(MapSize, MapSize);
-            var view = ViewFor(mode, trackIndex);
+            var view = ViewFor(mode, trackIndex, city);
             switch (mode)
             {
                 case GameMode.Battle:
@@ -250,7 +251,7 @@ namespace CarRacer.Core.Viewer
 
                     break;
                 case GameMode.Tag:
-                    DrawCity(map, view, CityCatalog.Downtown);
+                    DrawCity(map, view, CityCatalog.Layouts[CityCatalog.Clamp(city)]);
                     break;
                 default:
                     DrawTrack(map, view, TrackCatalog.Layouts[TrackCatalog.Clamp(trackIndex)]);
@@ -386,11 +387,11 @@ namespace CarRacer.Core.Viewer
             }
         }
 
-        private static MapView ViewFor(GameMode mode, int trackIndex)
+        private static MapView ViewFor(GameMode mode, int trackIndex, int city)
         {
             if (mode == GameMode.Tag)
             {
-                var fenced = CityCatalog.Downtown.Fenced;
+                var fenced = CityCatalog.Layouts[CityCatalog.Clamp(city)].Fenced;
                 return MapView.Fit(fenced.MinX, fenced.MaxX, fenced.MinZ, fenced.MaxZ);
             }
 

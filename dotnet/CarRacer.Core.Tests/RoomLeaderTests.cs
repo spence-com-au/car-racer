@@ -238,6 +238,7 @@ namespace CarRacer.Core.Tests
             settings.BotDifficulty = BotDifficulty.Easy;
             settings.Cup = Cups.All.Count;
             settings.ReverseGrid = false;
+            settings.City = CityCatalog.Count - 1;
 
             var lobby = Assert.IsType<LobbySettingsMessage>(MessageCodec.Decode(MessageCodec.Encode(new LobbySettingsMessage { Settings = settings, SavedCup = 1, SavedCupDone = 4 })));
             Assert.Equal(settings, lobby.Settings);

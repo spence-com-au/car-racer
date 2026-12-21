@@ -59,9 +59,11 @@ namespace CarRacer.Game.Screens
         private PlayerCarInput _playerInput;
         private NetworkSession _session;
         private ArenaVenues _venues;
-        private bool _inCity;
         private RampsAndBoostsView _rampsAndBoosts;
         private GorillasView _gorillas;
+
+        /// <summary>The index of the city showing, or -1 for none.</summary>
+        private int _shownCity = -1;
 
         public CarController Car { get; private set; }
         public Color CarColour { get; private set; }
@@ -71,6 +73,10 @@ namespace CarRacer.Game.Screens
         public TrackLayout Track => TrackCatalog.Layouts[TrackIndex];
 
         public int TrackIndex { get; private set; }
+
+        /// <summary>The city of the Tag event under way, as its countdown set it.</summary>
+        public CityLayout EventCity =>
+            CityCatalog.Layouts[_session != null && _session.Race != null ? CityCatalog.Clamp(_session.Race.City) : 0];
 
         /// <summary>The hosted or joined session, if any.</summary>
         public NetworkSession Session => _session;
@@ -352,11 +358,20 @@ namespace CarRacer.Game.Screens
                 ShowRampsAndBoosts(EventCars.RampsAndBoostsOut(race.Mode, race.Phase, race.Rules, next));
                 ShowGorillas(EventCars.GorillasOut(race.Mode, race.Phase, race.Rules, next));
                 ShowPits(EventCars.PitsOpen(race.Mode, race.Phase, race.Rules, next));
-                bool inCity = EventCars.InCity(race.Mode, race.Phase);
-                if (inCity != _inCity)
+                int city = EventCars.InCity(race.Mode, race.Phase) ? CityCatalog.Clamp(race.City) : -1;
+                if (city != _shownCity)
                 {
-                    _inCity = inCity;
-                    _venues.City.Show(inCity);
+                    if (_shownCity >= 0)
+                    {
+                        _venues.Cities[_shownCity].Show(false);
+                    }
+
+                    if (city >= 0)
+                    {
+                        _venues.Cities[city].Show(true);
+                    }
+
+                    _shownCity = city;
                 }
             }
 
@@ -436,7 +451,10 @@ namespace CarRacer.Game.Screens
             CameraRig.Snap();
         }
 
-        /// <summary>Puts <paramref name="car"/> at rest on starting spot <paramref name="slot"/> for <paramref name="mode"/>.</summary>
+        /// <summary>
+        /// Puts <paramref name="car"/> at rest on starting spot <paramref name="slot"/> for <paramref name="mode"/>: in
+        /// Tag, in the city the event's countdown named.
+        /// </summary>
         public void PlaceAtStart(CarController car, int slot, GameMode mode)
         {
             Vec3 position;
@@ -449,7 +467,7 @@ namespace CarRacer.Game.Screens
             }
             else
             {
-                var spot = ArenaLayout.StartSlotFor(mode, slot);
+                var spot = mode == GameMode.Tag ? EventCity.StartSlot(slot) : ArenaLayout.StartSlotFor(mode, slot);
                 position = spot.Position;
                 forward = spot.Forward;
             }

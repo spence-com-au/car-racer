@@ -95,10 +95,8 @@ namespace CarRacer.Core.Track
         {
             var (minX, maxX, minZ, maxZ) = GroundUnder(TrackSetting.Earth);
 
-            foreach (var mode in ArenaLayout.Arenas)
+            foreach (var (_, centre, reach) in ArenaLayout.Grounds())
             {
-                var centre = ArenaLayout.CentreFor(mode);
-                float reach = ArenaLayout.GroundReach(mode);
                 minX = Math.Min(minX, centre.X - reach);
                 maxX = Math.Max(maxX, centre.X + reach);
                 minZ = Math.Min(minZ, centre.Z - reach);

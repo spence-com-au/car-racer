@@ -318,7 +318,7 @@ namespace CarRacer.Tests
         }
 
         [UnityTest]
-        public IEnumerator TagPutsEveryoneInTheCityAndMarksItWhichIsHeldThenFaster()
+        public IEnumerator TagPutsEveryoneInTheChosenCityAndMarksItWhichIsHeldThenFaster()
         {
             _screen = TrackScreen.Create(new NoInput(), () => NetworkSession.StartHosting("Host", TestPort + 21));
             yield return null;
@@ -327,6 +327,7 @@ namespace CarRacer.Tests
             var session = _screen.Session;
             var settings = LobbySettings.Default;
             settings.Mode = CarRacer.Core.Arena.GameMode.Tag;
+            settings.City = 1;
             session.ChangeSettings(settings);
             session.Command(LobbyCommand.Start);
             yield return null;
@@ -334,15 +335,25 @@ namespace CarRacer.Tests
 
             var race = (HostRace)session.Race;
             Assert.AreEqual(CarRacer.Core.Arena.GameMode.Tag, race.Mode);
+            Assert.AreEqual(1, race.City);
+            var oldTown = CarRacer.Core.Arena.CityCatalog.OldTown;
             Assert.AreEqual(
                 CarRacer.Core.Arena.TagRules.LoneBotFill, session.Players.Count, "a lone host gets bots to play with");
-            var carPosition = _screen.Car.BodyPosition.ToCore();
-            Assert.IsTrue(
-                CarRacer.Core.Arena.CityCatalog.Downtown.Fenced.Contains(carPosition), "the car starts in the city");
-            Assert.IsTrue(GameObject.Find("City buildings 0").GetComponent<Renderer>().enabled, "the city shows");
+            Assert.IsTrue(oldTown.Fenced.Contains(_screen.Car.BodyPosition.ToCore()), "the car starts in that city");
+            Assert.IsTrue(CityBuildings("Old Town").enabled, "that city shows");
+            Assert.IsFalse(CityBuildings("Downtown").enabled, "the others don't");
             Assert.IsNull(_screen.CameraRig.ArenaCentre, "Tag keeps the chase camera");
 
             var bots = _screen.GetComponent<BotCars>();
+            foreach (var player in session.Players)
+            {
+                if (player.IsBot)
+                {
+                    var at = bots.CarOf(player.PlayerId).BodyPosition.ToCore();
+                    Assert.IsTrue(oldTown.Fenced.Contains(at), $"{player.Name} starts in that city");
+                }
+            }
+
             byte it = race.ItId;
             var itCar = it == session.HostSide.HostPlayerId ? _screen.Car : bots.CarOf(it);
             var beacon = GameObject.Find("Tag beacon");
@@ -909,6 +920,12 @@ namespace CarRacer.Tests
             var centre = _screen.Track.Spline.SampleAtDistance(distance).Position.ToUnity();
             return centre + Vector3.up * (CarController.SphereRadius + 0.1f);
         }
+
+        /// <summary>
+        /// The first chunk of buildings in the city called <paramref name="name"/>, drawn only while it shows.
+        /// </summary>
+        private static Renderer CityBuildings(string name) =>
+            GameObject.Find("City " + name).transform.Find("City buildings 0").GetComponent<Renderer>();
 
         private static float FlatDistance(Vector3 a, Vector3 b)
         {

@@ -276,7 +276,7 @@ namespace CarRacer.Core.Net
         public long StartAtHostMs;
         public byte LapCount;
 
-        /// <summary>Race, Battle or Monster (design doc §7).</summary>
+        /// <summary>Race, Battle, Monster or Tag (design doc §7).</summary>
         public CarRacer.Core.Arena.GameMode Mode;
 
         /// <summary>Which of the built-in tracks a race is on (an index into <c>TrackCatalog</c>); 0 in arenas.</summary>
@@ -287,6 +287,9 @@ namespace CarRacer.Core.Net
 
         /// <summary>The host's rules for the event (<see cref="CarRacer.Core.Race.EventRules"/>), as a byte.</summary>
         public byte Rules;
+
+        /// <summary>Which city Tag is in (an index into <c>CityCatalog</c>); 0 otherwise.</summary>
+        public byte City;
 
         public MessageType Type => MessageType.RaceCountdown;
 
@@ -303,6 +306,7 @@ namespace CarRacer.Core.Net
             }
 
             w.WriteByte(Rules);
+            w.WriteByte(City);
         }
 
         public static RaceCountdownMessage Read(NetReader r)
@@ -321,6 +325,7 @@ namespace CarRacer.Core.Net
             }
 
             message.Rules = r.ReadByte();
+            message.City = r.ReadByte();
             return message;
         }
     }

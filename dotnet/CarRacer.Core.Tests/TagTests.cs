@@ -299,6 +299,30 @@ namespace CarRacer.Core.Tests
         }
 
         [Fact]
+        public void TagIsPlayedInTheCityTheLobbyChoseOnEveryPhone()
+        {
+            var settings = _host.Settings;
+            settings.City = 2;
+            Assert.True(_host.ChangeSettings(settings));
+            Start();
+            Assert.Equal(2, _race.City);
+            Assert.Equal(2, _guestRace.City);
+        }
+
+        [Fact]
+        public void ARaceIsInNoCityWhateverTheLobbyChoseForTag()
+        {
+            var settings = _host.Settings;
+            settings.City = 2;
+            Assert.True(_host.ChangeSettings(settings));
+            Assert.True(_race.Start(1, GameMode.Race));
+            _now += HostRace.StartLeadMs;
+            Tick();
+            Assert.Equal(0, _race.City);
+            Assert.Equal(0, _guestRace.City);
+        }
+
+        [Fact]
         public void AHostAloneGetsBotsToPlayTagWith()
         {
             var host = new HostSession(new RecordingTransport(), "Host", Version, () => _now);
