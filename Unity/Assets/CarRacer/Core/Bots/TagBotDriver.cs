@@ -70,6 +70,9 @@ namespace CarRacer.Core.Bots
         /// <summary>How fast (m/s) a bot drives into a courtyard after a car there.</summary>
         public const float CourtyardSpeed = 4f;
 
+        /// <summary>The room a bot wants from its middle to anything either side, driving up a gap.</summary>
+        private static readonly float GapRoom = Footprint.Car.HalfWidth + CityLayout.GapClearance;
+
         /// <summary>
         /// A bot finding its way onto a road heads for whichever end suits it only if it is slower than this, on a road
         /// as wide as a street: turning back takes room. Otherwise it carries on the way it is facing.
@@ -210,11 +213,10 @@ namespace CarRacer.Core.Bots
 
             if (_routes.Neighbours(_to).Count == 1)
             {
-                if (goal == Goal.Chase && IsRoad(_routes.NearestRoad(point, out _), _from, _to))
+                if (goal == Goal.Chase && IsRoad(WayDownTo(point), _from, _to))
                 {
                     // Down a gap after a car in the courtyard: along it, slowly, until the car is in clear sight.
-                    float room = Footprint.Car.HalfWidth + CityLayout.GapClearance;
-                    var into = _city.ClearBetween(position, point, room)
+                    var into = _city.ClearBetween(position, point, GapRoom)
                         ? point
                         : Ahead(position, nodes[_from], nodes[_to], nodes[_to], MinLookAhead);
                     return Steer(state, position, deltaSeconds, into, CourtyardSpeed);
@@ -409,8 +411,7 @@ namespace CarRacer.Core.Bots
             }
 
             // In a courtyard, out again unless after a car in it.
-            bool deadEnd = _routes.Neighbours(road.From).Count == 1 || _routes.Neighbours(road.To).Count == 1;
-            if (deadEnd && !(goal == Goal.Chase && _routes.NearestRoad(point, out _) == index))
+            if (_routes.IsDeadEnd(index) && !(goal == Goal.Chase && WayDownTo(point) == index))
             {
                 toward = _routes.Neighbours(road.From).Count == 1;
             }
@@ -447,7 +448,7 @@ namespace CarRacer.Core.Bots
         {
             var neighbours = _routes.Neighbours(_to);
             bool canTurnBack = neighbours.Count == 1;
-            int chasedDown = goal == Goal.Chase ? _routes.NearestRoad(point, out _) : -1;
+            int chasedDown = goal == Goal.Chase ? WayDownTo(point) : -1;
             float toTurn = Math.Max(0f, (_city.Nodes[_to] - position).Flattened.Length - ArriveRadius);
             int gentlest = -1;
             float gentlestCorner = -1f;
@@ -549,6 +550,29 @@ namespace CarRacer.Core.Bots
         }
 
         /// <summary>
+        /// The way into a gap, by road index, a bot can take to reach a car at <paramref name="point"/> off the
+        /// streets: the one nearest it, if the car is in clear sight from its end with room to drive up to it.
+        /// Otherwise -1, as for a car in a gap too narrow or too crowded for a way in, or in a courtyard with none.
+        /// </summary>
+        private int WayDownTo(Vec3 point)
+        {
+            if (!_routes.OnALot(point))
+            {
+                return -1;
+            }
+
+            int index = _routes.NearestRoad(point, out _);
+            if (!_routes.IsDeadEnd(index))
+            {
+                return -1;
+            }
+
+            var road = _city.Roads[index];
+            int end = _routes.Neighbours(road.From).Count == 1 ? road.From : road.To;
+            return _city.ClearBetween(_city.Nodes[end], point, GapRoom) ? index : -1;
+        }
+
+        /// <summary>
         /// Whether road <paramref name="index"/> joins nodes <paramref name="a"/> and <paramref name="b"/>.
         /// </summary>
         private bool IsRoad(int index, int a, int b)
@@ -578,7 +602,7 @@ namespace CarRacer.Core.Bots
 
             foreach (var runner in runners)
             {
-                bool reachable = !_routes.OnALot(runner) || _routes.IsDeadEnd(_routes.NearestRoad(runner, out _));
+                bool reachable = !_routes.OnALot(runner) || WayDownTo(runner) >= 0;
                 float apart = _routes.Apart(position, runner);
                 if (reachable != bestReachable ? reachable : apart < best)
                 {

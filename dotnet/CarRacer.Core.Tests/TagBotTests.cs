@@ -240,6 +240,53 @@ namespace CarRacer.Core.Tests
             Assert.True(ends > 0, "no way into a courtyard");
         }
 
+        /// <summary>
+        /// A runner parked just inside each gap a car fits, mapped or not: It, from the street outside, either reaches
+        /// it or keeps to the streets, never waiting among the buildings for a car it cannot see.
+        /// </summary>
+        [Theory]
+        [MemberData(nameof(TestCities.Names), MemberType = typeof(TestCities))]
+        public void ItReachesACarInAGapOrLeavesIt(string name)
+        {
+            var city = TestCities.Named(name);
+            var tuning = new CarTuning();
+            Art.CityScenery.Chunks(city, out var gaps);
+            int parked = 0;
+            foreach (var (front, facing, width) in gaps.SelectMany(lot => lot))
+            {
+                var runner = new Vec3(front.X, city.Centre.Y, front.Z) - facing * 2f;
+                if (width < 2f * Physics.Footprint.Car.HalfWidth || !city.IsOpen(runner))
+                {
+                    continue;
+                }
+
+                parked++;
+                var position = runner + facing * (2f + CityLayout.PavementWidth + CityLayout.StreetWidth / 2f);
+                var state = Facing(new Vec3(facing.Z, 0f, -facing.X));
+                var bot = new TagBotDriver(city, BotSkill.For(BotDifficulty.Normal), tuning, parked);
+                float closest = float.MaxValue;
+                float amongBuildings = 0f;
+                for (float t = 0f; t < 30f && closest > 2.5f; t += Step)
+                {
+                    var input = bot.Chase(state, position, Step, new[] { runner });
+                    state = CarModel.Step(state, input, true, Step, tuning);
+                    position += state.Velocity * Step;
+                    closest = Math.Min(closest, Vec3.Distance(position, runner));
+                    bool onALot = city.Buildings.Any(lot => lot.Contains(position));
+                    amongBuildings = onALot ? amongBuildings + Step : 0f;
+
+                    // Turning round on the outer street, it may touch the fence, which a car bumps off in the game.
+                    Assert.True(!onALot || city.IsOpen(position), $"{position - city.Centre} after {t:0.00} s");
+                }
+
+                Assert.True(
+                    closest <= 2.5f || amongBuildings < 10f,
+                    $"It waited {amongBuildings:0} s among the buildings for {runner - city.Centre}");
+            }
+
+            Assert.True(parked > 0, "no gap a car fits");
+        }
+
         [Fact]
         public void ItGoesStraightForARunnerCloseByInTheOpen()
         {
