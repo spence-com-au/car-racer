@@ -36,8 +36,8 @@ namespace CarRacer.Game.Arenas
         private const float WaterSmoothness = 0.85f;
 
         /// <summary>
-        /// How many times finer the drifting ripples are than the ones that stay put: a lake tile's 12 m is 3 m of
-        /// them.
+        /// How many times finer the fast-drifting ripples are than the coarse ones, which ride with the lake's swells
+        /// and stay still on the course: a lake tile's 12 m is 3 m of them.
         /// </summary>
         private const float FinerRipples = 4f;
 
@@ -118,31 +118,22 @@ namespace CarRacer.Game.Arenas
         /// to destroy. Unity's plane spreads its texture once across, so this repeats it every few metres instead.
         /// </summary>
         public static Material Grass(float width, float depth) =>
-            Tiled(ref _grass, "Grass", SurfaceTextures.Grass, width, depth);
+            Tiled(ref _grass, "Grass", SurfaceTextures.Grass, width, depth, SimpleMaterials.Textured);
 
         /// <summary>
         /// A new material of the lake's water for a patch <paramref name="width"/> by <paramref name="depth"/> metres,
         /// as <see cref="Grass"/>, rippled as the course is. Its mesh needs tangents.
         /// </summary>
-        public static Material Water(float width, float depth)
-        {
-            if (_water == null)
-            {
-                _water = Make("Water", SurfaceTextures.Water(), SurfaceTextures.GrassSize, SurfaceTextures.GrassSize);
-            }
-
-            var material = Rippled(_water);
-            material.mainTextureScale = new Vector2(width / GrassTileMetres, depth / GrassTileMetres);
-            return material;
-        }
+        public static Material Water(float width, float depth) =>
+            Tiled(ref _water, "Water", SurfaceTextures.Water, width, depth, Rippled);
 
         /// <summary>Whether <paramref name="material"/> is water, whose meshes need tangents for its ripples.</summary>
         public static bool IsWater(Material material) => WaterMaterials.Contains(material);
 
         /// <summary>
         /// Moves the water to where it is <paramref name="seconds"/> in (<see cref="WaterRules.Drift"/>): the lake's
-        /// swells, and the finer ripples on the lake and the course. The course's own texture stays put, as its floats
-        /// are painted on it.
+        /// swells, with its coarse ripples, and the fine ripples on the lake and the course. The course's own texture
+        /// and coarse ripples stay put, as its floats are painted on it.
         /// </summary>
         public static void DriftWater(float seconds)
         {
@@ -381,19 +372,26 @@ namespace CarRacer.Game.Arenas
         }
 
         /// <summary>
-        /// A new material repeating a ground texture of <see cref="SurfaceTextures.GrassSize"/> every
-        /// <see cref="GrassTileMetres"/> across a patch <paramref name="width"/> by <paramref name="depth"/> metres.
+        /// A new material, made by <paramref name="material"/>, repeating a ground texture of
+        /// <see cref="SurfaceTextures.GrassSize"/> every <see cref="GrassTileMetres"/> across a patch
+        /// <paramref name="width"/> by <paramref name="depth"/> metres.
         /// </summary>
-        private static Material Tiled(ref Texture2D texture, string name, Func<byte[]> draw, float width, float depth)
+        private static Material Tiled(
+            ref Texture2D texture,
+            string name,
+            Func<byte[]> draw,
+            float width,
+            float depth,
+            Func<Texture2D, Material> material)
         {
             if (texture == null)
             {
                 texture = Make(name, draw(), SurfaceTextures.GrassSize, SurfaceTextures.GrassSize);
             }
 
-            var material = SimpleMaterials.Textured(texture);
-            material.mainTextureScale = new Vector2(width / GrassTileMetres, depth / GrassTileMetres);
-            return material;
+            var tiled = material(texture);
+            tiled.mainTextureScale = new Vector2(width / GrassTileMetres, depth / GrassTileMetres);
+            return tiled;
         }
 
         private static Texture2D Floor(ref Texture2D texture, string name, Func<byte[]> draw)

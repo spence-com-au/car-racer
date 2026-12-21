@@ -60,11 +60,11 @@ namespace CarRacer.Core.Track
             return (lift, bowUp, roll);
         }
 
-
         /// <summary>
-        /// How the water's surface has moved <paramref name="seconds"/> in: how far into a tile the lake's swells have
-        /// drifted, and the ripples over the lake and the course, so the sun's glints on them shimmer as they cross
-        /// the ripples that stay put. Each is 0..1 either way, as the tiles repeat.
+        /// How the water's surface has moved <paramref name="seconds"/> in: how far into a tile the lake's swells, and
+        /// the coarse ripples that ride on them, have drifted, and the fine ripples over the lake and the course, so
+        /// the sun's glints shimmer as the fine ripples cross the coarse ones. Each is 0..1 either way, as the tiles
+        /// repeat.
         /// </summary>
         public static (Vec2 Swell, Vec2 Ripples) Drift(float seconds) =>
             (Wrap(SwellDrift, seconds), Wrap(RippleDrift, seconds));
