@@ -141,7 +141,8 @@ namespace CarRacer.Core.Tests
             var guest = new GuestSession(link, "Guest", Version, () => 0, new CarChoice(0, 0));
             guest.ChangeCar(new CarChoice(3, 2, 4));
             guest.OnConnected();
-            var request = Assert.IsType<JoinRequestMessage>(MessageCodec.Decode(MessageCodec.Encode(link.Sent.Last().Message)));
+            var sent = MessageCodec.Encode(link.Sent.Last().Message);
+            var request = Assert.IsType<JoinRequestMessage>(MessageCodec.Decode(sent));
             Assert.Equal(3, request.BodyIndex);
             Assert.Equal(2, request.ColourIndex);
             Assert.Equal(4, request.SillyVehicle);
@@ -150,8 +151,10 @@ namespace CarRacer.Core.Tests
         [Fact]
         public void ARememberedSillyVehicleCarriesIntoTheNextSessionAndAnUnpickedOneIsDealt()
         {
-            var host = new HostSession(new RecordingTransport(), "Host", Version, () => 0, new CarChoice(0, 0, CarChoice.OwnCar));
-            host.OnMessage(1, new JoinRequestMessage { ProtocolVersion = Version, PlayerName = "Tank", SillyVehicle = 1 });
+            var ownCar = new CarChoice(0, 0, CarChoice.OwnCar);
+            var host = new HostSession(new RecordingTransport(), "Host", Version, () => 0, ownCar);
+            var tank = new JoinRequestMessage { ProtocolVersion = Version, PlayerName = "Tank", SillyVehicle = 1 };
+            host.OnMessage(1, tank);
             host.OnMessage(2, new JoinRequestMessage { ProtocolVersion = Version, PlayerName = "Dealt" });
 
             var players = host.Roster.Players;
