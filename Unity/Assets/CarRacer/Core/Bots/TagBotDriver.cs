@@ -250,9 +250,11 @@ namespace CarRacer.Core.Bots
             float turn = Angles.WrapSigned(Angles.Heading(target - position) - state.Heading);
             float steer = Math.Max(-1f, Math.Min(1f, turn / BotDriver.FullLockAngle));
             float speed = Vec3.Dot(state.Velocity, state.Forward);
+            // Pushed onto a lot, between buildings, every turn would end in a lot: there it backs off only when stuck.
             if (_reverseSeconds <= 0f
                 && Math.Abs(turn) > 1f
                 && speed < _tuning.FullSteerSpeed
+                && _city.IsOpen(position)
                 && !CanReachForwards(state.Heading, position, target))
             {
                 // Too close to something to turn that far going forwards: a three-point turn, backing off first.
@@ -483,6 +485,10 @@ namespace CarRacer.Core.Bots
             return Math.Min(top, MathF.Sqrt(_skill.CornerAcceleration * radius));
         }
 
+        /// <summary>
+        /// The nearest by road of <paramref name="runners"/> on open ground: one that has squeezed between buildings
+        /// onto a lot is somewhere It can't follow, so it goes after another, or cruises until one comes out.
+        /// </summary>
         private bool TryNearestByRoad(Vec3 position, IReadOnlyList<Vec3> runners, out Vec3 nearest)
         {
             nearest = default;
@@ -494,6 +500,11 @@ namespace CarRacer.Core.Bots
 
             foreach (var runner in runners)
             {
+                if (!_city.IsOpen(runner))
+                {
+                    continue;
+                }
+
                 float apart = _routes.Apart(position, runner);
                 if (apart < best)
                 {

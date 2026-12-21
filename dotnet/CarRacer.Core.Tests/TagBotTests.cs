@@ -143,6 +143,39 @@ namespace CarRacer.Core.Tests
         }
 
         [Fact]
+        public void ItLeavesARunnerOnALotForOneInTheStreets()
+        {
+            // In the courtyard of the block west of It, squeezed in between its buildings.
+            var it = At(-22f, -44f);
+            var state = Facing(Vec3.Forward);
+            var inACourtyard = At(-44f, -44f);
+            Assert.False(Downtown.IsOpen(inACourtyard));
+
+            var bot = Bot();
+            bot.Chase(state, it, Step, new[] { inACourtyard, At(-22f, 20f) });
+            Assert.Equal(Downtown.Junction(1, 1), bot.NextNode);
+
+            // With nobody else to chase, it cruises.
+            var chasing = Bot().Chase(state, it, Step, new[] { inACourtyard });
+            Assert.Equal(Bot().Cruise(state, it, Step), chasing);
+        }
+
+        [Fact]
+        public void ABotPushedOntoALotDrivesForTheStreetUntilStuck()
+        {
+            // In a courtyard facing south, with the street it is after to the north: no turn round is open, so rather
+            // than back off every time it tries, it drives for the street and backs off only once stuck.
+            var bot = Bot();
+            var state = Facing(-Vec3.Forward);
+            var position = At(-44f, -42f);
+            var runner = new[] { At(-22f, 20f) };
+            for (float t = 0f; t < TagBotDriver.StuckSeconds; t += Step)
+            {
+                Assert.True(bot.Chase(state, position, Step, runner).Throttle > 0f, $"after {t} s");
+            }
+        }
+
+        [Fact]
         public void ItGoesStraightForARunnerCloseByInTheOpen()
         {
             var input = Bot().Chase(Facing(Vec3.Forward), At(-22f, -44f), Step, new[] { At(-18f, -30f) });

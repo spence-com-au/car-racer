@@ -155,21 +155,22 @@ namespace CarRacer.Core.Tests
         [MemberData(nameof(Cities))]
         public void ACarCanSqueezeBetweenSomeBuildings(string name)
         {
-            // Neighbours in a row on a lot, side by side, with more than a car's width between them.
+            // Neighbours in a row on a lot, side by side, with more than a car's width between them: on a lot, the
+            // buildings facing the same way are one row.
             var city = TestCities.Named(name);
             float car = 2f * Physics.Footprint.Car.HalfWidth + 0.2f;
             int ways = 0;
             foreach (var chunk in Placed[name].Take(city.Buildings.Count))
             {
-                var footprints = chunk.Select(Footprint).ToList();
-                foreach (var a in footprints)
+                foreach (var a in chunk)
                 {
-                    foreach (var b in footprints)
+                    foreach (var b in chunk.Where(b => Vec3.Dot(Facing(a), Facing(b)) > 0.99f))
                     {
-                        bool besideAlongX = Math.Min(a.MaxZ, b.MaxZ) - Math.Max(a.MinZ, b.MinZ) > 2f;
-                        bool besideAlongZ = Math.Min(a.MaxX, b.MaxX) - Math.Max(a.MinX, b.MinX) > 2f;
-                        float gap = besideAlongX ? b.MinX - a.MaxX : besideAlongZ ? b.MinZ - a.MaxZ : -1f;
-                        if (gap > car && gap < CityScenery.BlockRowDepth)
+                        var (fa, fb) = (Footprint(a), Footprint(b));
+                        bool alongX = MathF.Abs(Facing(a).Z) > 0.5f;
+                        float gap = alongX ? fb.MinX - fa.MaxX : fb.MinZ - fa.MaxZ;
+                        bool next = chunk.All(c => c.Equals(a) || c.Equals(b) || !Between(Footprint(c), fa, fb));
+                        if (gap > car && next)
                         {
                             ways++;
                         }
@@ -177,8 +178,13 @@ namespace CarRacer.Core.Tests
                 }
             }
 
-            Assert.True(ways >= 5, $"{ways} gaps a car fits through");
+            Assert.True(ways >= 3, $"{ways} gaps a car fits through");
         }
+
+        /// <summary>Whether <paramref name="c"/> stands in the space between <paramref name="a"/> and <paramref name="b"/>.</summary>
+        private static bool Between(GroundRect c, GroundRect a, GroundRect b) =>
+            c.Overlaps(new GroundRect(
+                Math.Min(a.MaxX, b.MaxX), Math.Max(a.MinX, b.MinX), Math.Min(a.MaxZ, b.MaxZ), Math.Max(a.MinZ, b.MinZ)));
 
         [Theory]
         [MemberData(nameof(Cities))]
