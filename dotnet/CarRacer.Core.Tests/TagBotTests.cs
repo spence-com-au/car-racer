@@ -146,19 +146,23 @@ namespace CarRacer.Core.Tests
         [Fact]
         public void ItLeavesARunnerOnALotForOneInTheStreets()
         {
-            // In the courtyard of the block west of It, squeezed in between its buildings.
+            // On the lot of the block west of It, squeezed in between its buildings, nearer by road than the runner up
+            // the street: nearest the street south of the block.
             var it = At(-22f, -44f);
             var state = Facing(Vec3.Forward);
-            var inACourtyard = At(-44f, -44f);
-            Assert.False(Downtown.IsOpen(inACourtyard));
+            var onALot = At(-44f, -54f);
+            var upTheStreet = At(-22f, 20f);
+            Assert.False(Downtown.IsOpen(onALot));
+            Assert.True(Routes.Apart(it, onALot) < Routes.Apart(it, upTheStreet));
 
             var bot = Bot();
-            bot.Chase(state, it, Step, new[] { inACourtyard, At(-22f, 20f) });
+            bot.Chase(state, it, Step, new[] { onALot, upTheStreet });
             Assert.Equal(Downtown.Junction(1, 1), bot.NextNode);
 
-            // With nobody else to chase, it cruises.
-            var chasing = Bot().Chase(state, it, Step, new[] { inACourtyard });
-            Assert.Equal(Bot().Cruise(state, it, Step), chasing);
+            // With nobody else to chase, as Reverse Tag's chasers have only It, it makes for the street nearest it.
+            bot = Bot();
+            bot.Chase(state, it, Step, new[] { onALot });
+            Assert.Equal(Downtown.Junction(1, 0), bot.NextNode);
         }
 
         [Fact]
