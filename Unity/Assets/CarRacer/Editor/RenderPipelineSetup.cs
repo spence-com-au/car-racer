@@ -8,9 +8,9 @@ namespace CarRacer.Editor
 {
     /// <summary>
     /// Sets the project up to draw with the Universal Render Pipeline (design doc §14), from code like the rest of
-    /// <see cref="ProjectConfigurator"/>: the pipeline and renderer assets, and a template of each shader's
-    /// <see cref="SimpleMaterials"/> for builds. They go under <see cref="Folder"/>, which isn't committed: every build
-    /// makes them afresh.
+    /// <see cref="ProjectConfigurator"/>: the pipeline and renderer assets, and each of
+    /// <see cref="SimpleMaterials"/>' templates for builds. They go under <see cref="Folder"/>, which isn't committed:
+    /// every build makes them afresh.
     /// </summary>
     public static class RenderPipelineSetup
     {
@@ -21,7 +21,7 @@ namespace CarRacer.Editor
         /// <summary>
         /// Where the material templates go. A build keeps only the shaders and shader variants its assets use, and
         /// builds take everything in a Resources folder, so a template there keeps each shader that
-        /// <see cref="SimpleMaterials"/> makes materials from in code, with the keywords it turns on.
+        /// <see cref="SimpleMaterials"/> makes materials from in code, with each set of keywords it turns on.
         /// </summary>
         public const string TemplateFolder = Folder + "/Resources";
 
@@ -30,13 +30,14 @@ namespace CarRacer.Editor
             EnsureFolder("Assets", "Rendering");
             EnsureFolder(Folder, "Resources");
             GraphicsSettings.defaultRenderPipeline = Pipeline();
-            foreach (string shaderName in SimpleMaterials.ShaderNames)
+            foreach (string templateName in SimpleMaterials.TemplateNames)
             {
-                SaveTemplate(shaderName);
+                SaveTemplate(templateName);
             }
         }
 
-        public static string TemplatePath(string shaderName) => $"{TemplateFolder}/{shaderName.Replace('/', ' ')}.mat";
+        public static string TemplatePath(string templateName) =>
+            $"{TemplateFolder}/{templateName.Replace('/', ' ')}.mat";
 
         private static UniversalRenderPipelineAsset Pipeline()
         {
@@ -62,14 +63,14 @@ namespace CarRacer.Editor
             return pipeline;
         }
 
-        private static void SaveTemplate(string shaderName)
+        private static void SaveTemplate(string templateName)
         {
-            string path = TemplatePath(shaderName);
+            string path = TemplatePath(templateName);
             AssetDatabase.DeleteAsset(path);
-            var template = SimpleMaterials.NewTemplate(shaderName);
+            var template = SimpleMaterials.NewTemplate(templateName);
             if (template == null)
             {
-                Debug.LogError($"Couldn't find shader '{shaderName}' to keep in builds.");
+                Debug.LogError($"Couldn't find shader '{SimpleMaterials.ShaderOf(templateName)}' to keep in builds.");
                 return;
             }
 

@@ -9,6 +9,7 @@ using CarRacer.Game.Arenas;
 using CarRacer.Game.Audio;
 using CarRacer.Game.Driving;
 using CarRacer.Game.Net;
+using CarRacer.Game.Platform;
 using UnityEngine;
 using ShadowCastingMode = UnityEngine.Rendering.ShadowCastingMode;
 using CarModel = CarRacer.Core.Art.CarModel;
@@ -376,6 +377,11 @@ namespace CarRacer.Game.Screens
             }
 
             _gorillas.Pose(ClockMs);
+            if (!Accessibility.ReducedMotion)
+            {
+                Surfaces.DriftWater(Time.time);
+            }
+
             if (CameraRig != null)
             {
                 Daylight.Follow(CameraRig.transform.position);
@@ -499,6 +505,11 @@ namespace CarRacer.Game.Screens
             Transform parent, string name, MeshData data, Material material, ShadowCastingMode shadows, bool solid = true)
         {
             var mesh = data.ToUnityMesh(name);
+            if (Surfaces.IsWater(material))
+            {
+                mesh.RecalculateTangents();
+            }
+
             _owned.Add(mesh);
             var surface = new GameObject(name);
             surface.transform.SetParent(parent, false);

@@ -940,6 +940,10 @@ effects look is in §13 Art (**Item effects**).
   tail out through a bend, up to about 8°, rather than carving it, and bots lap half a second slower. Its body rides the
   ripples, rising and falling 5 cm, rocking 2° and lifting its bow up to 4° at top speed (not with reduced motion on),
   and it leaves a white foaming wake rather than skid marks whenever it goes faster than 4 m/s, fully from 16 m/s. The
+  water is glossy (`SimpleMaterials.Water`, smoothness 0.85) and rippled by a normal map of crossing wavelets
+  (`SurfaceTextures.WaterRipples`), so the sun lays a path of glints across it and the sky sheens off it towards the
+  horizon. A second layer of the ripples, four times finer, drifts across the first at about 25 cm/s, so the glints
+  shimmer, and the lake's swells drift at about 5 cm/s (`WaterRules.Drift`); both stay still with reduced motion on. The
   course is the lake's water with a line of orange floats on a rope near each edge, its walls are orange and white
   floating booms, wet at the foot, and one lake grid reaches the horizon round it as the grass does round the Earth
   tracks (`TrackCatalog.Lake`), with the track's own patch only a collider. Rocks take the trees' place (asteroids sunk
