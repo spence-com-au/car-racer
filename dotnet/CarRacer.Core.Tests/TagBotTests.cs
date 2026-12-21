@@ -219,7 +219,8 @@ namespace CarRacer.Core.Tests
             var chasers = new[] { At(66f, 66f), At(-60f, -22f) };
             for (float t = 0f; t < 10f && bot.NextNode != Downtown.Junction(1, 0); t += Step)
             {
-                state = CarModel.Step(state, bot.KeepAway(state, position, Step, chasers), grounded: true, Step, tuning);
+                var input = bot.KeepAway(state, position, Step, chasers);
+                state = CarModel.Step(state, input, grounded: true, Step, tuning);
                 position += state.Velocity * Step;
             }
 

@@ -54,7 +54,8 @@ namespace CarRacer.Core.Arena
         /// How many times its own top speed and acceleration It has in <paramref name="mode"/>: more in Tag, to catch
         /// the runners, and less in Reverse Tag, to be caught.
         /// </summary>
-        public static float ItSpeedFactorIn(GameMode mode) => mode == GameMode.ReverseTag ? ReverseItSpeedFactor : ItSpeedFactor;
+        public static float ItSpeedFactorIn(GameMode mode) =>
+            mode == GameMode.ReverseTag ? ReverseItSpeedFactor : ItSpeedFactor;
     }
 
     /// <summary>One player's place when a Tag event ends.</summary>
@@ -136,7 +137,12 @@ namespace CarRacer.Core.Arena
             var ids = new List<int>(_order);
             ids.Sort((x, y) =>
             {
-                int byTime = _mostWins ? ItMs(y, nowMs).CompareTo(ItMs(x, nowMs)) : ItMs(x, nowMs).CompareTo(ItMs(y, nowMs));
+                int byTime = ItMs(x, nowMs).CompareTo(ItMs(y, nowMs));
+                if (_mostWins)
+                {
+                    byTime = -byTime;
+                }
+
                 return byTime != 0 ? byTime : _order.IndexOf(x).CompareTo(_order.IndexOf(y));
             });
 
