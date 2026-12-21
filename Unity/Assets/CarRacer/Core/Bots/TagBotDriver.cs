@@ -377,15 +377,15 @@ namespace CarRacer.Core.Bots
 
         /// <summary>
         /// Where to go on to from <see cref="_to"/>, arriving from <see cref="_from"/> at <paramref name="speed"/>. A
-        /// turn the bot is too fast to slow for before the node is no way on, and too fast for all of them it takes the
-        /// gentlest, whatever it is after: it comes to a node that fast after going straight for a runner, or finding
-        /// its way again, with no turn planned.
+        /// turn the bot is too fast to slow for before it starts turning, <see cref="ArriveRadius"/> short of the node,
+        /// is no way on, and too fast for all of them it takes the gentlest, whatever it is after: it comes to a node
+        /// that fast after going straight for a runner, or finding its way again, with no turn planned.
         /// </summary>
         private int Choose(Vec3 position, float speed, Goal goal, Vec3 point)
         {
             var neighbours = _routes.Neighbours(_to);
             bool canTurnBack = neighbours.Count == 1;
-            float left = (_city.Nodes[_to] - position).Flattened.Length;
+            float toTurn = Math.Max(0f, (_city.Nodes[_to] - position).Flattened.Length - ArriveRadius);
             int gentlest = -1;
             float gentlestCorner = -1f;
             _ways.Clear();
@@ -397,7 +397,7 @@ namespace CarRacer.Core.Bots
                 }
 
                 float corner = CornerSpeed(_from, _to, next, float.MaxValue);
-                if (speed * speed <= corner * corner + 2f * _tuning.Braking * left)
+                if (speed * speed <= corner * corner + 2f * _tuning.Braking * toTurn)
                 {
                     _ways.Add(next);
                 }
