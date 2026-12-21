@@ -12,13 +12,17 @@ changes.
   org `Workflows` ruleset's `claude-review.yaml`. A draft gets no review, and the ruleset reviews one marked ready only
   on its next push.
 - **Keep PRs small enough to review in full** — roughly under 1,500 changed lines and one concern each. The automated
-  reviewer reads only part of a larger PR and won't approve it. Split big work into a stack of PRs, each based on the
-  one before; when a lower one is squash-merged, rebase the rest onto `master` so each diff shows only its own change.
+  reviewer reads only part of a larger PR and won't approve it. Split big work into a series of PRs into `master`,
+  opening each only once the one before has merged. Until then keep the next part on a branch of its own; once the one
+  before is squash-merged, move it across with `git rebase --onto origin/master <base>`, where `<base>` is the earlier
+  PR's commit it was built on, so its diff shows only its own change. A PR based on another branch gets no review or
+  required checks, which cover only PRs into `master`, and a PR into `master` that still carries an open PR's commits
+  merges them with its own.
 - **A PR is not done when it is opened.** Watch it: fix failing checks, and address each review finding or reply with
   why not, then resolve the thread.
-- **Ask before enabling squash auto-merge** (`gh pr merge --auto --squash`), as
-  [`.claude/rules/org/pull-request.md`](.claude/rules/org/pull-request.md) says, and don't merge by hand. Auto-merge
-  fires as soon as the rules in force on `master` are met; read them from
+- **Leave merging to the user.** Open PRs with auto-merge off, don't ask about turning it on, and don't merge by hand:
+  the user turns squash auto-merge on, as [`.claude/rules/org/pull-request.md`](.claude/rules/org/pull-request.md) says.
+  It fires as soon as the rules in force on `master` are met; read them from
   `gh api repos/{owner}/{repo}/rules/branches/master` rather than assuming a given check or an open thread holds it
   back.
 
@@ -49,11 +53,21 @@ shellcheck server/*.sh
 docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.7    # workflows
 ```
 
+A cloud session starts without most of these tools. Install them outside the checkout, and `mdformat` as below:
+
+```sh
+curl -sSL https://dot.net/v1/dotnet-install.sh | bash -s -- --channel 8.0     # .NET 8 SDK, into ~/.dotnet
+uv tool install shellcheck-py==0.10.0.1     # the version actionlint's image bundles; later ones add checks CI lacks
+go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.7     # run as `actionlint`, as there's no Docker daemon
+export PATH="$HOME/.dotnet:$HOME/go/bin:$PATH"
+```
+
 - **C# style lives in `.editorconfig`**: Allman braces, braces always, `_camelCase` private fields, no unused usings.
   `dotnet format` and `ruff` fix what they can in place; CI runs them in check mode.
 - **`mdformat` formats Markdown** to `.mdformat.toml`: each paragraph and list item filled to its `wrap` width and table
   columns padded. Install it with the Lint workflow's `Markdown` job's `pipx install` command, whose pinned versions and
-  Python 3.13 keep local output the same as CI's.
+  Python 3.13 keep local output the same as CI's. A cloud session has no `pipx`, and its `pip` can't install one: pass
+  the same pins to `uv tool install --python 3.13`, each `--preinstall` as a `--with`.
 - **Every file under `Unity/Assets` needs a `.meta` file.** Files written outside the editor get one from
   `tools/generate_unity_meta.py` (deterministic GUIDs); CI fails if any are missing.
 - **Unity code can't be compiled outside CI here.** The `Build` workflow compiles it, runs the EditMode/PlayMode tests
