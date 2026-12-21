@@ -144,6 +144,53 @@ namespace CarRacer.Core.Tests
         }
 
         [Fact]
+        public void ItLeavesARunnerOnALotForOneInTheStreets()
+        {
+            // On the lot of the block west of It, squeezed in between its buildings, nearer by road than the runner up
+            // the street: nearest the street south of the block.
+            var it = At(-22f, -44f);
+            var state = Facing(Vec3.Forward);
+            var onALot = At(-44f, -54f);
+            var upTheStreet = At(-22f, 20f);
+            Assert.False(Downtown.IsOpen(onALot));
+            Assert.True(Routes.Apart(it, onALot) < Routes.Apart(it, upTheStreet));
+
+            var bot = Bot();
+            bot.Chase(state, it, Step, new[] { onALot, upTheStreet });
+            Assert.Equal(Downtown.Junction(1, 1), bot.NextNode);
+
+            // With nobody else to chase, as Reverse Tag's chasers have only It, it makes for the street nearest it.
+            bot = Bot();
+            bot.Chase(state, it, Step, new[] { onALot });
+            Assert.Equal(Downtown.Junction(1, 0), bot.NextNode);
+        }
+
+        [Fact]
+        public void ReverseTagsItRunsFromAChaserOnALot()
+        {
+            var it = At(-22f, -44f);
+            var state = Facing(Vec3.Forward);
+            var inACourtyard = At(-44f, -44f);
+            var keepingAway = Bot().KeepAway(state, it, Step, new[] { inACourtyard });
+            Assert.Equal(Bot().Flee(state, it, Step, inACourtyard), keepingAway);
+        }
+
+        [Fact]
+        public void ABotPushedOntoALotDrivesForTheStreetUntilStuck()
+        {
+            // In a courtyard facing south, with the street it is after to the north: no turn round is open, so rather
+            // than back off every time it tries, it drives for the street and backs off only once stuck.
+            var bot = Bot();
+            var state = Facing(-Vec3.Forward);
+            var position = At(-44f, -42f);
+            var runner = new[] { At(-22f, 20f) };
+            for (float t = 0f; t < TagBotDriver.StuckSeconds; t += Step)
+            {
+                Assert.True(bot.Chase(state, position, Step, runner).Throttle > 0f, $"after {t} s");
+            }
+        }
+
+        [Fact]
         public void ItGoesStraightForARunnerCloseByInTheOpen()
         {
             var input = Bot().Chase(Facing(Vec3.Forward), At(-22f, -44f), Step, new[] { At(-18f, -30f) });

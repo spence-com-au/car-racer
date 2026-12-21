@@ -7,14 +7,15 @@ using UnityEngine;
 namespace CarRacer.Tests
 {
     /// <summary>
-    /// Each of Tag's cities builds from code and the City Kit, hidden until shown, with its lots and barrier solid.
+    /// Each of Tag's cities builds from code and the City Kit, hidden until shown, with its buildings and barrier
+    /// solid.
     /// </summary>
     public class CityVenueTests
     {
         [TestCase(0)]
         [TestCase(1)]
         [TestCase(2)]
-        public void TheCityBuildsHiddenWithItsBuildingsBakedAndItsLotsSolid(int index)
+        public void TheCityBuildsHiddenWithItsBuildingsBakedAndSolid(int index)
         {
             var layout = CityCatalog.Layouts[index];
             var parent = new GameObject("World").transform;
@@ -33,12 +34,12 @@ namespace CarRacer.Tests
                     Assert.IsNull(building.GetComponent<Collider>(), building.name);
                 }
 
-                var lots = city.GetComponentsInChildren<BoxCollider>().Where(c => c.name == "City lot").ToList();
-                Assert.AreEqual(layout.Buildings.Count, lots.Count);
-
-                // Standing on the ground, well above a car.
-                Assert.IsTrue(lots.All(lot =>
-                    lot.size.y > 5f && Mathf.Approximately(lot.transform.position.y, lot.size.y / 2f)));
+                // Each building solid on its own, so a car can squeeze between two, standing on the ground well above
+                // a car.
+                var solids = city.GetComponentsInChildren<BoxCollider>().Where(c => c.name == "City building").ToList();
+                Assert.Greater(solids.Count, buildings.Count, "a box to each building, several to a mesh");
+                Assert.IsTrue(solids.All(solid =>
+                    solid.size.y > 5f && Mathf.Approximately(solid.transform.position.y, solid.size.y / 2f)));
 
                 Assert.AreEqual(
                     4, city.GetComponentsInChildren<BoxCollider>().Count(c => c.name.StartsWith("City barrier")));

@@ -369,8 +369,9 @@ namespace CarRacer.Core.Arena
         }
 
         /// <summary>
-        /// Whether a car can be at <paramref name="point"/>: inside the fence, clear of the buildings and the
-        /// fountains.
+        /// Whether <paramref name="point"/> is on the streets, alleys and plazas that bots keep to: inside the fence,
+        /// clear of the lots the buildings stand on and the fountains. A car can also squeeze between two buildings
+        /// onto a lot.
         /// </summary>
         public bool IsOpen(Vec3 point)
         {

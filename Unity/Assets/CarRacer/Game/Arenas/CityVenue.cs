@@ -13,18 +13,16 @@ namespace CarRacer.Game.Arenas
     /// One of Tag's cities (design doc §7.0), built from code beside the arenas: its flat ground
     /// (<see cref="CityMeshBuilder"/>), a barrier round the outer street as round a track, the plazas' fountains and
     /// Kenney City Kit buildings (<see cref="CityScenery"/>) baked a block, or a stretch of fronts, to a mesh. Cars
-    /// collide with the ground, the barrier, the fountains and each block's lot as a whole, so a gap between two
-    /// buildings is no way in. Its streets, paving and buildings take the tints of its <see cref="CityLook"/>. It is
-    /// drawn only while <see cref="Show"/> says so; its colliders stay, as another track's do. Unity doesn't free
-    /// meshes and materials made in code with their objects, so it destroys its own.
+    /// collide with the ground, the barrier, the fountains and each building on a block as the box round it, so a car
+    /// can squeeze through a gap between two; the fronts beyond the barrier are out of reach. Its streets, paving and
+    /// buildings take the tints of its <see cref="CityLook"/>. It is drawn only while <see cref="Show"/> says so; its
+    /// colliders stay, as another track's do. Unity doesn't free meshes and materials made in code with their
+    /// objects, so it destroys its own.
     /// </summary>
     public sealed class CityVenue : MonoBehaviour
     {
         private const float BarrierHeight = 1.2f;
         private const float BarrierThickness = 0.6f;
-
-        /// <summary>How high each block's lot collides: well above any car, however it lands.</summary>
-        private const float LotHeight = 12f;
 
         private const float BasinHeight = 0.5f;
 
@@ -56,7 +54,6 @@ namespace CarRacer.Game.Arenas
             city.BuildBarrier();
             city.BuildFountains();
             city.BuildBuildings();
-            city.BuildLots();
             city._renderers = city.GetComponentsInChildren<Renderer>();
             city.Show(false);
             return city;
@@ -145,7 +142,10 @@ namespace CarRacer.Game.Arenas
             }
         }
 
-        /// <summary>The buildings, a mesh to each of <see cref="CityScenery.Chunks"/>, if the kit loads.</summary>
+        /// <summary>
+        /// The buildings, a mesh to each of <see cref="CityScenery.Chunks"/>, and each on a block solid as the box
+        /// round it, if the kit loads.
+        /// </summary>
         private void BuildBuildings()
         {
             if (!Load())
@@ -155,26 +155,31 @@ namespace CarRacer.Game.Arenas
 
             var material = Own(SimpleMaterials.Textured(_texture));
             material.color = _layout.Look.Buildings.ToColour();
-            var chunks = CityScenery.Chunks(
-                _layout, model => _models.TryGetValue(model, out var m) ? m.Max - m.Min : Vec3.Zero);
+            Vec3 Size(string model) => _models.TryGetValue(model, out var m) ? m.Max - m.Min : Vec3.Zero;
+            var chunks = CityScenery.Chunks(_layout, Size);
             for (int i = 0; i < chunks.Count; i++)
             {
                 foreach (var (_, data) in SceneryMesh.Build(chunks[i], _models, NoColours))
                 {
                     Surface($"City buildings {i}", data, material, solid: false, ShadowCastingMode.On);
                 }
-            }
-        }
 
-        /// <summary>Each block's lot as one solid, so cars keep to the streets whatever is drawn on it.</summary>
-        private void BuildLots()
-        {
-            foreach (var lot in _layout.Buildings)
-            {
-                var box = new GameObject("City lot").AddComponent<BoxCollider>();
-                box.transform.SetParent(transform, false);
-                box.transform.position = lot.Middle.ToUnity() + Vector3.up * (LotHeight / 2f);
-                box.size = new Vector3(lot.Width, LotHeight, lot.Depth);
+                // The fronts, after the blocks' lots, stand beyond the barrier.
+                if (i >= _layout.Buildings.Count)
+                {
+                    continue;
+                }
+
+                foreach (var building in chunks[i])
+                {
+                    var size = Size(building.Model);
+                    var footprint = CityScenery.Footprint(building, size);
+                    float height = size.Y * building.Scale;
+                    var box = new GameObject("City building").AddComponent<BoxCollider>();
+                    box.transform.SetParent(transform, false);
+                    box.transform.position = footprint.Middle.ToUnity() + Vector3.up * (height / 2f);
+                    box.size = new Vector3(footprint.Width, height, footprint.Depth);
+                }
             }
         }
 

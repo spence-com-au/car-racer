@@ -24,18 +24,7 @@ namespace CarRacer.Core.Tests
 
         public static IEnumerable<object[]> Cities => TestCities.Names;
 
-        /// <summary>
-        /// The ground a building stands on: its footprint, turned as it is, as the rectangle round it.
-        /// </summary>
-        private static GroundRect Footprint(PropPlacement p)
-        {
-            var size = Size(p.Model) * p.Scale;
-            bool turned = MathF.Abs(MathF.Sin(p.Yaw)) > 0.5f;
-            float halfX = (turned ? size.Z : size.X) / 2f;
-            float halfZ = (turned ? size.X : size.Z) / 2f;
-            return new GroundRect(
-                p.Position.X - halfX, p.Position.X + halfX, p.Position.Z - halfZ, p.Position.Z + halfZ);
-        }
+        private static GroundRect Footprint(PropPlacement p) => CityScenery.Footprint(p, Size(p.Model));
 
         /// <summary>The way a building's shopfront faces: the kit's -z, turned.</summary>
         private static Vec3 Facing(PropPlacement p) => -new Vec3(MathF.Sin(p.Yaw), 0f, MathF.Cos(p.Yaw));
@@ -156,10 +145,43 @@ namespace CarRacer.Core.Tests
                 built += chunks[i].Sum(p => Size(p.Model).X * p.Scale);
             }
 
-            Assert.True(built / frontage > 0.85f, $"{built:0} m built of {frontage:0} m");
+            Assert.True(built / frontage > 0.8f, $"{built:0} m built of {frontage:0} m");
             var fronts = chunks.Skip(city.Buildings.Count).SelectMany(c => c).Sum(p => Size(p.Model).X * p.Scale);
             float round = 2f * (city.Fronts[0].Width + city.Fronts[2].Depth);
             Assert.True(fronts / round > 0.85f, $"{fronts:0} m of fronts round {round:0} m");
+        }
+
+        [Theory]
+        [MemberData(nameof(Cities))]
+        public void ACarCanSqueezeBetweenSomeBuildings(string name)
+        {
+            // Neighbours in a row on a lot, side by side, with more than a car's width between them: on a lot, the
+            // buildings facing the same way are one row.
+            var city = TestCities.Named(name);
+            float car = 2f * Physics.Footprint.Car.HalfWidth + 0.2f;
+            int ways = 0;
+            foreach (var chunk in Placed[name].Take(city.Buildings.Count))
+            {
+                foreach (var a in chunk)
+                {
+                    foreach (var b in chunk.Where(b => Vec3.Dot(Facing(a), Facing(b)) > 0.99f))
+                    {
+                        // Along the row, with nothing of it in the gap.
+                        bool alongX = MathF.Abs(Facing(a).Z) > 0.5f;
+                        float Along(PropPlacement p) => alongX ? p.Position.X : p.Position.Z;
+                        var (fa, fb) = (Footprint(a), Footprint(b));
+                        float gap = alongX ? fb.MinX - fa.MaxX : fb.MinZ - fa.MaxZ;
+                        bool next = !chunk.Any(c =>
+                            Vec3.Dot(Facing(a), Facing(c)) > 0.99f && Along(c) > Along(a) && Along(c) < Along(b));
+                        if (gap > car && next)
+                        {
+                            ways++;
+                        }
+                    }
+                }
+            }
+
+            Assert.True(ways >= 10, $"{ways} gaps a car fits through");
         }
 
         [Theory]

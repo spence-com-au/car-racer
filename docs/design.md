@@ -489,18 +489,21 @@ Sumo (a floating platform that shrank until one car was left on it) was dropped:
     offices of two to four storeys, and towers of seven to thirteen in the city's share (`CityLayout.TowerShare`: none
     in Old Town, a fifth Downtown and half Uptown), from Kenney's City Kit (Commercial) (`CityScenery`) stand in rows
     inside a 3 m pavement round each block, shopfronts to the street: on a block a row along each side, each taking the
-    corner ahead of it, round a hidden courtyard; beside an alley one row facing the street. A row's buildings stand
-    side by side, any length left over shared out as gaps, and they are baked a block to a mesh, so a camera in one
-    street doesn't draw the far side of the city. Each block's lot collides as one box, or one each side of an alley, so
-    a gap is no way in. The outer street is fenced with a track's barrier and lined beyond it with rows of fronts facing
-    in, a street's length to a mesh. Each fountain is a stone basin brimming with water round a column and a bowl, solid
-    as a wall. Every city (`CityVenue`) is built in the scene, and only the one Tag is in is drawn, only during Tag:
-    elsewhere it would cost frames wherever a track can see it. The ground (`CityMeshBuilder`) is flat: asphalt, paving
-    and kerbs meet edge to edge, so a car mounts a pavement without a bump, and every street between junctions has a
-    dashed centre line and a zebra crossing at each end. It starts south of the first plaza's fountain facing the
-    street, and the runners at the junctions round the edge, the corners first, each facing clockwise along the outer
-    street. Bots drive by a map of the city (`CityLayout.Nodes` and `Roads`): the junctions, the alleys' mouths and the
-    middles of each plaza's sides, joined by the streets, the alleys and a way across each corner of a plaza.
+    corner ahead of it, round a hidden courtyard; beside an alley one row facing the street. A row's buildings, scaled
+    to 2.9 m storeys, stand side by side, any length left over pooled into gaps of 2.5 m or more for a car to squeeze
+    through, or one gap if there's less, and they are baked a block to a mesh, so a camera in one street doesn't draw
+    the far side of the city. Each building on a block collides as the box round it, so a car can squeeze through a gap
+    between two wide enough for it, onto the paving behind, a courtyard's included; bots keep to the streets, go after a
+    car on them before one on a lot and, with only that, drive the streets nearest it. The outer street is fenced with a
+    track's barrier and lined beyond it with rows of fronts facing in, a street's length to a mesh. Each fountain is a
+    stone basin brimming with water round a column and a bowl, solid as a wall. Every city (`CityVenue`) is built in the
+    scene, and only the one Tag is in is drawn, only during Tag: elsewhere it would cost frames wherever a track can see
+    it. The ground (`CityMeshBuilder`) is flat: asphalt, paving and kerbs meet edge to edge, so a car mounts a pavement
+    without a bump, and every street between junctions has a dashed centre line and a zebra crossing at each end. It
+    starts south of the first plaza's fountain facing the street, and the runners at the junctions round the edge, the
+    corners first, each facing clockwise along the outer street. Bots drive by a map of the city (`CityLayout.Nodes` and
+    `Roads`): the junctions, the alleys' mouths and the middles of each plaza's sides, joined by the streets, the alleys
+    and a way across each corner of a plaza.
   - **In the game:** the lobby offers it as a fourth mode, after Monster Jam, with the hint "Bump a car to make it It.
     Least time as It after 3 minutes wins." and a City button stepping through the cities (`LobbySettings.City`,
     remembered on the host's phone). The countdown carries the city to every phone (`RaceCountdownMessage.City`,
