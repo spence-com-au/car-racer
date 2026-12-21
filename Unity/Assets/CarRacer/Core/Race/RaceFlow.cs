@@ -814,6 +814,17 @@ namespace CarRacer.Core.Race
         public static bool LinesUp(RacePhase previous, RacePhase phase) =>
             phase == RacePhase.Countdown || (phase == RacePhase.Racing && previous != RacePhase.Countdown);
 
+        /// <summary>
+        /// The track to show in <paramref name="phase"/>, given the next event's settings, <paramref name="next"/>,
+        /// and the track showing now, <paramref name="current"/>: in the lobby, the track picked for a single race, so
+        /// everyone waits on it and can try it out (design doc §11); otherwise the one showing, as an event's own track
+        /// comes with its countdown, and a cup's or another mode's next event has no track to pick.
+        /// </summary>
+        public static int LobbyTrack(RacePhase phase, LobbySettings next, int current) =>
+            phase == RacePhase.Lobby && next.Mode == GameMode.Race && !next.CupChosen
+                ? TrackCatalog.Clamp(next.Track)
+                : current;
+
         /// <summary>Whether the cars are monster trucks in <paramref name="phase"/> of a <paramref name="mode"/> event: through Monster Jam, and cars again in the lobby.</summary>
         public static bool AreTrucks(GameMode mode, RacePhase phase) => mode == GameMode.Monster && phase != RacePhase.Lobby;
 

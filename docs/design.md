@@ -874,9 +874,11 @@ effects look is in §13 Art (**Item effects**).
   - Both cups race every track, so a new track joins them (a test enforces it).
 - **In the scene** (`TrackCatalog`): every track is built at once, each moved to its own patch of ground clear of the
   others and of the arenas, and one grass grid covers them all (§13 Art). The host picks the track in the lobby
-  (remembered); the countdown carries its index (protocol 10) and everyone lines up on that track's grid. Each phone's
-  checkpoint detector, its bots' drivers and the mini-map switch with it. The item box list holds every track's boxes
-  and the Battle bowl's; each event only reaches its own.
+  (remembered), and every phone moves to it as soon as it is picked, putting its car on its grid, so the track shows
+  behind the lobby and can be tried out (`EventCars.LobbyTrack`; a cup or another mode keeps the track showing). The
+  countdown carries its index (protocol 10) and everyone lines up on that track's grid. Each phone's checkpoint
+  detector, its bots' drivers and the mini-map switch with it. The item box list holds every track's boxes and the
+  Battle bowl's; each event only reaches its own.
 - **Ramps and boosts** (`RampsAndBoosts`, the Ramps rule in §11): each track works out where its ramps and boost pads go
   from its own geometry, the same every time. A **ramp** (5 m wide, rising 1 m over 5.5 m, in the middle of the road)
   needs a flat, straight run-up and 24 m of straight-ish road to land on, clear of the grid, the item box rows and any
