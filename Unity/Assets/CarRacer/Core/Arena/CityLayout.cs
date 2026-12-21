@@ -95,6 +95,9 @@ namespace CarRacer.Core.Arena
         /// <summary>The pavement round each block, its kerb included.</summary>
         public const float PavementWidth = 3f;
 
+        /// <summary>How far inside the barrier a car that got past it is put back.</summary>
+        public const float BarrierClearance = 2f;
+
         /// <summary>The kerb along a pavement's street side.</summary>
         public const float KerbWidth = 0.4f;
 
@@ -408,6 +411,24 @@ namespace CarRacer.Core.Arena
             return alley.AlongX
                 ? new GroundRect(block.MinX, block.MaxX, middle.Z - half, middle.Z + half)
                 : new GroundRect(middle.X - half, middle.X + half, block.MinZ, block.MaxZ);
+        }
+
+        /// <summary>
+        /// Where to put a car at <paramref name="point"/> back on the outer street, <see cref="BarrierClearance"/>
+        /// inside the barrier it got past, or null if it is inside the fence.
+        /// </summary>
+        public Vec3? BackInside(Vec3 point)
+        {
+            if (Fenced.Contains(point))
+            {
+                return null;
+            }
+
+            var street = Fenced.Inset(BarrierClearance);
+            return new Vec3(
+                Math.Clamp(point.X, street.MinX, street.MaxX),
+                0f,
+                Math.Clamp(point.Z, street.MinZ, street.MaxZ));
         }
 
         /// <summary>

@@ -79,6 +79,16 @@ namespace CarRacer.Game.Screens
         public CityLayout EventCity =>
             CityCatalog.Layouts[_session != null && _session.Race != null ? CityCatalog.Clamp(_session.Race.City) : 0];
 
+        /// <summary>The city cars must stay in: <see cref="EventCity"/> while Tag is being played, or null.</summary>
+        public CityLayout FencedCity
+        {
+            get
+            {
+                var race = _session != null ? _session.Race : null;
+                return race != null && race.Phase == RacePhase.Racing && TagRules.IsTag(race.Mode) ? EventCity : null;
+            }
+        }
+
         /// <summary>The hosted or joined session, if any.</summary>
         public NetworkSession Session => _session;
 
@@ -398,6 +408,7 @@ namespace CarRacer.Game.Screens
             if (Car != null)
             {
                 Car.PitLane = PitLane;
+                Car.City = FencedCity;
                 Car.RideBoostPads(RampsAndBoosts);
                 Car.FaceGorillas(Gorillas, ClockMs);
             }
