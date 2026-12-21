@@ -145,10 +145,10 @@ namespace CarRacer.Core.Bots
         public int NextNode => _to;
 
         /// <summary>
-        /// Drives as It after the nearest by road of <paramref name="runners"/>, every other car, preferring one on open
-        /// ground: one that has squeezed between buildings onto a lot is somewhere It can't follow, so it goes after
-        /// another, or with none, round the streets nearest it, ready for it to come out. Reverse Tag's chasers drive
-        /// this way after It. The car's tuning carries It's speed edge (<see cref="TagRules.ItSpeedFactor"/>).
+        /// Drives as It after the nearest by road of <paramref name="runners"/>, every other car, preferring one on
+        /// open ground: one that has squeezed between buildings onto a lot is somewhere It can't follow, so it goes
+        /// after another, or with none, round the streets nearest it, ready for it to come out. Reverse Tag's chasers
+        /// drive this way after It. The car's tuning carries It's speed edge (<see cref="TagRules.ItSpeedFactor"/>).
         /// </summary>
         public CarInput Chase(CarState state, Vec3 position, float deltaSeconds, IReadOnlyList<Vec3> runners)
         {
