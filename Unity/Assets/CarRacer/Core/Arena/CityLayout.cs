@@ -115,6 +115,7 @@ namespace CarRacer.Core.Arena
 
         private readonly int[,] _alongXMiddles;
         private readonly int[,] _alongZMiddles;
+        private readonly List<List<(Vec3 Front, Vec3 Facing, float Width)>> _gaps;
         private readonly List<int>[,] _alongXStops;
         private readonly List<int>[,] _alongZStops;
 
@@ -167,7 +168,7 @@ namespace CarRacer.Core.Arena
             Fountains = fountains;
             Buildings = BuildingFootprints();
             Fronts = FrontStrips();
-            Scenery = CityScenery.Chunks(this);
+            Scenery = CityScenery.Chunks(this, out _gaps);
             var solids = new List<GroundRect>[Buildings.Count];
             for (int i = 0; i < solids.Length; i++)
             {
@@ -559,11 +560,10 @@ namespace CarRacer.Core.Arena
         }
 
         /// <summary>
-        /// A way into each gap between two buildings wide enough for a bot (<see cref="Gaps"/>), from the middle of the
-        /// street it opens onto to the buildings' backs: just short of the alley behind, or in the courtyard. It ends
-        /// there, the turn out of the gap too tight for a bot, so bots take it only after a car in it, and back out. A
-        /// gap that leads into the back of another building, or whose ends would crowd another node, is left off the
-        /// map.
+        /// A way into each gap between two buildings wide enough for a bot, from the middle of the street it opens onto
+        /// to the buildings' backs: just short of the alley behind, or in the courtyard. It ends there, the turn out of
+        /// the gap too tight for a bot, so bots take it only after a car in it, and back out. A gap that leads into the
+        /// back of another building, or whose ends would crowd another node, is left off the map.
         /// </summary>
         private void AddGaps(List<Vec3> nodes, List<CityRoad> roads)
         {
@@ -572,8 +572,14 @@ namespace CarRacer.Core.Arena
             {
                 var lot = Buildings[i];
                 bool courtyard = Math.Min(lot.Width, lot.Depth) >= 2f * CityScenery.BlockRowDepth;
-                foreach (var (front, facing, width) in Gaps(i))
+                foreach (var (edge, facing, width) in _gaps[i])
                 {
+                    if (width < 2f * halfCar)
+                    {
+                        continue;
+                    }
+
+                    var front = new Vec3(edge.X, Centre.Y, edge.Z);
                     var mouth = front + facing * (PavementWidth + StreetWidth / 2f);
                     float behind = courtyard
                         ? CityScenery.BlockRowDepth
@@ -603,50 +609,6 @@ namespace CarRacer.Core.Arena
             }
 
             return true;
-        }
-
-        /// <summary>
-        /// Each gap a car can squeeze through between neighbours in a row on lot <paramref name="lot"/>: the middle of
-        /// its mouth, on the line of the row's fronts, the way the row faces, and how wide it is.
-        /// </summary>
-        public IEnumerable<(Vec3 Front, Vec3 Facing, float Width)> Gaps(int lot)
-        {
-            var chunk = Scenery[lot];
-            for (int a = 0; a < chunk.Count; a++)
-            {
-                var facing = CityScenery.Facing(chunk[a]);
-                bool alongX = Math.Abs(facing.Z) > 0.5f;
-                var fa = Solids[lot][a];
-                float aEnd = alongX ? fa.MaxX : fa.MaxZ;
-                int next = -1;
-                float nextStart = float.MaxValue;
-                for (int b = 0; b < chunk.Count; b++)
-                {
-                    var fb = Solids[lot][b];
-                    float bStart = alongX ? fb.MinX : fb.MinZ;
-                    bool sameRow = Vec3.Dot(facing, CityScenery.Facing(chunk[b])) > 0.99f;
-                    if (sameRow && bStart >= aEnd - 0.01f && bStart < nextStart)
-                    {
-                        next = b;
-                        nextStart = bStart;
-                    }
-                }
-
-                float width = nextStart - aEnd;
-                if (next < 0 || width < 2f * (Physics.Footprint.Car.HalfWidth + GapClearance))
-                {
-                    continue;
-                }
-
-                // The fronts' line: the side of the building the row faces.
-                float along = (aEnd + nextStart) / 2f;
-                float depth = Math.Abs(Vec3.Dot(new Vec3(fa.Width, 0f, fa.Depth), facing));
-                float line = Vec3.Dot(fa.Middle, facing) + depth / 2f;
-                var front = alongX
-                    ? new Vec3(along, Centre.Y, facing.Z * line)
-                    : new Vec3(facing.X * line, Centre.Y, along);
-                yield return (front, facing, width);
-            }
         }
 
         /// <summary>The nodes along the stretch of street <paramref name="point"/> is on, along X or along Z.</summary>

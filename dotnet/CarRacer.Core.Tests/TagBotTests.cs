@@ -143,9 +143,53 @@ namespace CarRacer.Core.Tests
             Assert.Equal(Downtown.Junction(1, 0), bot.NextNode);
         }
 
+        [Theory]
+        [MemberData(nameof(TestCities.Names), MemberType = typeof(TestCities))]
+        public void ARunnerPassingAGapIsInTheStreetUntilItTurnsIn(string name)
+        {
+            var city = TestCities.Named(name);
+            var routes = city.Routes;
+            for (int end = 0; end < city.Nodes.Count; end++)
+            {
+                if (routes.Neighbours(end).Count != 1)
+                {
+                    continue;
+                }
+
+                var mouth = city.Nodes[routes.Neighbours(end)[0]];
+                var inward = (city.Nodes[end] - mouth).Flattened.Normalized;
+                var passing = mouth + inward * (CityLayout.StreetWidth / 2f - 1f);
+                var turnedIn = mouth + inward * (CityLayout.StreetWidth / 2f + CityLayout.PavementWidth + 1f);
+                Assert.False(routes.IsDeadEnd(routes.NearestRoad(passing, out _)), $"{passing - city.Centre}");
+                Assert.True(routes.IsDeadEnd(routes.NearestRoad(turnedIn, out _)), $"{turnedIn - city.Centre}");
+            }
+        }
+
+        [Fact]
+        public void ItLeavesARunnerItCannotReachForOneItCan()
+        {
+            // In among the buildings on the block west of It, nearer by road than the runner up the street.
+            var it = At(-22f, -44f);
+            var state = Facing(Vec3.Forward);
+            var offTheMap = At(-44f, -54f);
+            var upTheStreet = At(-22f, 20f);
+            Assert.True(Routes.OnALot(offTheMap));
+            Assert.False(Routes.IsDeadEnd(Routes.NearestRoad(offTheMap, out _)));
+            Assert.True(Routes.Apart(it, offTheMap) < Routes.Apart(it, upTheStreet));
+
+            var bot = Bot();
+            bot.Chase(state, it, Step, new[] { offTheMap, upTheStreet });
+            Assert.Equal(Downtown.Junction(1, 1), bot.NextNode);
+
+            // With nobody else to chase, as Reverse Tag's chasers have only It, it makes for the street nearest it.
+            bot = Bot();
+            bot.Chase(state, it, Step, new[] { offTheMap });
+            Assert.Equal(Downtown.Junction(1, 0), bot.NextNode);
+        }
+
         /// <summary>
-        /// Each way into a courtyard: It, from the junction nearest it, chases a runner parked at its end, through the
-        /// gap, then cruises back out to the streets, on open ground all the while.
+        /// Each way into a courtyard: It, from the street beside the gap, chases a runner parked at its end, through
+        /// the gap, then cruises back out to the streets, on open ground all the while.
         /// </summary>
         [Theory]
         [MemberData(nameof(TestCities.Names), MemberType = typeof(TestCities))]

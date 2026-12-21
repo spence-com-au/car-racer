@@ -562,10 +562,15 @@ namespace CarRacer.Core.Bots
             return (road.From == a && road.To == b) || (road.From == b && road.To == a);
         }
 
+        /// <summary>
+        /// The nearest by road of <paramref name="runners"/>, and of those, one a bot can drive up to before one on a
+        /// lot off any way into a gap, such as in a courtyard with no gap wide enough for a bot.
+        /// </summary>
         private bool TryNearestByRoad(Vec3 position, IReadOnlyList<Vec3> runners, out Vec3 nearest)
         {
             nearest = default;
             float best = float.MaxValue;
+            bool bestReachable = false;
             if (runners == null)
             {
                 return false;
@@ -573,10 +578,12 @@ namespace CarRacer.Core.Bots
 
             foreach (var runner in runners)
             {
+                bool reachable = !_routes.OnALot(runner) || _routes.IsDeadEnd(_routes.NearestRoad(runner, out _));
                 float apart = _routes.Apart(position, runner);
-                if (apart < best)
+                if (reachable != bestReachable ? reachable : apart < best)
                 {
                     best = apart;
+                    bestReachable = reachable;
                     nearest = runner;
                 }
             }
