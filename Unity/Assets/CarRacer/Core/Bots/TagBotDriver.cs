@@ -256,8 +256,7 @@ namespace CarRacer.Core.Bots
                 && !CanReachForwards(state.Heading, position, target))
             {
                 // Too close to something to turn that far going forwards: a three-point turn, backing off first.
-                _reverseSeconds = ReverseSeconds;
-                _to = -1;
+                BackOff();
             }
 
             if (_reverseSeconds > 0f)
@@ -280,12 +279,18 @@ namespace CarRacer.Core.Bots
             _stuckSeconds = throttle > 0f && speed < StuckSpeed ? _stuckSeconds + deltaSeconds : 0f;
             if (_stuckSeconds > StuckSeconds)
             {
-                _stuckSeconds = 0f;
-                _reverseSeconds = ReverseSeconds;
-                _to = -1;
+                BackOff();
             }
 
             return new CarInput(steer, throttle);
+        }
+
+        /// <summary>Backs off for <see cref="ReverseSeconds"/>, no longer stuck, to find its way again.</summary>
+        private void BackOff()
+        {
+            _stuckSeconds = 0f;
+            _reverseSeconds = ReverseSeconds;
+            _to = -1;
         }
 
         /// <summary>
