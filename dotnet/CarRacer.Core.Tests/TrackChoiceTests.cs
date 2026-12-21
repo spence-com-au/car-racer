@@ -68,11 +68,9 @@ namespace CarRacer.Core.Tests
                 areas.Add((layout.Definition.Id, minX, maxX, minZ, maxZ));
             }
 
-            foreach (var mode in ArenaLayout.Arenas)
+            foreach (var (name, centre, reach) in ArenaLayout.Grounds())
             {
-                var centre = ArenaLayout.CentreFor(mode);
-                float reach = ArenaLayout.GroundReach(mode);
-                areas.Add((mode.ToString(), centre.X - reach, centre.X + reach, centre.Z - reach, centre.Z + reach));
+                areas.Add((name, centre.X - reach, centre.X + reach, centre.Z - reach, centre.Z + reach));
             }
 
             for (int a = 0; a < areas.Count; a++)
@@ -92,10 +90,8 @@ namespace CarRacer.Core.Tests
             var world = TrackCatalog.WorldGround();
             var areas = TrackCatalog.Layouts.Where(l => l.Definition.Setting == TrackSetting.Earth)
                 .Select(TrackCatalog.Ground).ToList();
-            foreach (var mode in ArenaLayout.Arenas)
+            foreach (var (_, centre, reach) in ArenaLayout.Grounds())
             {
-                var centre = ArenaLayout.CentreFor(mode);
-                float reach = ArenaLayout.GroundReach(mode);
                 areas.Add((centre.X - reach, centre.X + reach, centre.Z - reach, centre.Z + reach));
             }
 

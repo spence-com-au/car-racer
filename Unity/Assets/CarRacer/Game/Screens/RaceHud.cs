@@ -490,7 +490,8 @@ namespace CarRacer.Game.Screens
             }
             else if (race != null && EventCars.InCity(race.Mode, race.Phase))
             {
-                DrawCityMap(paint, mapArea, CityCatalog.Downtown, EventCars.MarkedIt(race));
+                var city = CityCatalog.Layouts[CityCatalog.Clamp(race.City)];
+                DrawCityMap(paint, mapArea, city, EventCars.MarkedIt(race));
             }
 
             DrawDriftMeter(paint, car, width);

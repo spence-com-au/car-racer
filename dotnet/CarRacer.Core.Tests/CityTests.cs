@@ -19,7 +19,7 @@ namespace CarRacer.Core.Tests
 
         /// <summary>A two-by-one city with the given blocks, to see what it refuses.</summary>
         private static CityLayout Layout(IReadOnlyList<(int, int)> plazas, IReadOnlyList<CityAlley> alleys) =>
-            new CityLayout("Test", Vec3.Zero, columns: 2, rows: 1, 30f, 30f, plazas, alleys);
+            new CityLayout("Test", Vec3.Zero, columns: 2, rows: 1, 30f, 30f, plazas, alleys, towerShare: 0f);
 
         private static IEnumerable<(int Column, int Row)> Blocks(CityLayout city) =>
             from row in Enumerable.Range(0, city.Rows)
@@ -332,18 +332,34 @@ namespace CarRacer.Core.Tests
         }
 
         [Fact]
-        public void TagsArenaIsDowntown()
+        public void TagsArenaIsACityNotTheModesOwn()
         {
             Assert.Contains(GameMode.Tag, ArenaLayout.Arenas);
-            Assert.Equal(Downtown.Centre, ArenaLayout.CentreFor(GameMode.Tag));
-            Assert.Equal(Downtown.Fenced.Width / 2f, ArenaLayout.StartRadiusFor(GameMode.Tag));
-            var reach = ArenaLayout.GroundReach(GameMode.Tag);
-            var ground = new GroundRect(-reach, reach, -reach, reach).Moved(Downtown.Centre);
-            Assert.All(Downtown.Fronts, f => Assert.True(Inside(f, ground)));
-            for (int slot = 0; slot < LobbyRoster.MaxPlayers; slot++)
-            {
-                Assert.Equal(Downtown.StartSlot(slot).Position, ArenaLayout.StartSlotFor(GameMode.Tag, slot).Position);
-            }
+            Assert.Throws<ArgumentException>(() => ArenaLayout.CentreFor(GameMode.Tag));
+            Assert.Throws<ArgumentException>(() => ArenaLayout.GroundReach(GameMode.Tag));
+            Assert.Throws<ArgumentException>(() => ArenaLayout.StartSlotFor(GameMode.Tag, 0));
+            Assert.Equal(
+                CityCatalog.Layouts.Select(city => city.Name),
+                ArenaLayout.Grounds().Select(ground => ground.Name).Skip(2));
+        }
+
+        [Theory]
+        [MemberData(nameof(Cities))]
+        public void TheGroundReachesPastTheFronts(string name)
+        {
+            var city = TestCities.Named(name);
+            float reach = city.GroundReach;
+            var ground = new GroundRect(-reach, reach, -reach, reach).Moved(city.Centre);
+            Assert.All(city.Fronts, f => Assert.True(Inside(f, ground)));
+        }
+
+        [Fact]
+        public void EveryCityHasItsOwnName()
+        {
+            Assert.Equal(CityCatalog.Count, CityCatalog.Layouts.Select(city => city.Name).Distinct().Count());
+            Assert.Equal(1, CityCatalog.Clamp(1));
+            Assert.Equal(0, CityCatalog.Clamp(CityCatalog.Count));
+            Assert.Equal(0, CityCatalog.Clamp(-1));
         }
 
         private static bool Inside(GroundRect inner, GroundRect outer) =>

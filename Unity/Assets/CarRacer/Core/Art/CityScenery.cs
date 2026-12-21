@@ -41,9 +41,6 @@ namespace CarRacer.Core.Art
         /// <summary>How deep each row on a block's lot is: a building deeper than this is scaled down to fit.</summary>
         public const float BlockRowDepth = 9f;
 
-        /// <summary>The share of buildings that are towers.</summary>
-        public const float TowerShare = 0.2f;
-
         /// <summary>
         /// The fronts round the outer street come in chunks no longer than this, about a block and a street.
         /// </summary>
@@ -56,6 +53,8 @@ namespace CarRacer.Core.Art
         /// </summary>
         public static List<List<PropPlacement>> Chunks(CityLayout city, Func<string, Vec3> size)
         {
+            float towerShare = city.TowerShare;
+
             // A fixed seed, so the placement is the same every time.
             var random = new Random(1);
             var chunks = new List<List<PropPlacement>>();
@@ -65,7 +64,7 @@ namespace CarRacer.Core.Art
                 chunks.Add(chunk);
                 if (Math.Min(lot.Width, lot.Depth) >= 2f * BlockRowDepth)
                 {
-                    AddPinwheel(chunk, lot, size, random);
+                    AddPinwheel(chunk, lot, size, towerShare, random);
                     continue;
                 }
 
@@ -77,7 +76,7 @@ namespace CarRacer.Core.Art
                     float edge = south ? lot.MinZ : lot.MaxZ;
                     var outward = new Vec3(0f, 0f, south ? -1f : 1f);
                     var from = new Vec3(lot.MinX, 0f, edge);
-                    AddRow(chunk, from, new Vec3(lot.MaxX, 0f, edge), outward, lot.Depth, size, random);
+                    AddRow(chunk, from, new Vec3(lot.MaxX, 0f, edge), outward, lot.Depth, size, towerShare, random);
                 }
                 else
                 {
@@ -85,7 +84,7 @@ namespace CarRacer.Core.Art
                     float edge = west ? lot.MinX : lot.MaxX;
                     var outward = new Vec3(west ? -1f : 1f, 0f, 0f);
                     var from = new Vec3(edge, 0f, lot.MinZ);
-                    AddRow(chunk, from, new Vec3(edge, 0f, lot.MaxZ), outward, lot.Width, size, random);
+                    AddRow(chunk, from, new Vec3(edge, 0f, lot.MaxZ), outward, lot.Width, size, towerShare, random);
                 }
             }
 
@@ -108,7 +107,7 @@ namespace CarRacer.Core.Art
                     chunks.Add(chunk);
                     var from = start + along * (length * i / pieces);
                     var to = start + along * (length * (i + 1) / pieces);
-                    AddRow(chunk, from, to, inward, depth, size, random);
+                    AddRow(chunk, from, to, inward, depth, size, towerShare, random);
                 }
             }
 
@@ -138,7 +137,7 @@ namespace CarRacer.Core.Art
         /// of the next, so the four meet without overlapping round a courtyard.
         /// </summary>
         private static void AddPinwheel(
-            List<PropPlacement> chunk, GroundRect lot, Func<string, Vec3> size, Random random)
+            List<PropPlacement> chunk, GroundRect lot, Func<string, Vec3> size, float towerShare, Random random)
         {
             const float d = BlockRowDepth;
             var south = new Vec3(0f, 0f, -1f);
@@ -147,16 +146,17 @@ namespace CarRacer.Core.Art
             var southEast = new Vec3(lot.MaxX, 0f, lot.MinZ);
             var northEast = new Vec3(lot.MaxX, 0f, lot.MaxZ);
             var northWest = new Vec3(lot.MinX, 0f, lot.MaxZ);
-            AddRow(chunk, southWest, southEast - east * d, south, d, size, random);
-            AddRow(chunk, southEast, northEast + south * d, east, d, size, random);
-            AddRow(chunk, northEast, northWest + east * d, -south, d, size, random);
-            AddRow(chunk, northWest, southWest - south * d, -east, d, size, random);
+            AddRow(chunk, southWest, southEast - east * d, south, d, size, towerShare, random);
+            AddRow(chunk, southEast, northEast + south * d, east, d, size, towerShare, random);
+            AddRow(chunk, northEast, northWest + east * d, -south, d, size, towerShare, random);
+            AddRow(chunk, northWest, southWest - south * d, -east, d, size, towerShare, random);
         }
 
         /// <summary>
         /// Buildings side by side from <paramref name="from"/> to <paramref name="to"/>, along the edge of a lot, their
         /// fronts on it facing <paramref name="facing"/> and none deeper than <paramref name="depth"/>. Each is picked
-        /// at random from those that still fit, until none does; what is left of the edge is shared out between them.
+        /// at random from those that still fit, until none does, a tower about <paramref name="towerShare"/> of the
+        /// time; what is left of the edge is shared out between them.
         /// </summary>
         private static void AddRow(
             List<PropPlacement> chunk,
@@ -165,6 +165,7 @@ namespace CarRacer.Core.Art
             Vec3 facing,
             float depth,
             Func<string, Vec3> size,
+            float towerShare,
             Random random)
         {
             float length = (to - from).Length;
@@ -175,7 +176,7 @@ namespace CarRacer.Core.Art
             while (true)
             {
                 // A tower where one fits, or else a house.
-                bool tower = random.NextDouble() < TowerShare;
+                bool tower = random.NextDouble() < towerShare;
                 Fitting(tower ? Towers : Houses, length - used, depth, size, fits);
                 if (fits.Count == 0 && tower)
                 {

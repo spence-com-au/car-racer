@@ -31,6 +31,17 @@ namespace CarRacer.Core.Tests
         }
 
         [Fact]
+        public void CleaningKeepsEveryCityAndResetsAnUnknownOneToTheFirst()
+        {
+            var settings = LobbySettings.Default;
+            Assert.Equal(0, settings.City);
+            settings.City = CityCatalog.Count - 1;
+            Assert.Equal(CityCatalog.Count - 1, settings.Clean().City);
+            settings.City = CityCatalog.Count;
+            Assert.Equal(0, settings.Clean().City);
+        }
+
+        [Fact]
         public void TheBotButtonStepsThroughEveryDifficultyEasiestFirstAndWraps()
         {
             var difficulty = BotDifficulty.VeryEasy;

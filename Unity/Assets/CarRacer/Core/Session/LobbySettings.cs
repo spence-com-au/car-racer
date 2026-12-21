@@ -9,8 +9,8 @@ using CarRacer.Core.Track;
 namespace CarRacer.Core.Session
 {
     /// <summary>
-    /// What the next event will be (design doc §11): the mode, laps and track of a single event or
-    /// which cup, the rules, and the bots. The host keeps them and sends them to every phone, so the
+    /// What the next event will be (design doc §11): the mode, laps and track (or Tag's city) of a single
+    /// event or which cup, the rules, and the bots. The host keeps them and sends them to every phone, so the
     /// room leader can change them from a guest phone when the host is a server (design doc §2.3).
     /// </summary>
     public struct LobbySettings : IEquatable<LobbySettings>
@@ -37,6 +37,9 @@ namespace CarRacer.Core.Session
         public int Cup;
 
         public bool ReverseGrid;
+
+        /// <summary>Which of <see cref="CityCatalog.Layouts"/> Tag is played in.</summary>
+        public int City;
 
         public static LobbySettings Default => new LobbySettings
         {
@@ -66,6 +69,7 @@ namespace CarRacer.Core.Session
             clean.BotFill = Math.Max(0, Math.Min(LobbyRoster.MaxPlayers, BotFill));
             clean.BotDifficulty = Array.IndexOf(BotDifficulties, BotDifficulty) >= 0 ? BotDifficulty : BotDifficulty.Normal;
             clean.Cup = Cup >= 0 && Cup <= Cups.All.Count ? Cup : 0;
+            clean.City = CityCatalog.Clamp(City);
             return clean;
         }
 
@@ -79,6 +83,7 @@ namespace CarRacer.Core.Session
             w.WriteByte((byte)BotDifficulty);
             w.WriteByte((byte)Cup);
             w.WriteBool(ReverseGrid);
+            w.WriteByte((byte)City);
         }
 
         public static LobbySettings Read(NetReader r) => new LobbySettings
@@ -91,14 +96,18 @@ namespace CarRacer.Core.Session
             BotDifficulty = (BotDifficulty)r.ReadByte(),
             Cup = r.ReadByte(),
             ReverseGrid = r.ReadBool(),
+            City = r.ReadByte(),
         };
 
         public bool Equals(LobbySettings other) =>
             Mode == other.Mode && Laps == other.Laps && Track == other.Track && Rules.ToByte() == other.Rules.ToByte()
-            && BotFill == other.BotFill && BotDifficulty == other.BotDifficulty && Cup == other.Cup && ReverseGrid == other.ReverseGrid;
+            && BotFill == other.BotFill && BotDifficulty == other.BotDifficulty && Cup == other.Cup && ReverseGrid == other.ReverseGrid
+            && City == other.City;
 
         public override bool Equals(object obj) => obj is LobbySettings other && Equals(other);
 
-        public override int GetHashCode() => HashCode.Combine((int)Mode, Laps, Track, Rules.ToByte(), BotFill, (int)BotDifficulty, Cup, ReverseGrid);
+        public override int GetHashCode() => HashCode.Combine(
+            HashCode.Combine((int)Mode, Laps, Track, Rules.ToByte(), BotFill, (int)BotDifficulty, Cup, ReverseGrid),
+            City);
     }
 }

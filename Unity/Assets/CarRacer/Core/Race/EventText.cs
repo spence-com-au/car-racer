@@ -24,13 +24,19 @@ namespace CarRacer.Core.Race
         /// <summary>"Very easy", "Easy", "Normal" or "Hard".</summary>
         public static string DifficultyName(BotDifficulty difficulty) => difficulty == BotDifficulty.VeryEasy ? "Very easy" : difficulty.ToString();
 
-        /// <summary>The track's name for a race ("Canyon Hairpins"), or the arena's.</summary>
-        public static string EventName(GameMode mode, int trackIndex) =>
-            mode == GameMode.Race ? TrackCatalog.Layouts[TrackCatalog.Clamp(trackIndex)].Definition.DisplayName : ModeName(mode);
+        /// <summary>
+        /// The track's name for a race ("Canyon Hairpins"), Tag's with its city ("Tag in Old Town"), or the arena's.
+        /// </summary>
+        public static string EventName(GameMode mode, int trackIndex, int city) => mode switch
+        {
+            GameMode.Race => TrackCatalog.Layouts[TrackCatalog.Clamp(trackIndex)].Definition.DisplayName,
+            GameMode.Tag => $"Tag in {CityCatalog.Layouts[CityCatalog.Clamp(city)].Name}",
+            _ => ModeName(mode),
+        };
 
         /// <summary>
-        /// What the next event will be: "Race, 3 laps, Canyon Hairpins" or "Grand Prix, 3 laps a race", and any rules
-        /// turned off or silly extras on.
+        /// What the next event will be: "Race, 3 laps, Canyon Hairpins", "Tag in Old Town" or "Grand Prix, 3 laps a
+        /// race", and any rules turned off or silly extras on.
         /// </summary>
         public static string SettingsSummary(LobbySettings settings)
         {
@@ -39,8 +45,8 @@ namespace CarRacer.Core.Race
             string what = settings.CupChosen
                 ? $"{Cups.All[settings.Cup - 1].Name}, {laps} a race"
                 : settings.Mode == GameMode.Race
-                    ? $"Race, {laps}, {EventName(GameMode.Race, settings.Track)}"
-                    : ModeName(settings.Mode);
+                    ? $"Race, {laps}, {EventName(GameMode.Race, settings.Track, 0)}"
+                    : EventName(settings.Mode, 0, settings.City);
             string rules = RulesNote(settings.Rules);
             return rules.Length == 0 ? what : what + ". " + rules;
         }

@@ -277,22 +277,23 @@ namespace CarRacer.Core.Arena
         /// </summary>
         public static readonly GameMode[] Arenas = { GameMode.Battle, GameMode.Monster, GameMode.Tag };
 
-        /// <summary>The arena's centre in <paramref name="mode"/> (one of <see cref="Arenas"/>).</summary>
+        /// <summary>The walled arena's centre in <paramref name="mode"/>, Battle or Monster.</summary>
+        /// <exception cref="ArgumentException">For Tag, whose centre is its city's.</exception>
         public static Vec3 CentreFor(GameMode mode) => mode switch
         {
             GameMode.Monster => MonsterCentre,
-            GameMode.Tag => CityCatalog.Downtown.Centre,
+            GameMode.Tag => throw InCity(),
             _ => BattleCentre,
         };
 
         /// <summary>
-        /// The arena's radius, to the inside of its wall, in <paramref name="mode"/> (one of <see cref="Arenas"/>). The
-        /// city is square, and this is how far its fence is from its centre along X and Z.
+        /// The walled arena's radius, to the inside of its wall, in <paramref name="mode"/>, Battle or Monster.
         /// </summary>
+        /// <exception cref="ArgumentException">For Tag, whose fence is its city's.</exception>
         public static float StartRadiusFor(GameMode mode) => mode switch
         {
             GameMode.Monster => MonsterRules.StadiumRadius,
-            GameMode.Tag => CityCatalog.Downtown.Fenced.Width / 2f,
+            GameMode.Tag => throw InCity(),
             _ => BattleRules.BowlRadius,
         };
 
@@ -300,11 +301,26 @@ namespace CarRacer.Core.Arena
         private const float WalledFloorOverhang = 2f;
 
         /// <summary>
-        /// How far the floor of <paramref name="mode"/>'s arena (one of <see cref="Arenas"/>) reaches from its centre
+        /// How far the floor of <paramref name="mode"/>'s walled arena, Battle or Monster, reaches from its centre
         /// along X and Z. It stays clear of every track's ground.
         /// </summary>
-        public static float GroundReach(GameMode mode) =>
-            mode == GameMode.Tag ? CityCatalog.Downtown.GroundReach : StartRadiusFor(mode) + WalledFloorOverhang;
+        /// <exception cref="ArgumentException">For Tag, whose ground is its city's.</exception>
+        public static float GroundReach(GameMode mode) => StartRadiusFor(mode) + WalledFloorOverhang;
+
+        /// <summary>
+        /// The ground under each arena, square round its centre: Battle's bowl and the Monster Jam stadium out to
+        /// <see cref="GroundReach"/>, and every one of Tag's cities out to its <see cref="CityLayout.GroundReach"/>,
+        /// all of it built in the scene. Each stays clear of every track's ground and of the others.
+        /// </summary>
+        public static IEnumerable<(string Name, Vec3 Centre, float Reach)> Grounds()
+        {
+            yield return (nameof(GameMode.Battle), BattleCentre, GroundReach(GameMode.Battle));
+            yield return (nameof(GameMode.Monster), MonsterCentre, GroundReach(GameMode.Monster));
+            foreach (var city in CityCatalog.Layouts)
+            {
+                yield return (city.Name, city.Centre, city.GroundReach);
+            }
+        }
 
         /// <summary>
         /// The Monster Jam stadium's ramps: four kickers round a ring halfway out, each facing along
@@ -331,19 +347,18 @@ namespace CarRacer.Core.Arena
         }
 
         /// <summary>
-        /// The starting spot of the car on grid slot <paramref name="slot"/>: in the city's <see
-        /// cref="CityLayout.StartSlot"/> in Tag, else one of <see cref="LobbyRoster.MaxPlayers"/> spots round the ring.
+        /// The starting spot of the car on grid slot <paramref name="slot"/> in Battle or Monster: one of
+        /// <see cref="LobbyRoster.MaxPlayers"/> spots round the ring.
         /// </summary>
+        /// <exception cref="ArgumentException">For Tag, whose spots are its city's.</exception>
         public static ArenaSlot StartSlotFor(GameMode mode, int slot)
         {
-            if (mode == GameMode.Tag)
-            {
-                return CityCatalog.Downtown.StartSlot(slot);
-            }
-
             var slots = StartSlots(CentreFor(mode), StartRadiusFor(mode), LobbyRoster.MaxPlayers);
             return slots[((slot % slots.Count) + slots.Count) % slots.Count];
         }
+
+        private static ArgumentException InCity() =>
+            new ArgumentException("Tag is played in whichever city the lobby chose, so ask it rather than the mode.");
 
         /// <summary>Starting spots are on a circle at this share of the arena's radius.</summary>
         public const float StartRingFraction = 0.7f;

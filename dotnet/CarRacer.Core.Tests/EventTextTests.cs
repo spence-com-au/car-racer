@@ -18,10 +18,11 @@ namespace CarRacer.Core.Tests
             Assert.Equal(
                 new[] { "Race", "Battle", "Monster Jam", "Tag" },
                 new[] { GameMode.Race, GameMode.Battle, GameMode.Monster, GameMode.Tag }.Select(EventText.ModeName));
-            Assert.Equal("Tag", EventText.EventName(GameMode.Tag, 3));
+            Assert.Equal("Tag in Old Town", EventText.EventName(GameMode.Tag, 3, 1));
+            Assert.Equal("Tag in Downtown", EventText.EventName(GameMode.Tag, 0, 99));
             Assert.Equal(new[] { "Very easy", "Easy", "Normal", "Hard" }, LobbySettings.BotDifficulties.Select(EventText.DifficultyName));
-            Assert.Equal(TrackCatalog.Layouts[0].Definition.DisplayName, EventText.EventName(GameMode.Race, 99));
-            Assert.Equal("Battle", EventText.EventName(GameMode.Battle, 3));
+            Assert.Equal(TrackCatalog.Layouts[0].Definition.DisplayName, EventText.EventName(GameMode.Race, 99, 1));
+            Assert.Equal("Battle", EventText.EventName(GameMode.Battle, 3, 1));
             Assert.Equal(string.Empty, EventText.RulesNote(EventRules.Default));
             Assert.Equal("Rules: no items", EventText.RulesNote(new EventRules(true, false, true)));
             Assert.Equal("Silly: ramps", EventText.RulesNote(EventRules.Default.WithRampsAndBoosts(true)));

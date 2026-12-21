@@ -347,7 +347,8 @@ namespace CarRacer.Game.Net
 
             var settings = _session.Settings;
             _signature.Append(_session.LeaderId).Append('/').Append(settings.Mode).Append(settings.Laps).Append(settings.Track)
-                .Append(settings.BotFill).Append(settings.BotDifficulty).Append(settings.Rules.ToByte()).Append(_cup.Signature).Append(_tv.Signature);
+                .Append(settings.BotFill).Append(settings.BotDifficulty).Append(settings.Rules.ToByte()).Append(_cup.Signature).Append(_tv.Signature)
+                .Append(settings.City);
             if (_session.LeadsRoom)
             {
                 _signature.Append(_hostAddresses).Append(_joinLink).Append(_session.CanStart);
@@ -599,7 +600,7 @@ namespace CarRacer.Game.Net
             return false;
         }
 
-        /// <summary>The leader's settings for a single event: mode, laps and track.</summary>
+        /// <summary>The leader's settings for a single event: mode, laps and track, or Tag's city.</summary>
         private void AddSingleEventSettings(VisualElement panel)
         {
             var settings = _session.Settings;
@@ -629,6 +630,16 @@ namespace CarRacer.Game.Net
             }
 
             panel.Add(row);
+            if (settings.Mode == GameMode.Tag)
+            {
+                string city = CityCatalog.Layouts[CityCatalog.Clamp(settings.City)].Name;
+                panel.Add(UiKit.Button("City: " + city, () => Change(s =>
+                {
+                    s.City = (s.City + 1) % CityCatalog.Count;
+                    return s;
+                })));
+            }
+
             if (settings.Mode != GameMode.Race)
             {
                 return;

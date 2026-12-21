@@ -25,6 +25,7 @@ namespace CarRacer.Game.Net
         public const string RulesKey = "eventRules";
         public const string CupKey = "cupChoice";
         public const string ReverseGridKey = "reverseGrid";
+        public const string CityKey = "tagCity";
         public const string SaveKey = "cupSave";
 
         /// <summary>
@@ -41,6 +42,7 @@ namespace CarRacer.Game.Net
             RulesKey,
             CupKey,
             ReverseGridKey,
+            CityKey,
         };
 
         private NetworkSession _session;
@@ -90,6 +92,7 @@ namespace CarRacer.Game.Net
             settings.BotDifficulty = (BotDifficulty)PlayerPrefs.GetInt(BotDifficultyKey, (int)settings.BotDifficulty);
             settings.Cup = PlayerPrefs.GetInt(CupKey, settings.Cup);
             settings.ReverseGrid = PlayerPrefs.GetInt(ReverseGridKey, settings.ReverseGrid ? 1 : 0) == 1;
+            settings.City = PlayerPrefs.GetInt(CityKey, settings.City);
             return settings.Clean();
         }
 
@@ -104,6 +107,7 @@ namespace CarRacer.Game.Net
             PlayerPrefs.SetInt(BotDifficultyKey, (int)settings.BotDifficulty);
             PlayerPrefs.SetInt(CupKey, settings.Cup);
             PlayerPrefs.SetInt(ReverseGridKey, settings.ReverseGrid ? 1 : 0);
+            PlayerPrefs.SetInt(CityKey, CityCatalog.Clamp(settings.City));
         }
 
         private sealed class PlayerPrefsCupSave : ICupSaveStore

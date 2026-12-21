@@ -53,11 +53,27 @@ namespace CarRacer.Core.Tests
             var all = chunks.SelectMany(chunk => chunk).ToList();
             Assert.True(chunks.Count > city.Buildings.Count + 4, "fronts in more than one stretch a side");
             Assert.All(chunks, chunk => Assert.NotEmpty(chunk));
-            Assert.Contains(all, p => CityScenery.Towers.Contains(p.Model));
+            Assert.Equal(city.TowerShare > 0f, all.Any(p => CityScenery.Towers.Contains(p.Model)));
             Assert.Contains(all, p => CityScenery.Houses.Contains(p.Model));
             Assert.Equal(
                 all.Select(p => (p.Model, p.Position)),
                 CityScenery.Chunks(city, Size).SelectMany(c => c).Select(p => (p.Model, p.Position)));
+        }
+
+        [Fact]
+        public void UptownHasTheMostTowersAndOldTownNone()
+        {
+            float Towers(CityLayout city)
+            {
+                var all = Placed[city.Name].SelectMany(chunk => chunk).ToList();
+                return (float)all.Count(p => CityScenery.Towers.Contains(p.Model)) / all.Count;
+            }
+
+            Assert.Equal(0f, Towers(CityCatalog.OldTown));
+            Assert.True(Towers(CityCatalog.Downtown) > 0.1f, $"{Towers(CityCatalog.Downtown):P0} towers downtown");
+            Assert.True(
+                Towers(CityCatalog.Uptown) > 2f * Towers(CityCatalog.Downtown),
+                $"{Towers(CityCatalog.Uptown):P0} towers uptown, {Towers(CityCatalog.Downtown):P0} downtown");
         }
 
         [Fact]

@@ -30,6 +30,11 @@ namespace CarRacer.Core.Race
         /// <summary>Which track a race is on (an index into the game's track list); set by each countdown.</summary>
         int TrackIndex { get; }
 
+        /// <summary>
+        /// Which city Tag is in (an index into <see cref="CityCatalog"/>), 0 otherwise; set by each countdown.
+        /// </summary>
+        int City { get; }
+
         /// <summary>The host's rules for the current event, as they apply in its mode; set by each countdown.</summary>
         EventRules Rules { get; }
 
@@ -145,6 +150,7 @@ namespace CarRacer.Core.Race
         public RaceResultsMessage Results { get; private set; }
         public GameMode Mode { get; private set; }
         public int TrackIndex { get; private set; }
+        public int City { get; private set; }
 
         public EventRules Rules { get; private set; } = EventRules.Default;
 
@@ -174,11 +180,11 @@ namespace CarRacer.Core.Race
         public event Action CountdownStarted;
 
         /// <summary>
-        /// Starts the countdown for everyone in the roster, after filling the grid with bots. A race
-        /// is on track <paramref name="trackIndex"/>. Players start in order of
-        /// <paramref name="gridRank"/> by name (lowest on pole; design doc §10's reverse grid), or by
-        /// player id without one; in Tag, whoever is drawn to start as It takes pole. Returns false
-        /// outside the lobby or for a track that doesn't exist.
+        /// Starts the countdown for everyone in the roster, after filling the grid with bots. A race is on track
+        /// <paramref name="trackIndex"/>, and Tag in the city the lobby settings say. Players start in order of
+        /// <paramref name="gridRank"/> by name (lowest on pole; design doc §10's reverse grid), or by player id without
+        /// one; in Tag, whoever is drawn to start as It takes pole. Returns false outside the lobby or for a track that
+        /// doesn't exist.
         /// </summary>
         public bool Start(int laps, GameMode mode = GameMode.Race, int trackIndex = 0, Func<string, int> gridRank = null)
         {
@@ -204,6 +210,7 @@ namespace CarRacer.Core.Race
 
             Mode = mode;
             TrackIndex = trackIndex;
+            City = mode == GameMode.Tag ? CityCatalog.Clamp(_session.Settings.City) : 0;
             var ranked = new List<(int Rank, byte Id)>();
             foreach (var player in _session.Roster.Players)
             {
@@ -239,7 +246,7 @@ namespace CarRacer.Core.Race
             _session.EventInProgress = true;
             Phase = RacePhase.Countdown;
             Rules = _session.Settings.Rules.For(mode);
-            _session.Broadcast(new RaceCountdownMessage { StartAtHostMs = StartAtLocalMs, LapCount = (byte)laps, Mode = mode, TrackIndex = (byte)trackIndex, GridOrder = new List<byte>(_gridOrder), Rules = Rules.ToByte() }, reliable: true);
+            _session.Broadcast(new RaceCountdownMessage { StartAtHostMs = StartAtLocalMs, LapCount = (byte)laps, Mode = mode, TrackIndex = (byte)trackIndex, City = (byte)City, GridOrder = new List<byte>(_gridOrder), Rules = Rules.ToByte() }, reliable: true);
             CountdownStarted?.Invoke();
             return true;
         }
@@ -642,6 +649,7 @@ namespace CarRacer.Core.Race
         public int LapCount { get; private set; }
         public GameMode Mode { get; private set; }
         public int TrackIndex { get; private set; }
+        public int City { get; private set; }
         public EventRules Rules { get; private set; } = EventRules.Default;
         public long StartAtLocalMs { get; private set; }
         public StandingsMessage Standings { get; private set; }
@@ -713,6 +721,7 @@ namespace CarRacer.Core.Race
                     LapCount = countdown.LapCount;
                     Mode = countdown.Mode;
                     TrackIndex = countdown.TrackIndex;
+                    City = CityCatalog.Clamp(countdown.City);
                     Rules = EventRules.FromByte(countdown.Rules).For(countdown.Mode);
                     _gridOrder = countdown.GridOrder;
                     CupStandings = null;

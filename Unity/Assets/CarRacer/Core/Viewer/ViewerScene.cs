@@ -60,6 +60,9 @@ namespace CarRacer.Core.Viewer
         public GameMode Mode;
         public int TrackIndex;
 
+        /// <summary>Tag's city, as <see cref="IRaceView.City"/>.</summary>
+        public int City;
+
         /// <summary>The headline: the server's name in the lobby, the event under way, or "Results".</summary>
         public string Title = string.Empty;
 
@@ -118,6 +121,7 @@ namespace CarRacer.Core.Viewer
 
             scene.Mode = race.Mode;
             scene.TrackIndex = TrackCatalog.Clamp(race.TrackIndex);
+            scene.City = CityCatalog.Clamp(race.City);
             long sinceStartMs = inputs.NowMs - race.StartAtLocalMs;
             scene.Footer = EventText.RulesNote(race.Rules);
             var names = new Dictionary<byte, RosterEntry>();
@@ -129,7 +133,7 @@ namespace CarRacer.Core.Viewer
             if (phase == RacePhase.Results && race.Results != null)
             {
                 scene.Phase = ViewerPhase.Results;
-                scene.Title = "Results: " + EventText.EventName(race.Mode, scene.TrackIndex);
+                scene.Title = "Results: " + EventText.EventName(race.Mode, scene.TrackIndex, scene.City);
                 foreach (var result in race.Results.Results)
                 {
                     scene.Rows.Add(new ViewerRow
@@ -146,7 +150,7 @@ namespace CarRacer.Core.Viewer
             }
 
             scene.Phase = phase == RacePhase.Countdown ? ViewerPhase.Countdown : ViewerPhase.Racing;
-            scene.Title = EventText.EventName(race.Mode, scene.TrackIndex);
+            scene.Title = EventText.EventName(race.Mode, scene.TrackIndex, scene.City);
             scene.Clock = ClockText(race.Mode, sinceStartMs);
             scene.Countdown = EventText.Countdown(phase, -sinceStartMs);
 

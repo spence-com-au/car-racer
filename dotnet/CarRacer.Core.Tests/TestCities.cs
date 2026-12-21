@@ -28,7 +28,8 @@ namespace CarRacer.Core.Tests
                 new CityAlley(0, 1, alongX: true),
                 new CityAlley(3, 0, alongX: true),
                 new CityAlley(3, 1, alongX: false),
-            });
+            },
+            towerShare: 0.2f);
 
         public static IEnumerable<CityLayout> All => CityCatalog.Layouts.Append(Crossroads);
 

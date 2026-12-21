@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using CarRacer.Core.Arena;
 using CarRacer.Core.Track;
 using UnityEngine;
@@ -6,7 +7,7 @@ namespace CarRacer.Game.Arenas
 {
     /// <summary>
     /// The arenas (design doc §7.0), built from code next to the track scene: the walled Battle bowl,
-    /// the Monster Jam stadium with its ramps and Tag's <see cref="City"/>. The floors and walls are textured
+    /// the Monster Jam stadium with its ramps and Tag's <see cref="Cities"/>. The floors and walls are textured
     /// (<see cref="Surfaces"/>): a concrete bowl and a dirt stadium, walled with padding.
     /// </summary>
     public sealed class ArenaVenues : MonoBehaviour
@@ -21,10 +22,10 @@ namespace CarRacer.Game.Arenas
 
         private static readonly Color RampColour = new Color(0.78f, 0.6f, 0.38f);
 
-        private readonly System.Collections.Generic.List<Object> _owned = new System.Collections.Generic.List<Object>();
+        private readonly List<Object> _owned = new List<Object>();
 
-        /// <summary>Tag's city, hidden until shown.</summary>
-        public CityVenue City { get; private set; }
+        /// <summary>Tag's cities, each hidden until shown, in <see cref="CityCatalog.Layouts"/>' order.</summary>
+        public IReadOnlyList<CityVenue> Cities { get; private set; }
 
         public static ArenaVenues Build(Transform parent)
         {
@@ -32,7 +33,13 @@ namespace CarRacer.Game.Arenas
             venues.transform.SetParent(parent, false);
             venues.BuildBattle();
             venues.BuildMonster();
-            venues.City = CityVenue.Build(venues.transform, CityCatalog.Downtown);
+            var cities = new List<CityVenue>();
+            foreach (var layout in CityCatalog.Layouts)
+            {
+                cities.Add(CityVenue.Build(venues.transform, layout));
+            }
+
+            venues.Cities = cities;
             return venues;
         }
 

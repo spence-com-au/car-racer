@@ -470,34 +470,43 @@ Sumo (a floating platform that shrank until one car was left on it) was dropped:
     `RaceTimeMs`). Protocol 42.
   - **Too few cars:** with fewer than two cars Tag has nobody to chase, so a host alone with bots off gets bots to 4
     (`TagRules.BotFill`).
-  - **The city** (`CityLayout`, generated like the arenas): a daytime downtown south of the track scene: 3×3 blocks 30 m
-    square with 14 m streets between and round them, 146 m across, the middle block a plaza with a fountain to circle,
-    and a 6 m alley through each block either side of the plaza, on the fountain's line. Shops and offices of two to
-    four storeys, with a tower of seven to thirteen here and there, from Kenney's City Kit (Commercial) (`CityScenery`)
-    stand in rows inside a 3 m pavement round each block, shopfronts to the street: on a block a row along each side,
-    each taking the corner ahead of it, round a hidden courtyard; beside an alley one row facing the street. A row's
-    buildings stand side by side, any length left over shared out as gaps, and they are baked a block to a mesh, so a
-    camera in one street doesn't draw the far side of the city. Each block's lot collides as one box, or one each side
-    of an alley, so a gap is no way in. The outer street is fenced with a track's barrier and lined beyond it with rows
-    of fronts facing in, a street's length to a mesh. The fountain is a stone basin brimming with water round a column
-    and a bowl, solid as a wall. The city (`CityVenue`) is drawn only during Tag: elsewhere it would cost frames
-    wherever a track can see it. The ground (`CityMeshBuilder`) is flat: asphalt, paving and kerbs meet edge to edge, so
-    a car mounts a pavement without a bump, and every street between junctions has a dashed centre line and a zebra
-    crossing at each end. It starts south of the fountain facing the street, and the runners at the junctions round the
-    edge, the corners first, each facing clockwise along the outer street. Bots drive by a map of the city
-    (`CityLayout.Nodes` and `Roads`): the junctions, the alleys' mouths and the middles of the plaza's sides, joined by
-    the streets, the alleys and a way across each of the plaza's corners.
+  - **The cities** (`CityCatalog`, each a `CityLayout` generated like the arenas): a daytime grid of blocks with 14 m
+    streets between and round them, some blocks plazas with a fountain to circle and some with a 6 m alley through the
+    middle, along X or along Z; a layout refuses a plaza or alley off its grid, a block given both and a city with no
+    plaza. **Downtown**, south of the track scene, has 3×3 blocks 30 m square, 146 m across, the middle one a plaza and
+    an alley through each block either side of it, on the fountain's line. **Old Town**, north of the oval, has 4×4
+    blocks 30 m square, 190 m across, for more streets to dodge down: two plazas on a diagonal and four alleys turning
+    round them like a pinwheel, each leading towards a plaza. **Uptown**, north of Old Town, has 3×3 long blocks 48 m
+    along X and 30 m along Z, 200 m by 146 m, so its streets along X are long and fast: a plaza in the middle, an alley
+    along Z through the block either side of it and one along X through two corners. Shops and offices of two to four
+    storeys, and towers of seven to thirteen in the city's share (`CityLayout.TowerShare`: none in Old Town, a fifth
+    Downtown and half Uptown), from Kenney's City Kit (Commercial) (`CityScenery`) stand in rows inside a 3 m pavement
+    round each block, shopfronts to the street: on a block a row along each side, each taking the corner ahead of it,
+    round a hidden courtyard; beside an alley one row facing the street. A row's buildings stand side by side, any
+    length left over shared out as gaps, and they are baked a block to a mesh, so a camera in one street doesn't draw
+    the far side of the city. Each block's lot collides as one box, or one each side of an alley, so a gap is no way in.
+    The outer street is fenced with a track's barrier and lined beyond it with rows of fronts facing in, a street's
+    length to a mesh. Each fountain is a stone basin brimming with water round a column and a bowl, solid as a wall.
+    Every city (`CityVenue`) is built in the scene, and only the one Tag is in is drawn, only during Tag: elsewhere it
+    would cost frames wherever a track can see it. The ground (`CityMeshBuilder`) is flat: asphalt, paving and kerbs
+    meet edge to edge, so a car mounts a pavement without a bump, and every street between junctions has a dashed centre
+    line and a zebra crossing at each end. It starts south of the first plaza's fountain facing the street, and the
+    runners at the junctions round the edge, the corners first, each facing clockwise along the outer street. Bots drive
+    by a map of the city (`CityLayout.Nodes` and `Roads`): the junctions, the alleys' mouths and the middles of each
+    plaza's sides, joined by the streets, the alleys and a way across each corner of a plaza.
   - **In the game:** the lobby offers it as a fourth mode, after Monster Jam, with the hint "Bump a car to make it It.
-    Least time as It after 3 minutes wins." The chase camera, with Look back. It carries a flashing red-and-blue light
-    bar on its roof and a tall red beam that shows over the rooftops (`TagBeacon`), with a siren that fades with
-    distance; with reduced motion the lights glow steadily. The HUD shows place, time as It and the time left, "You're
-    It", "Tag in 2" or "Runner" in the item slot, a city mini-map with It's dot ringed, the edge arrows and "You're It!"
-    or "Tagged Sam!" for the two cars of a tag (with a thump for the one tagged) and "Sam is It" for everyone else. Bots
-    route along the streets (§9): It chases the runner nearest by road, and a runner cruises until It is within about 40
-    m, then turns at each junction for the way furthest from It. A dropped or backgrounded player's car is driven by a
-    bot as in any event, still It if it was, and its time as It counts for that player. Tag stays out of the cups, and
-    Car stats and Vehicles apply as in any event. The TV shows the city from above with It ringed and each standing's
-    time as It, and Tag has its own tune (`MusicChoice.City`).
+    Least time as It after 3 minutes wins." and a City button stepping through the cities (`LobbySettings.City`,
+    remembered on the host's phone). The countdown carries the city to every phone (`RaceCountdownMessage.City`,
+    protocol 43), and the lobby's next event and the TV's title name it ("Tag in Old Town"). The chase camera, with Look
+    back. It carries a flashing red-and-blue light bar on its roof and a tall red beam that shows over the rooftops
+    (`TagBeacon`), with a siren that fades with distance; with reduced motion the lights glow steadily. The HUD shows
+    place, time as It and the time left, "You're It", "Tag in 2" or "Runner" in the item slot, a city mini-map with It's
+    dot ringed, the edge arrows and "You're It!" or "Tagged Sam!" for the two cars of a tag (with a thump for the one
+    tagged) and "Sam is It" for everyone else. Bots route along the streets (§9): It chases the runner nearest by road,
+    and a runner cruises until It is within about 40 m, then turns at each junction for the way furthest from It. A
+    dropped or backgrounded player's car is driven by a bot as in any event, still It if it was, and its time as It
+    counts for that player. Tag stays out of the cups, and Car stats and Vehicles apply as in any event. The TV shows
+    the city from above with It ringed and each standing's time as It, and Tag has its own tune (`MusicChoice.City`).
 - **Placings** (`EliminationTracker`): survivors first (most lives first), then everyone else in reverse order of going
   out, each with the time they lasted. An event with one player lasts until they are out.
 - **Start:** cars start evenly round a circle at 70% of the arena's radius, facing the centre.
@@ -1158,6 +1167,7 @@ effects look is in §13 Art (**Item effects**).
 | **M24: Demo**                                 | A Demo button on the main menu: bots race offline with nobody driving, one race after another on each track in turn, with the camera cutting from car to car.                                                                                                                                                         |
 | **M25: Realistic items**                      | Explosions with fire, smoke, sparks and scorches, finned rockets with flames and trails, a Bomb with a lit fuse, a Shockwave throwing up dust, forked Lightning, an oil puddle with a sheen, real nails, a Shield bubble, boost flames, blasts that fade with range and throw cars up, and oil that makes cars slip.  |
 | **M26: Tag**                                  | A new event type: Tag round a city of blocks. The rules and referee (protocol 42), the city and its street meshes, street-routing bots, the city in the scene with a mini-map, the mode in the game (lobby, touches, speed edge, beacon and siren, HUD), the TV view and a city tune.                                 |
+| **M27: More cities**                          | Two more cities for Tag, Old Town and Uptown, each with its own layout and share of towers, chosen in the lobby and carried in the countdown (protocol 43).                                                                                                                                                           |
 | Later                                         | A custom Cast receiver drawing the viewer on the TV.                                                                                                                                                                                                                                                                  |
 
 Not planned: internet play, accounts, analytics, host migration, publishing to Google Play (releases go to GitHub

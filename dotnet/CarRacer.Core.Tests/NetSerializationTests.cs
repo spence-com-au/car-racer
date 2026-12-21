@@ -122,6 +122,7 @@ namespace CarRacer.Core.Tests
                 TrackIndex = 2,
                 GridOrder = new List<byte> { 3, 1, 2 },
                 Rules = 6,
+                City = 2,
             })));
             Assert.Equal(5000, countdown.StartAtHostMs);
             Assert.Equal(3, countdown.LapCount);
@@ -129,6 +130,7 @@ namespace CarRacer.Core.Tests
             Assert.Equal(2, countdown.TrackIndex);
             Assert.Equal(new byte[] { 3, 1, 2 }, countdown.GridOrder);
             Assert.Equal(6, countdown.Rules);
+            Assert.Equal(2, countdown.City);
 
             var finished = Assert.IsType<PlayerFinishedMessage>(MessageCodec.Decode(MessageCodec.Encode(new PlayerFinishedMessage
             {
