@@ -786,14 +786,14 @@ effects look is in §13 Art (**Item effects**).
    through the tracks and back to no vote (`VoteTrackMessage`), every lobby shows the count ("Votes: Canyon 2 · Oval 1",
    `TrackVotes`), and the host gets a "Go with it" button when the most-voted track isn't their pick. A tie never
    overrides the host's pick. Votes go in the roster (protocol 17) and are cleared when the lobby reopens after an
-   event.
+   event. In Tag the host picks a city rather than a track (§7.0), and guests have no vote on it.
    - **Tabs** (`SessionOverlay`): the lobby panel splits these settings over three tabs, so no one page carries them
      all. On the room leader's phone, **Players** lists who is in, then the join address, the next event in a line
      ("Next: Race, 3 laps, Canyon Hairpins") and the guests' votes with "Go with it". **Event** has single event or cup,
-     mode, laps, track and bots, and **Rules** the seven rules. A guest's phone has the same tabs: **Players** who is
-     in, **Event** the next event and their track vote, and **Rules** the leader's rules, as text rather than buttons.
-     The tabs stay at the top of the panel and Start, or a guest's Ready, at its bottom, so whichever tab is open, it is
-     in reach and only what's between them scrolls.
+     mode, laps, track (or Tag's city) and bots, and **Rules** the seven rules. A guest's phone has the same tabs:
+     **Players** who is in, **Event** the next event and their track vote, and **Rules** the leader's rules, as text
+     rather than buttons. The tabs stay at the top of the panel and Start, or a guest's Ready, at its bottom, so
+     whichever tab is open, it is in reach and only what's between them scrolls.
    - **Silly vehicles** (`SillyVehicles`): a golf buggy, an army tank, a semi trailer, a toilet and a bus, each painted
      in its player's colour. The host deals each player one by player id as they join (`LobbyRoster.Add`), so the first
      five get different ones (a sixth matches the first, as there are five). While the rule is out, the "Your car"
