@@ -334,7 +334,6 @@ namespace CarRacer.Core.Tests
         [Fact]
         public void TagsArenaIsACityNotTheModesOwn()
         {
-            Assert.Contains(GameMode.Tag, ArenaLayout.Arenas);
             Assert.Throws<ArgumentException>(() => ArenaLayout.CentreFor(GameMode.Tag));
             Assert.Throws<ArgumentException>(() => ArenaLayout.GroundReach(GameMode.Tag));
             Assert.Throws<ArgumentException>(() => ArenaLayout.StartSlotFor(GameMode.Tag, 0));

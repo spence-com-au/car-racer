@@ -272,11 +272,6 @@ namespace CarRacer.Core.Arena
         /// <summary>The Monster Jam stadium's floor centre, south-east of the track scene.</summary>
         public static readonly Vec3 MonsterCentre = new Vec3(600f, 0f, -380f);
 
-        /// <summary>
-        /// The events held in an arena rather than on a track; Tag's is a city (<see cref="CityCatalog"/>).
-        /// </summary>
-        public static readonly GameMode[] Arenas = { GameMode.Battle, GameMode.Monster, GameMode.Tag };
-
         /// <summary>The walled arena's centre in <paramref name="mode"/>, Battle or Monster.</summary>
         /// <exception cref="ArgumentException">For Tag, whose centre is its city's.</exception>
         public static Vec3 CentreFor(GameMode mode) => mode switch
