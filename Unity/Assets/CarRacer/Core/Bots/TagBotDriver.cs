@@ -147,7 +147,8 @@ namespace CarRacer.Core.Bots
         /// <summary>
         /// Drives as It after the nearest by road of <paramref name="runners"/>, every other car, on open ground: one
         /// that has squeezed between buildings onto a lot is somewhere It can't follow, so it goes after another, or
-        /// cruises until one comes out. The car's tuning carries It's speed edge (<see cref="TagRules.ItSpeedFactor"/>).
+        /// cruises until one comes out. The car's tuning carries It's speed edge
+        /// (<see cref="TagRules.ItSpeedFactor"/>).
         /// </summary>
         public CarInput Chase(CarState state, Vec3 position, float deltaSeconds, IReadOnlyList<Vec3> runners)
         {
