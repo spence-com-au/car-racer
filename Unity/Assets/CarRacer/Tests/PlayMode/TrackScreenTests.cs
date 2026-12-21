@@ -433,7 +433,7 @@ namespace CarRacer.Tests
         }
 
         [UnityTest]
-        public IEnumerator NoItemHitLandsOnACarInThePitLane()
+        public IEnumerator NoItemHitOrBumpDamagesACarInThePitLane()
         {
             _screen.ShowPits(true);
             var lane = _screen.PitLane;
@@ -450,6 +450,9 @@ namespace CarRacer.Tests
             Assert.IsFalse(Car.State.SpunOut);
             Assert.That(Car.Damage.Value, Is.EqualTo(0f));
             Assert.IsTrue(shield.IsUp, "nor spends a shield");
+            var bump = new Vector3(0f, 0f, 10f);
+            Car.TakeBump(bump);
+            Assert.That(Car.Damage.Value, Is.EqualTo(0f), "nor does a bump, as from a car queuing behind it");
 
             Car.Place((road.Position + Vec3.Up).ToUnity(), Angles.Heading(road.Forward));
             yield return new WaitForSeconds(0.3f);
@@ -457,6 +460,8 @@ namespace CarRacer.Tests
             Assert.IsTrue(NetworkedCars.TakeHit(Car, new Shield(), new BumpMonitor(), 0, hit), "on the road it lands");
             Assert.IsTrue(Car.State.SpunOut);
             Assert.That(Car.Damage.Value, Is.EqualTo(CarDamage.ItemHitDamage));
+            Car.TakeBump(bump);
+            Assert.That(Car.Damage.Value, Is.GreaterThan(CarDamage.ItemHitDamage), "and a bump damages it");
         }
 
         [UnityTest]
