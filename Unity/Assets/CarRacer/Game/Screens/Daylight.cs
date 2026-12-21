@@ -12,8 +12,9 @@ namespace CarRacer.Game.Screens
     /// sky above and the grass below, and a haze that thickens with distance, so the far grass fades into the horizon
     /// rather than ending at an edge. Out at the space tracks (<see cref="SpaceRules"/>) the sky is
     /// <see cref="SpaceSky"/>'s, the light the same sun's but whiter, with only a dim glow from all round and no haze.
-    /// Unity's lighting settings are global, so this sets them for the whole app; the menus draw nothing far enough
-    /// away for the haze to show.
+    /// In Tag the city's <see cref="CityLook"/> tints the sun, the light from all round, the haze and the sky, and
+    /// sets how high the sun stands. Unity's lighting settings are global, so this sets them for the whole app; the
+    /// menus draw nothing far enough away for the haze to show.
     /// </summary>
     public static class Daylight
     {
@@ -51,6 +52,7 @@ namespace CarRacer.Game.Screens
         private static Material _sky;
         private static Material _spaceSky;
         private static bool _inSpace;
+        private static CityLook _city;
 
         /// <summary>Puts the sun under <paramref name="parent"/>, and sets the sky, the ambient light and the haze.</summary>
         public static void Set(Transform parent)
@@ -62,16 +64,12 @@ namespace CarRacer.Game.Screens
             sun.shadows = GraphicsQuality.SunShadows;
             sun.shadowStrength = 0.8f;
             sun.transform.SetParent(parent, false);
-
-            // Where SpaceSky draws the sun.
-            sun.transform.rotation = Quaternion.Euler(SpaceSky.SunPitch, SpaceSky.SunYaw, 0f);
-
             RenderSettings.sun = sun;
             RenderSettings.ambientMode = AmbientMode.Trilight;
             RenderSettings.fogMode = Haze;
-            RenderSettings.fogColor = HazeColour;
             RenderSettings.fogDensity = HazeDensity;
             _inSpace = false;
+            _city = null;
             Apply(false);
         }
 
@@ -97,14 +95,36 @@ namespace CarRacer.Game.Screens
             }
         }
 
+        /// <summary>
+        /// Lights the world as <paramref name="city"/> looks while Tag is in it, or with null as the afternoon again.
+        /// </summary>
+        public static void InCity(CityLook city)
+        {
+            if (city != _city)
+            {
+                _city = city;
+                Apply(_inSpace);
+            }
+        }
+
         private static void Apply(bool space)
         {
+            var look = !space && _city != null ? _city : CityLook.Afternoon;
+            var ambient = look.Ambient.ToColour();
+            var sky = Sky();
+            if (sky != null)
+            {
+                sky.SetColor("_SkyTint", SkyTint * look.Sky.ToColour());
+            }
+
             var spaceSky = space ? SpaceSkyMaterial() : null;
-            RenderSettings.skybox = spaceSky != null ? spaceSky : Sky();
-            RenderSettings.sun.color = space ? SpaceSunColour : SunColour;
-            RenderSettings.ambientSkyColor = space ? SpaceSkyLight : SkyLight;
-            RenderSettings.ambientEquatorColor = space ? SpaceHorizonLight : HorizonLight;
-            RenderSettings.ambientGroundColor = space ? SpaceGroundLight : GroundLight;
+            RenderSettings.skybox = spaceSky != null ? spaceSky : sky;
+            RenderSettings.sun.color = space ? SpaceSunColour : SunColour * look.Sun.ToColour();
+            RenderSettings.sun.transform.rotation = Quaternion.Euler(look.SunPitch, SpaceSky.SunYaw, 0f);
+            RenderSettings.ambientSkyColor = space ? SpaceSkyLight : SkyLight * ambient;
+            RenderSettings.ambientEquatorColor = space ? SpaceHorizonLight : HorizonLight * ambient;
+            RenderSettings.ambientGroundColor = space ? SpaceGroundLight : GroundLight * ambient;
+            RenderSettings.fogColor = HazeColour * look.Haze.ToColour();
             RenderSettings.fog = !space;
         }
 
@@ -127,7 +147,6 @@ namespace CarRacer.Game.Screens
                 _sky.SetFloat("_SunSize", 0.035f);
                 _sky.SetFloat("_AtmosphereThickness", 1f);
                 _sky.SetFloat("_Exposure", 1.3f);
-                _sky.SetColor("_SkyTint", SkyTint);
                 _sky.SetColor("_GroundColor", DistantGround);
             }
 

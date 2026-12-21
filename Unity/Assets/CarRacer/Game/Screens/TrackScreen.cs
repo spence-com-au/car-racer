@@ -372,6 +372,7 @@ namespace CarRacer.Game.Screens
                     }
 
                     _shownCity = city;
+                    Daylight.InCity(city >= 0 ? CityCatalog.Layouts[city].Look : null);
                 }
             }
 
