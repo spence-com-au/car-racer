@@ -10,9 +10,9 @@ namespace CarRacer.Core.Art
     /// offices, with a tower here and there, their shopfronts to the street. On a block's lot a row runs along each
     /// side, each taking the corner ahead of it, so the four leave a hidden courtyard in the middle; on a lot beside an
     /// alley one row faces the street, its back to the alley; and the fronts round the outer street face in. A row's
-    /// buildings stand front to the lot's edge and side by side, any length left over shared out as gaps between them.
-    /// The placement is the same every time, and comes in <see cref="Chunks"/> to bake one mesh each, so a camera in
-    /// one street doesn't draw the far side of the city.
+    /// buildings stand front to the lot's edge and side by side, any length left over pooled into gaps a car can
+    /// squeeze through. The placement is the same every time, and comes in <see cref="Chunks"/> to bake one mesh
+    /// each, so a camera in one street doesn't draw the far side of the city.
     /// </summary>
     public static class CityScenery
     {
@@ -35,11 +35,17 @@ namespace CarRacer.Core.Art
             "building-skyscraper-e",
         };
 
-        /// <summary>The kit's storey is about 0.4 of its units; this makes it 3.2 m.</summary>
-        public const float Scale = 8f;
+        /// <summary>
+        /// The kit's storey is about 0.4 of its units; this makes it 2.9 m, the buildings narrow enough that what is
+        /// left of a row more often makes a gap a car can squeeze through.
+        /// </summary>
+        public const float Scale = 7.2f;
 
         /// <summary>How deep each row on a block's lot is: a building deeper than this is scaled down to fit.</summary>
         public const float BlockRowDepth = 9f;
+
+        /// <summary>The narrowest gap left between two buildings in a row, room for a car to squeeze through.</summary>
+        public const float SqueezeGap = 2.5f;
 
         /// <summary>
         /// The fronts round the outer street come in chunks no longer than this, about a block and a street.
@@ -207,8 +213,15 @@ namespace CarRacer.Core.Art
                 used += pick.Width;
             }
 
-            float gap = picked.Count > 1 ? (length - used) / (picked.Count - 1) : 0f;
+            // What is left goes into as many gaps a car can squeeze through as it makes, spread along the row, and
+            // the buildings either side of the rest stand flush; too little for one, it all goes into the middle
+            // gap.
+            int slots = picked.Count - 1;
+            int wide = slots == 0 ? 0 : Math.Max(1, Math.Min(slots, (int)((length - used) / SqueezeGap)));
+            float gap = wide == 0 ? 0f : (length - used) / wide;
             float at = 0f;
+            int slot = 0;
+            int nextWide = 0;
 
             // The kit's shopfronts face its -z, so a building's +z goes away from the street.
             float yaw = Angles.Heading(-facing);
@@ -216,7 +229,16 @@ namespace CarRacer.Core.Art
             {
                 var middle = from + along * (at + width / 2f) - facing * (deep / 2f);
                 chunk.Add(new PropPlacement { Model = model, Position = middle, Yaw = yaw, Scale = scale });
-                at += width + gap;
+                at += width;
+
+                // The k-th of the wide gaps is the one in the middle of the k-th of as many equal stretches of row.
+                if (nextWide < wide && slot == (2 * nextWide + 1) * slots / (2 * wide))
+                {
+                    at += gap;
+                    nextWide++;
+                }
+
+                slot++;
             }
         }
 

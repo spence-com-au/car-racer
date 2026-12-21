@@ -145,7 +145,7 @@ namespace CarRacer.Core.Tests
                 built += chunks[i].Sum(p => Size(p.Model).X * p.Scale);
             }
 
-            Assert.True(built / frontage > 0.85f, $"{built:0} m built of {frontage:0} m");
+            Assert.True(built / frontage > 0.8f, $"{built:0} m built of {frontage:0} m");
             var fronts = chunks.Skip(city.Buildings.Count).SelectMany(c => c).Sum(p => Size(p.Model).X * p.Scale);
             float round = 2f * (city.Fronts[0].Width + city.Fronts[2].Depth);
             Assert.True(fronts / round > 0.85f, $"{fronts:0} m of fronts round {round:0} m");
@@ -166,10 +166,13 @@ namespace CarRacer.Core.Tests
                 {
                     foreach (var b in chunk.Where(b => Vec3.Dot(Facing(a), Facing(b)) > 0.99f))
                     {
-                        var (fa, fb) = (Footprint(a), Footprint(b));
+                        // Along the row, with nothing of it in the gap.
                         bool alongX = MathF.Abs(Facing(a).Z) > 0.5f;
+                        float Along(PropPlacement p) => alongX ? p.Position.X : p.Position.Z;
+                        var (fa, fb) = (Footprint(a), Footprint(b));
                         float gap = alongX ? fb.MinX - fa.MaxX : fb.MinZ - fa.MaxZ;
-                        bool next = chunk.All(c => c.Equals(a) || c.Equals(b) || !Between(Footprint(c), fa, fb));
+                        bool next = !chunk.Any(c =>
+                            Vec3.Dot(Facing(a), Facing(c)) > 0.99f && Along(c) > Along(a) && Along(c) < Along(b));
                         if (gap > car && next)
                         {
                             ways++;
@@ -178,13 +181,8 @@ namespace CarRacer.Core.Tests
                 }
             }
 
-            Assert.True(ways >= 3, $"{ways} gaps a car fits through");
+            Assert.True(ways >= 10, $"{ways} gaps a car fits through");
         }
-
-        /// <summary>Whether <paramref name="c"/> stands in the space between <paramref name="a"/> and <paramref name="b"/>.</summary>
-        private static bool Between(GroundRect c, GroundRect a, GroundRect b) =>
-            c.Overlaps(new GroundRect(
-                Math.Min(a.MaxX, b.MaxX), Math.Max(a.MinX, b.MinX), Math.Min(a.MaxZ, b.MaxZ), Math.Max(a.MinZ, b.MinZ)));
 
         [Theory]
         [MemberData(nameof(Cities))]

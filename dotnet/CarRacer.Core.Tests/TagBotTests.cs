@@ -162,6 +162,16 @@ namespace CarRacer.Core.Tests
         }
 
         [Fact]
+        public void ReverseTagsItRunsFromAChaserOnALot()
+        {
+            var it = At(-22f, -44f);
+            var state = Facing(Vec3.Forward);
+            var inACourtyard = At(-44f, -44f);
+            var keepingAway = Bot().KeepAway(state, it, Step, new[] { inACourtyard });
+            Assert.Equal(Bot().Flee(state, it, Step, inACourtyard), keepingAway);
+        }
+
+        [Fact]
         public void ABotPushedOntoALotDrivesForTheStreetUntilStuck()
         {
             // In a courtyard facing south, with the street it is after to the north: no turn round is open, so rather
