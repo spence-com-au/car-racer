@@ -359,7 +359,8 @@ namespace CarRacer.Core.Arena
         }
 
         private static ArgumentException InCity() =>
-            new ArgumentException("Tag and Reverse Tag are played in whichever city the lobby chose, so ask it rather than the mode.");
+            new ArgumentException(
+                "Tag and Reverse Tag are played in whichever city the lobby chose, so ask it rather than the mode.");
 
         /// <summary>Starting spots are on a circle at this share of the arena's radius.</summary>
         public const float StartRingFraction = 0.7f;

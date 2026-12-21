@@ -726,7 +726,9 @@ namespace CarRacer.Core.Race
                     _gridOrder = countdown.GridOrder;
                     CupStandings = null;
                     StartAtLocalMs = _session.Clock.ToLocalTime(countdown.StartAtHostMs);
-                    ItId = TagRules.IsTag(countdown.Mode) && _gridOrder.Count > 0 ? _gridOrder[0] : HostSession.NoPlayer;
+                    ItId = TagRules.IsTag(countdown.Mode) && _gridOrder.Count > 0
+                        ? _gridOrder[0]
+                        : HostSession.NoPlayer;
                     ItCanTagFromLocalMs = StartAtLocalMs + TagRules.StartHoldMs;
                     Standings = null;
                     Results = null;
