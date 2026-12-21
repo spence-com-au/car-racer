@@ -44,13 +44,21 @@ namespace CarRacer.Core.Viewer
         public static readonly Rgb DimText = new Rgb(138, 144, 166);
 
         /// <summary>
-        /// Tag's city: its streets and alleys, its pavements and plaza, the buildings and the fountain.
+        /// Tag's city: its streets and alleys, its pavements and plaza, the buildings and the fountain. Each city tints
+        /// the first three with its own look (<see cref="StreetOf"/>, <see cref="PavementOf"/>,
+        /// <see cref="BuildingOf"/>).
         /// </summary>
         public static readonly Rgb CityStreet = new Rgb(84, 86, 92);
 
         public static readonly Rgb CityPavement = new Rgb(168, 162, 150);
         public static readonly Rgb CityBuilding = new Rgb(44, 48, 62);
         public static readonly Rgb Fountain = new Rgb(70, 150, 230);
+
+        public static Rgb StreetOf(CityLayout city) => CityLook.Tinted(CityStreet, city.Look.Asphalt);
+
+        public static Rgb PavementOf(CityLayout city) => CityLook.Tinted(CityPavement, city.Look.Paving);
+
+        public static Rgb BuildingOf(CityLayout city) => CityLook.Tinted(CityBuilding, city.Look.Buildings);
 
         /// <summary>The ring round Tag's It.</summary>
         public static readonly Rgb ItRing = new Rgb(235, 40, 30);
@@ -278,24 +286,27 @@ namespace CarRacer.Core.Viewer
         /// </summary>
         private static void DrawCity(RgbImage map, MapView view, CityLayout city)
         {
-            map.Fill(CityBuilding);
-            FillGround(map, view, city.Fenced, CityStreet);
+            var street = StreetOf(city);
+            var pavement = PavementOf(city);
+            var building = BuildingOf(city);
+            map.Fill(building);
+            FillGround(map, view, city.Fenced, street);
             for (int row = 0; row < city.Rows; row++)
             {
                 for (int column = 0; column < city.Columns; column++)
                 {
-                    FillGround(map, view, city.Block(column, row), CityPavement);
+                    FillGround(map, view, city.Block(column, row), pavement);
                 }
             }
 
             foreach (var lot in city.Buildings)
             {
-                FillGround(map, view, lot, CityBuilding);
+                FillGround(map, view, lot, building);
             }
 
             foreach (var alley in city.Alleys)
             {
-                FillGround(map, view, city.Ground(alley), CityStreet);
+                FillGround(map, view, city.Ground(alley), street);
             }
 
             foreach (var fountain in city.Fountains)

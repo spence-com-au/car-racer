@@ -344,10 +344,11 @@ namespace CarRacer.Core.Tests
             // and each fountain about its area.
             scene.Cars.Clear();
             renderer.Render(scene, frame);
-            int fountains = CityCatalog.Layouts[city].Fountains.Count;
-            Assert.True(Count(frame, ViewerRenderer.CityStreet) > 50_000);
-            Assert.True(Count(frame, ViewerRenderer.CityBuilding) > 50_000);
-            Assert.True(Count(frame, ViewerRenderer.CityPavement) > 10_000);
+            var layout = CityCatalog.Layouts[city];
+            int fountains = layout.Fountains.Count;
+            Assert.True(Count(frame, ViewerRenderer.StreetOf(layout)) > 50_000);
+            Assert.True(Count(frame, ViewerRenderer.BuildingOf(layout)) > 50_000);
+            Assert.True(Count(frame, ViewerRenderer.PavementOf(layout)) > 10_000);
             Assert.InRange(Count(frame, ViewerRenderer.Fountain), 100 * fountains, 2_000 * fountains);
         }
 

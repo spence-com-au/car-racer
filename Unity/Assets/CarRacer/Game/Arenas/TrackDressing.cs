@@ -38,12 +38,12 @@ namespace CarRacer.Game.Arenas
                 layout.Definition.Setting);
             foreach (var (colour, mesh) in SceneryMesh.Build(placements, _models, _colours))
             {
-                var piece = new GameObject($"{name} scenery {ColorUtility.ToHtmlStringRGB(ToColour(colour))}");
+                var piece = new GameObject($"{name} scenery {ColorUtility.ToHtmlStringRGB(colour.ToColour())}");
                 piece.transform.SetParent(parent, false);
                 var unityMesh = mesh.ToUnityMesh(piece.name);
                 meshes.Add(unityMesh);
                 piece.AddComponent<MeshFilter>().sharedMesh = unityMesh;
-                piece.AddComponent<MeshRenderer>().sharedMaterial = SimpleMaterials.Get(ToColour(colour));
+                piece.AddComponent<MeshRenderer>().sharedMaterial = SimpleMaterials.Get(colour.ToColour());
             }
         }
 
@@ -87,7 +87,5 @@ namespace CarRacer.Game.Arenas
 
             return _models.Count > 0;
         }
-
-        private static Color ToColour(Vec3 c) => new Color(c.X, c.Y, c.Z);
     }
 }

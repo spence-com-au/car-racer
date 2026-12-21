@@ -14,8 +14,9 @@ namespace CarRacer.Game.Arenas
     /// (<see cref="CityMeshBuilder"/>), a barrier round the outer street as round a track, the plazas' fountains and
     /// Kenney City Kit buildings (<see cref="CityScenery"/>) baked a block, or a stretch of fronts, to a mesh. Cars
     /// collide with the ground, the barrier, the fountains and each block's lot as a whole, so a gap between two
-    /// buildings is no way in. It is drawn only while <see cref="Show"/> says so; its colliders stay, as another
-    /// track's do. Unity doesn't free meshes and materials made in code with their objects, so it destroys its own.
+    /// buildings is no way in. Its streets, paving and buildings take the tints of its <see cref="CityLook"/>. It is
+    /// drawn only while <see cref="Show"/> says so; its colliders stay, as another track's do. Unity doesn't free
+    /// meshes and materials made in code with their objects, so it destroys its own.
     /// </summary>
     public sealed class CityVenue : MonoBehaviour
     {
@@ -73,8 +74,12 @@ namespace CarRacer.Game.Arenas
         private void BuildGround()
         {
             var ground = CityMeshBuilder.Build(_layout);
-            Surface("City streets", ground.Asphalt, Own(Surfaces.StreetAsphalt()), solid: true);
-            Surface("City pavements", ground.Paving, Own(Surfaces.Paving()), solid: true);
+            var asphalt = Own(Surfaces.StreetAsphalt());
+            asphalt.color = _layout.Look.Asphalt.ToColour();
+            var paving = Own(Surfaces.Paving());
+            paving.color = _layout.Look.Paving.ToColour();
+            Surface("City streets", ground.Asphalt, asphalt, solid: true);
+            Surface("City pavements", ground.Paving, paving, solid: true);
             Surface("City kerbs", ground.Kerbs, SimpleMaterials.Get(KerbColour), solid: true);
 
             // Painted just above the street, so it has nothing for a car to catch on.
@@ -149,6 +154,7 @@ namespace CarRacer.Game.Arenas
             }
 
             var material = Own(SimpleMaterials.Textured(_texture));
+            material.color = _layout.Look.Buildings.ToColour();
             var chunks = CityScenery.Chunks(
                 _layout, model => _models.TryGetValue(model, out var m) ? m.Max - m.Min : Vec3.Zero);
             for (int i = 0; i < chunks.Count; i++)
