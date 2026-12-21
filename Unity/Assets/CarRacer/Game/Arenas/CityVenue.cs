@@ -13,10 +13,11 @@ namespace CarRacer.Game.Arenas
     /// One of Tag's cities (design doc §7.0), built from code beside the arenas: its flat ground
     /// (<see cref="CityMeshBuilder"/>), a barrier round the outer street as round a track, the plazas' fountains and
     /// Kenney City Kit buildings (<see cref="CityScenery"/>) baked a block, or a stretch of fronts, to a mesh. Cars
-    /// collide with the ground, the barrier, the fountains and each building as the box round it, so a car can squeeze
-    /// through a gap between two. Its streets, paving and buildings take the tints of its <see cref="CityLook"/>. It
-    /// is drawn only while <see cref="Show"/> says so; its colliders stay, as another track's do. Unity doesn't free
-    /// meshes and materials made in code with their objects, so it destroys its own.
+    /// collide with the ground, the barrier, the fountains and each building on a block as the box round it, so a car
+    /// can squeeze through a gap between two; the fronts beyond the barrier are out of reach. Its streets, paving and
+    /// buildings take the tints of its <see cref="CityLook"/>. It is drawn only while <see cref="Show"/> says so; its
+    /// colliders stay, as another track's do. Unity doesn't free meshes and materials made in code with their
+    /// objects, so it destroys its own.
     /// </summary>
     public sealed class CityVenue : MonoBehaviour
     {
@@ -142,8 +143,8 @@ namespace CarRacer.Game.Arenas
         }
 
         /// <summary>
-        /// The buildings, a mesh to each of <see cref="CityScenery.Chunks"/>, and each solid as the box round it, if
-        /// the kit loads.
+        /// The buildings, a mesh to each of <see cref="CityScenery.Chunks"/>, and each on a block solid as the box
+        /// round it, if the kit loads.
         /// </summary>
         private void BuildBuildings()
         {
@@ -161,6 +162,12 @@ namespace CarRacer.Game.Arenas
                 foreach (var (_, data) in SceneryMesh.Build(chunks[i], _models, NoColours))
                 {
                     Surface($"City buildings {i}", data, material, solid: false, ShadowCastingMode.On);
+                }
+
+                // The fronts, after the blocks' lots, stand beyond the barrier.
+                if (i >= _layout.Buildings.Count)
+                {
+                    continue;
                 }
 
                 foreach (var building in chunks[i])

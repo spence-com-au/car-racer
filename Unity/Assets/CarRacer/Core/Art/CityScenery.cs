@@ -176,7 +176,7 @@ namespace CarRacer.Core.Art
         /// Buildings side by side from <paramref name="from"/> to <paramref name="to"/>, along the edge of a lot, their
         /// fronts on it facing <paramref name="facing"/> and none deeper than <paramref name="depth"/>. Each is picked
         /// at random from those that still fit, until none does, a tower about <paramref name="towerShare"/> of the
-        /// time; what is left of the edge is shared out between them.
+        /// time; what is left of the edge is pooled into gaps of <see cref="SqueezeGap"/> or more, the rest flush.
         /// </summary>
         private static void AddRow(
             List<PropPlacement> chunk,
