@@ -70,6 +70,30 @@ namespace CarRacer.Core.Tests
         }
 
         [Fact]
+        public void ACarOutOfAnAlleysEndIsOnTheStreetItCameOutOnto()
+        {
+            // The alley east of the plaza ends at the outer street, 66 m east; the car is 2 m past it, turning north.
+            var heading = new Vec3(1f, 0f, 0.3f).Normalized;
+            var road = Downtown.Roads[Routes.RoadAlong(At(68f, 1f), heading, out _)];
+            Assert.Equal(CityLayout.StreetWidth, road.Width);
+        }
+
+        /// <summary>
+        /// The alley west of the plaza opens onto the street 22 m west, its end in the middle of the street: a car past
+        /// that end, or beside the alley's line at the street's edge, is in the street though it heads more nearly
+        /// along the alley.
+        /// </summary>
+        [Theory]
+        [InlineData(-20f, -2.5f, -0.8f, -0.6f)]
+        [InlineData(-28f, 1f, -0.5f, 0.87f)]
+        public void ACarInTheStreetBesideAnAlleysMouthIsOnTheStreet(float x, float z, float headingX, float headingZ)
+        {
+            var heading = new Vec3(headingX, 0f, headingZ).Normalized;
+            var road = Downtown.Roads[Routes.RoadAlong(At(x, z), heading, out _)];
+            Assert.Equal(CityLayout.StreetWidth, road.Width);
+        }
+
+        [Fact]
         public void PointsAreApartByRoadNotAsTheCrowFlies()
         {
             // Either side of a block: round it by road, either way.
@@ -83,7 +107,7 @@ namespace CarRacer.Core.Tests
     public class TagBotDriverTests
     {
         public static IEnumerable<object[]> CitiesAndDifficulties =>
-            from city in CityCatalog.Layouts
+            from city in TestCities.All
             from difficulty in new[] { BotDifficulty.Normal, BotDifficulty.Hard, BotDifficulty.VeryEasy }
             select new object[] { city.Name, difficulty };
 
@@ -262,6 +286,58 @@ namespace CarRacer.Core.Tests
             }
 
             Assert.True(closest < 3f, $"It came no closer than {closest} m");
+        }
+
+        [Fact]
+        public void TooFastForEveryWayOnItTakesTheGentlest()
+        {
+            // Off the way across the plaza's corner onto the street west of it, at the alley's mouth, with a runner
+            // down the alley: too fast to slow for any turn there, it carries on south rather than into the alley.
+            var heading = new Vec3(-1f, 0f, -1f).Normalized;
+            var state = Facing(heading);
+            state.Velocity = heading * 25f;
+            var bot = Bot();
+            bot.Chase(state, At(-20f, 2f), Step, new[] { At(-40f, 0f) });
+            Assert.Equal(Downtown.Junction(1, 1), bot.NextNode);
+        }
+
+        [Fact]
+        public void ItCountsTheRoomToBrakeForATurnOnlyUntilItStartsTurning()
+        {
+            // Coming south down the street west of the plaza at 10 m/s, 4 m short of the alley's mouth and so already
+            // turning, with a runner down the alley: it has no room left to slow for the alley, so it carries on south.
+            var state = Facing(new Vec3(0f, 0f, -1f));
+            state.Velocity = new Vec3(0f, 0f, -10f);
+            var bot = Bot();
+            bot.Chase(state, At(-22f, 4f), Step, new[] { At(-44f, 0f) });
+            Assert.Equal(Downtown.Junction(1, 1), bot.NextNode);
+        }
+
+        /// <summary>
+        /// Stopped in the street at the mouth of the alley west of the plaza, a little to one side of it and facing the
+        /// lots beyond, a bot turns round for the street: going forwards, even its tightest turn would take it into a
+        /// lot's corner, so it backs round first.
+        /// </summary>
+        [Theory]
+        [InlineData(-5f)]
+        [InlineData(5f)]
+        public void ACarTooCloseToTheLotsToTurnRoundGoingForwardsBacksRoundFirst(float z)
+        {
+            var state = Facing(new Vec3(-1f, 0f, 0f));
+            var position = At(-28f, z);
+            var runner = new[] { At(-50f, 0f) };
+            var tuning = new CarTuning();
+            var bot = Bot();
+            bool backed = false;
+            for (float t = 0f; t < 6f; t += Step)
+            {
+                state = CarModel.Step(state, bot.Chase(state, position, Step, runner), grounded: true, Step, tuning);
+                position += state.Velocity * Step;
+                backed |= Vec3.Dot(state.Velocity, state.Forward) < 0f;
+                Assert.True(Downtown.IsOpen(position), $"at {position - Downtown.Centre} after {t} s");
+            }
+
+            Assert.True(backed, "it never backed off");
         }
 
         [Fact]
