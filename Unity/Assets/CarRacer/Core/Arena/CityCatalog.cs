@@ -8,7 +8,7 @@ namespace CarRacer.Core.Arena
     /// Tag's cities (design doc §7.0), each on its own patch of ground clear of the tracks: Downtown south of the track
     /// scene, Old Town and Uptown north of it, between the Sweepers and the Ridge. Each has its own look, so a player
     /// knows at a glance which one they are in: Downtown grey under the tracks' afternoon sun, Old Town warm brick and
-    /// sandstone at golden hour, and Uptown cool glass and pale concrete under a high, white sun.
+    /// sandstone at golden hour and Uptown cool glass and pale concrete under a high, white sun.
     /// </summary>
     public static class CityCatalog
     {
