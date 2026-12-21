@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using CarRacer.Core.Art;
+using CarRacer.Core.Numerics;
 using CarRacer.Core.Track;
 using Xunit;
 
@@ -38,6 +40,7 @@ namespace CarRacer.Core.Tests
         private static readonly byte[] Lake = SurfaceTextures.Water();
         private static readonly byte[] WaterCourse = SurfaceTextures.Asphalt(TrackSetting.Water);
         private static readonly byte[] Boom = SurfaceTextures.Barrier(TrackSetting.Water);
+        private static readonly byte[] Ripples = SurfaceTextures.WaterRipples();
         private static readonly byte[] Glow = SurfaceTextures.Glow();
         private static readonly byte[] Scorch = SurfaceTextures.Scorch();
         private static readonly byte[] OilSlick = SurfaceTextures.OilSlick();
@@ -163,6 +166,39 @@ namespace CarRacer.Core.Tests
             Assert.True(orange.R > 1.5 * orange.G && orange.G > 2 * orange.B, $"orange boom {orange}");
             var white = MeanColour(Boom, BarrierWidth, half, BarrierWidth, top, BarrierHeight);
             Assert.True(white.R > 0.7 && white.G > 0.7 && white.B > 0.7, $"white boom {white}");
+        }
+
+        [Fact]
+        public void TheWatersRipplesAreUnitNormalsTiltedAFewDegreesThatTile()
+        {
+            const int size = SurfaceTextures.RippleSize;
+            Assert.Equal(size * size * 4, Ripples.Length);
+            Assert.Equal(Ripples, SurfaceTextures.WaterRipples());
+
+            Vec3 NormalAt(int x, int y)
+            {
+                int i = (((y % size) + size) % size * size + ((x % size) + size) % size) * 4;
+                return new Vec3(Ripples[i], Ripples[i + 1], Ripples[i + 2]) / 127.5f - new Vec3(1f, 1f, 1f);
+            }
+
+            var tilts = new List<double>();
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    var normal = NormalAt(x, y);
+                    Assert.InRange(normal.Length, 0.98f, 1.02f);
+                    Assert.Equal(255, Ripples[(y * size + x) * 4 + 3]);
+                    tilts.Add(Math.Acos(Math.Min(1f, normal.Z)) * 180 / Math.PI);
+                }
+            }
+
+            // Enough to scatter the sun into glints, never so steep the water looks like rock.
+            Assert.InRange(tilts.Average(), 4, 15);
+            Assert.InRange(tilts.Max(), 10, 35);
+
+            AssertSeamless(Ripples, size, size);
+            AssertSeamless(Transpose(Ripples, size, size), size, size);
         }
 
         [Fact]

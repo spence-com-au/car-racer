@@ -6,8 +6,8 @@ namespace CarRacer.Game
     /// <summary>
     /// Flat-coloured and textured materials, and collider-free primitive parts for placeholder geometry, for the
     /// Universal Render Pipeline to draw. A build keeps only the shaders and shader variants its assets use, and these
-    /// materials are made in code, so <c>RenderPipelineSetup</c> saves a template of each shader's into the build's
-    /// resources (<see cref="NewTemplate"/>).
+    /// materials are made in code, so <c>RenderPipelineSetup</c> saves a template of each shader's, and of the water's,
+    /// into the build's resources (<see cref="NewTemplate"/>).
     /// </summary>
     public static class SimpleMaterials
     {
@@ -41,15 +41,30 @@ namespace CarRacer.Game
         /// </summary>
         public const string GlowingShaderName = "Legacy Shaders/Particles/Additive";
 
-        /// <summary>Every shader these materials use.</summary>
-        public static readonly string[] ShaderNames =
+        /// <summary>
+        /// The water's template: <see cref="GlossyShaderName"/>'s, with ripples in its normal map and finer ones in its
+        /// detail normal map, which can drift across the first (<see cref="Water"/>).
+        /// </summary>
+        public const string WaterTemplateName = "Water";
+
+        /// <summary>
+        /// Every template these materials are made from: one of each shader they use, by its name, and
+        /// <see cref="WaterTemplateName"/>'s.
+        /// </summary>
+        public static readonly string[] TemplateNames =
         {
             ShaderName,
             GlossyShaderName,
             DarkeningShaderName,
             BlendedShaderName,
             GlowingShaderName,
+            WaterTemplateName,
         };
+
+        /// <summary>
+        /// The detail map's texture property, whose tiling and offset place the detail normal map too.
+        /// </summary>
+        public const string DetailTexture = "_DetailAlbedoMap";
 
         private static readonly Dictionary<Color, Material> Cache = new Dictionary<Color, Material>();
         private static readonly Dictionary<string, Material> Templates = new Dictionary<string, Material>();
@@ -103,20 +118,41 @@ namespace CarRacer.Game
         }
 
         /// <summary>
-        /// A material of <paramref name="shaderName"/>'s set up as all of this class's are, or null if the shader is
-        /// missing. A material made in code gets no keywords from its properties, as one made in the editor's material
-        /// inspector would, so this turns on the ones it needs.
+        /// A new material of water: <paramref name="texture"/> as smooth as <paramref name="smoothness"/>, as
+        /// <see cref="Glossy"/>, with <paramref name="ripples"/> as its normal map and again as its detail normal map,
+        /// <paramref name="finer"/> times as fine. Its meshes need tangents. <see cref="DetailTexture"/>'s offset moves
+        /// the finer ripples.
         /// </summary>
-        public static Material NewTemplate(string shaderName)
+        public static Material Water(Texture2D texture, Texture2D ripples, float smoothness, float finer)
         {
-            var shader = Shader.Find(shaderName);
+            var material = new Material(Template(WaterTemplateName))
+            {
+                name = texture.name,
+                color = Color.white,
+                mainTexture = texture,
+            };
+            material.SetFloat("_Smoothness", smoothness);
+            material.SetTexture("_BumpMap", ripples);
+            material.SetTexture("_DetailNormalMap", ripples);
+            material.SetTextureScale(DetailTexture, new Vector2(finer, finer));
+            return material;
+        }
+
+        /// <summary>
+        /// A material of template <paramref name="templateName"/>'s (<see cref="TemplateNames"/>) set up as all of
+        /// this class's are, or null if its shader is missing. A material made in code gets no keywords from its
+        /// properties, as one made in the editor's material inspector would, so this turns on the ones it needs.
+        /// </summary>
+        public static Material NewTemplate(string templateName)
+        {
+            var shader = Shader.Find(ShaderOf(templateName));
             if (shader == null)
             {
                 return null;
             }
 
-            var material = new Material(shader) { name = shaderName };
-            if (shaderName == GlossyShaderName)
+            var material = new Material(shader) { name = templateName };
+            if (shader.name == GlossyShaderName)
             {
                 material.SetFloat("_Metallic", 0f);
                 material.SetFloat("_SmoothnessTextureChannel", 1f);
@@ -127,20 +163,32 @@ namespace CarRacer.Game
                 material.EnableKeyword("_ENVIRONMENTREFLECTIONS_OFF");
             }
 
+            if (templateName == WaterTemplateName)
+            {
+                // The detail albedo map is left at its default grey, which doubled leaves the water's colour as it is.
+                material.EnableKeyword("_NORMALMAP");
+                material.EnableKeyword("_DETAIL_MULX2");
+            }
+
             return material;
         }
 
-        private static Material Template(string shaderName)
+        /// <summary>The shader template <paramref name="templateName"/> is made from.</summary>
+        public static string ShaderOf(string templateName) =>
+            templateName == WaterTemplateName ? GlossyShaderName : templateName;
+
+        private static Material Template(string templateName)
         {
-            if (Templates.TryGetValue(shaderName, out var template) && template != null)
+            if (Templates.TryGetValue(templateName, out var template) && template != null)
             {
                 return template;
             }
 
-            template = NewTemplate(shaderName);
-            if (template == null && shaderName != ShaderName)
+            template = NewTemplate(templateName);
+            if (template == null && templateName != ShaderName)
             {
-                Debug.LogError($"Shader '{shaderName}' is missing from the build; falling back to '{ShaderName}'.");
+                string missing = ShaderOf(templateName);
+                Debug.LogError($"Shader '{missing}' is missing from the build; falling back to '{ShaderName}'.");
                 template = Template(ShaderName);
             }
             else if (template == null)
@@ -151,7 +199,7 @@ namespace CarRacer.Game
                 Object.DestroyImmediate(probe);
             }
 
-            Templates[shaderName] = template;
+            Templates[templateName] = template;
             return template;
         }
 

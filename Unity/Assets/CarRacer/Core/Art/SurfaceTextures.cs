@@ -12,7 +12,7 @@ namespace CarRacer.Core.Art
     /// flames and flashes; the scorch an explosion leaves; and an oil slick and its sheen. Each is RGBA bytes, 4 a
     /// pixel with rows from the bottom up as Unity loads them; each is the same every time, and each tiles without a
     /// seam but the wall panels, the skid mark, which repeats only along its length, and the puff, glow, scorch and
-    /// slick, which never repeat.
+    /// slick, which never repeat. The water's ripples (<see cref="WaterRipples"/>) are normals rather than colours.
     /// </summary>
     public static class SurfaceTextures
     {
@@ -29,6 +29,7 @@ namespace CarRacer.Core.Art
         public const int GlowSize = 32;
         public const int ScorchSize = 64;
         public const int OilSize = 128;
+        public const int RippleSize = 256;
 
         /// <summary>Where each white edge line runs, as a share of the road's width in from that edge.</summary>
         public const float EdgeLineFrom = 0.025f;
@@ -50,6 +51,19 @@ namespace CarRacer.Core.Art
         private const int StreetSeed = 227;
         private const int WaterSeed = 229;
         private const int PavingSeed = 239;
+
+        /// <summary>How far a unit of the ripples' height a tile tilts their normals.</summary>
+        private const float RippleSteepness = 0.012f;
+
+        /// <summary>
+        /// The waves that make up the ripples: how many cross a tile along u and along v, and where each starts. Most
+        /// run along v, as if before a wind, and a few across them.
+        /// </summary>
+        private static readonly (int AlongU, int AlongV, float Phase)[] RippleWaves =
+        {
+            (0, 5, 0.3f), (1, 6, 2.1f), (-1, 7, 4.4f), (2, 9, 1.2f), (-2, 11, 5.0f), (3, 4, 3.3f), (-4, 5, 0.8f),
+            (1, 13, 2.7f), (-3, 14, 4.0f), (5, -2, 1.7f),
+        };
 
         private static readonly Vec3 Lush = new Vec3(0.23f, 0.39f, 0.13f);
         private static readonly Vec3 Meadow = new Vec3(0.32f, 0.48f, 0.17f);
@@ -237,6 +251,55 @@ namespace CarRacer.Core.Art
 
             return rgba;
         }
+
+        /// <summary>
+        /// The water's ripples as a tangent-space normal map, for the sun to glint off (design doc §13): wavelets
+        /// before a wind, crossing a few that aren't. Each pixel's red, green and blue are the normal's x, y and z from
+        /// −1..1 to 0..255, tilted from straight up by the slope of the ripples' height, and the tile repeats.
+        /// </summary>
+        public static byte[] WaterRipples()
+        {
+            const int size = RippleSize;
+            const float step = 1f / size;
+            var rgba = new byte[size * size * 4];
+            for (int y = 0; y < size; y++)
+            {
+                float v = (y + 0.5f) / size;
+                for (int x = 0; x < size; x++)
+                {
+                    float u = (x + 0.5f) / size;
+                    float slopeU = (RippleHeight(u + step, v) - RippleHeight(u - step, v)) / (2f * step);
+                    float slopeV = (RippleHeight(u, v + step) - RippleHeight(u, v - step)) / (2f * step);
+                    var normal = new Vec3(-RippleSteepness * slopeU, -RippleSteepness * slopeV, 1f).Normalized;
+                    int i = (y * size + x) * 4;
+                    rgba[i] = ToByte(normal.X);
+                    rgba[i + 1] = ToByte(normal.Y);
+                    rgba[i + 2] = ToByte(normal.Z);
+                    rgba[i + 3] = 255;
+                }
+            }
+
+            return rgba;
+        }
+
+        /// <summary>
+        /// How high the ripples stand at <paramref name="u"/>, <paramref name="v"/> of a tile: the sum of
+        /// <see cref="RippleWaves"/>, each a whole number of waves across the tile so that it repeats, with lumpy noise
+        /// over them so that they don't look combed.
+        /// </summary>
+        private static float RippleHeight(float u, float v)
+        {
+            float height = 0.3f * Noise(u * 8f + 0.5f, v * 8f + 0.5f, 8, 8, WaterSeed + 3);
+            foreach (var (alongU, alongV, phase) in RippleWaves)
+            {
+                float waves = (float)Math.Sqrt(alongU * alongU + alongV * alongV);
+                height += MathF.Sin(2f * MathF.PI * (alongU * u + alongV * v) + phase) / waves;
+            }
+
+            return height;
+        }
+
+        private static byte ToByte(float signed) => (byte)Math.Round((signed * 0.5f + 0.5f) * 255f);
 
         /// <summary>
         /// The colour of the water at <paramref name="u"/>, <paramref name="v"/> of a tile, which repeats.

@@ -7,6 +7,7 @@ using CarRacer.Core.Numerics;
 using CarRacer.Core.Physics;
 using CarRacer.Core.Track;
 using CarRacer.Game;
+using CarRacer.Game.Arenas;
 using CarRacer.Game.Driving;
 using CarRacer.Game.Net;
 using CarRacer.Game.Screens;
@@ -216,6 +217,32 @@ namespace CarRacer.Tests
             Assert.That(onWater.Slide, Is.GreaterThan(onRoad.Slide + 0.05f), "a boat swings its tail out");
             Assert.AreEqual(0f, onRoad.Ripple, "a car sits on the road");
             Assert.That(onWater.Ripple, Is.GreaterThan(0.01f), "a boat rides the ripples");
+        }
+
+        [UnityTest]
+        public IEnumerator TheLakeAndTheCourseOnItAreRippledWaterThatDrifts()
+        {
+            var water = _screen.GetComponentsInChildren<MeshRenderer>(includeInactive: true)
+                .Where(r => r.name == "Lake" || r.name == "Lighthouse Lagoon road")
+                .ToList();
+            Assert.AreEqual(2, water.Count, "the lake and the lagoon's course");
+            foreach (var renderer in water)
+            {
+                var material = renderer.sharedMaterial;
+                Assert.IsTrue(Surfaces.IsWater(material), renderer.name);
+                Assert.AreEqual(SimpleMaterials.GlossyShaderName, material.shader.name, renderer.name);
+                Assert.IsNotNull(material.GetTexture("_BumpMap"), renderer.name);
+                Assert.IsTrue(material.IsKeywordEnabled("_NORMALMAP"), renderer.name);
+                var mesh = renderer.GetComponent<MeshFilter>().sharedMesh;
+                Assert.AreEqual(mesh.vertexCount, mesh.tangents.Length, renderer.name + "'s tangents, for its ripples");
+            }
+
+            var lake = water.Single(r => r.name == "Lake").sharedMaterial;
+            var ripples = lake.GetTextureOffset(SimpleMaterials.DetailTexture);
+            var swell = lake.mainTextureOffset;
+            yield return new WaitForSeconds(0.5f);
+            Assert.AreNotEqual(ripples, lake.GetTextureOffset(SimpleMaterials.DetailTexture), "the ripples drift");
+            Assert.AreNotEqual(swell, lake.mainTextureOffset, "the swells drift");
         }
 
         [UnityTest]
