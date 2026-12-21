@@ -70,6 +70,15 @@ namespace CarRacer.Core.Tests
         }
 
         [Fact]
+        public void ACarOutOfAnAlleysEndIsOnTheStreetItCameOutOnto()
+        {
+            // The alley east of the plaza ends at the outer street, 66 m east; the car is 2 m past it, turning north.
+            var heading = new Vec3(1f, 0f, 0.3f).Normalized;
+            var road = Downtown.Roads[Routes.RoadAlong(At(68f, 1f), heading, out _)];
+            Assert.Equal(CityLayout.StreetWidth, road.Width);
+        }
+
+        [Fact]
         public void PointsAreApartByRoadNotAsTheCrowFlies()
         {
             // Either side of a block: round it by road, either way.
@@ -83,7 +92,7 @@ namespace CarRacer.Core.Tests
     public class TagBotDriverTests
     {
         public static IEnumerable<object[]> CitiesAndDifficulties =>
-            from city in CityCatalog.Layouts
+            from city in TestCities.All
             from difficulty in new[] { BotDifficulty.Normal, BotDifficulty.Hard, BotDifficulty.VeryEasy }
             select new object[] { city.Name, difficulty };
 

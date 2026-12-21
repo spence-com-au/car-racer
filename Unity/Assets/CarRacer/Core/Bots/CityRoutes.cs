@@ -102,13 +102,15 @@ namespace CarRacer.Core.Bots
         /// <summary>
         /// The road a car at <paramref name="point"/> heading along <paramref name="forward"/> is driving: of those
         /// within <see cref="AlongsideSlack"/> of the nearest, the one most nearly along its heading, either way. Where
-        /// a street passes an alley's mouth, that is the street.
+        /// a street passes an alley's mouth, that is the street. A road the car is past the end of, heading on away
+        /// from it, it has left; if it has left every one, it is on the nearest.
         /// </summary>
         public int RoadAlong(Vec3 point, Vec3 forward, out float along)
         {
-            float nearest = Offset(NearestRoad(point, out along), point, out _);
+            int nearestRoad = NearestRoad(point, out along);
+            float nearest = Offset(nearestRoad, point, out _);
             var heading = forward.Flattened.Normalized;
-            int best = -1;
+            int best = nearestRoad;
             float bestAlignment = -1f;
             float bestOffset = float.MaxValue;
             for (int i = 0; i < _city.Roads.Count; i++)
@@ -121,9 +123,14 @@ namespace CarRacer.Core.Bots
 
                 var road = _city.Roads[i];
                 var direction = (_city.Nodes[road.To] - _city.Nodes[road.From]).Flattened.Normalized;
-                float alignment = Math.Abs(Vec3.Dot(heading, direction));
+                float onward = Vec3.Dot(heading, direction);
+                if ((t <= 0f && onward < 0f) || (t >= Length(road) && onward > 0f))
+                {
+                    continue;
+                }
 
                 // Two stretches of one street, meeting at a node, lie the same way: the car is on the nearer.
+                float alignment = Math.Abs(onward);
                 bool sameWay = Math.Abs(alignment - bestAlignment) < 1e-3f;
                 if (sameWay ? offset < bestOffset : alignment > bestAlignment)
                 {

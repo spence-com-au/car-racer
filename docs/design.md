@@ -665,12 +665,15 @@ effects look is in §13 Art (**Item effects**).
   nodes, keeping to the middle of the road and steering for a spot 0.5 s of travel ahead (5 to 12 m), carried on round
   the corner, so it lines up with an alley rather than cut a building's corner. It never turns back at a junction except
   at a dead end, so a chaser goes round the block. It slows for each turn as on the track, taking a right angle between
-  streets at a 9 m radius and tighter where an alley meets it. On half its brakes it keeps slow enough to be down to 9
-  m/s, slow enough to turn away, 4 m short of anything straight ahead. As It it chases the runner nearest by road
-  (`CityRoutes.Apart`) with its 10% edge, and goes straight for one within 25 m and about 30° of straight ahead with a
-  car's width clear between them. A runner cruises at 70% of its top speed, turning at random, until It is within 40 m
-  as the crow flies, then drives flat out, turning at each junction for the way furthest by road from It. A bot that has
-  wanted to go but stayed under 1 m/s for 1.5 s backs off for 1 s and finds its way again.
+  streets at a 9 m radius and tighter where an alley meets it, by the square of how much narrower the alley is: about
+  1.7 m into a 6 m one, as a narrow way leaves less room to swing wide going in and to straighten coming out. At a
+  junction it takes only a way whose turn it can still brake for, if there is one. On half its brakes it keeps slow
+  enough to be down to 9 m/s, slow enough to turn away, 4 m short of anything straight ahead. As It it chases the runner
+  nearest by road (`CityRoutes.Apart`) with its 10% edge, and goes straight for one within 25 m and about 30° of
+  straight ahead with 5 m clear between them, a car's width and room to spare as it steers round to the runner. A runner
+  cruises at 70% of its top speed, turning at random, until It is within 40 m as the crow flies, then drives flat out,
+  turning at each junction for the way furthest by road from It. A bot that has wanted to go but stayed under 1 m/s for
+  1.5 s backs off for 1 s and finds its way again.
 - Difficulty scales top speed, line accuracy and item timing, with optional catch-up.
 - A guest who disconnects mid-race is **taken over by a bot** (shown as "(bot)").
 - **Driving** (`BotDriver`): a bot chases a point on the track 6 m plus 0.45 s of travel ahead, wandering a little

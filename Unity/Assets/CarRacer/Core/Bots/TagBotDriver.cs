@@ -33,8 +33,11 @@ namespace CarRacer.Core.Bots
         /// </summary>
         public const float RamCone = 0.5f;
 
-        /// <summary>Half the width of the way a bot needs clear to go straight for a runner.</summary>
-        public const float HalfCarWidth = 1.2f;
+        /// <summary>
+        /// Half the width of the way a bot needs clear to go straight for a runner: a car's and room to spare, as it
+        /// steers round to the runner rather than along the line.
+        /// </summary>
+        public const float RamHalfWidth = 2.5f;
 
         /// <summary>
         /// A bot keeps slow enough to be down to <see cref="TightTurnSpeed"/>, braking at <see cref="BrakingShare"/>,
@@ -107,6 +110,10 @@ namespace CarRacer.Core.Bots
         private readonly BotSkill _skill;
         private readonly CarTuning _tuning;
         private readonly Random _random;
+
+        /// <summary>The ways on <see cref="Choose"/> chooses between, kept to save making a list each frame.</summary>
+        private readonly List<int> _ways = new List<int>();
+
         private int _from = -1;
         private int _to = -1;
 
@@ -179,15 +186,16 @@ namespace CarRacer.Core.Bots
                 Join(state, position, goal, point);
             }
 
+            float speed = Math.Max(0f, Vec3.Dot(state.Velocity, state.Forward));
             if (Vec3.WithinFlat(position, nodes[_to], ArriveRadius) || Along(position, nodes[_from], nodes[_to]) >= 1f)
             {
-                int next = WayOn(position, goal, point);
+                int next = WayOn(position, speed, goal, point);
                 _turnSpeed = CornerSpeed(_from, _to, next, top);
                 _from = _to;
                 _to = next;
             }
 
-            int after = WayOn(position, goal, point);
+            int after = WayOn(position, speed, goal, point);
             float toTurn = Math.Max(0f, (nodes[_to] - position).Flattened.Length - ArriveRadius);
             float corner = CornerSpeed(_from, _to, after, top);
             float allowed = Math.Min(top, MathF.Sqrt(corner * corner + 2f * _tuning.Braking * BrakingShare * toTurn));
@@ -196,7 +204,6 @@ namespace CarRacer.Core.Bots
                 allowed = Math.Min(allowed, _turnSpeed);
             }
 
-            float speed = Math.Max(0f, Vec3.Dot(state.Velocity, state.Forward));
             float lookAhead = Math.Max(MinLookAhead, Math.Min(MaxLookAhead, speed * LookAheadSeconds));
             var target = Ahead(position, nodes[_from], nodes[_to], nodes[after], lookAhead);
             return Steer(state, position, deltaSeconds, target, allowed);
@@ -308,34 +315,53 @@ namespace CarRacer.Core.Bots
         /// <summary>
         /// The way on from the node ahead, <see cref="_to"/>: chosen afresh until the bot is close, then kept.
         /// </summary>
-        private int WayOn(Vec3 position, Goal goal, Vec3 point)
+        private int WayOn(Vec3 position, float speed, Goal goal, Vec3 point)
         {
             bool settled = _afterFor == _to
                 && (goal == Goal.Cruise || Vec3.WithinFlat(position, _city.Nodes[_to], CommitDistance));
             if (!settled)
             {
-                _after = Choose(goal, point);
+                _after = Choose(position, speed, goal, point);
                 _afterFor = _to;
             }
 
             return _after;
         }
 
-        /// <summary>Where to go on to from <see cref="_to"/>, arriving from <see cref="_from"/>.</summary>
-        private int Choose(Goal goal, Vec3 point)
+        /// <summary>
+        /// Where to go on to from <see cref="_to"/>, arriving from <see cref="_from"/> at <paramref name="speed"/>. A
+        /// turn the bot is too fast to slow for before the node is no way on while there is another: it comes to one
+        /// that way after going straight for a runner, or finding its way again, with no turn planned.
+        /// </summary>
+        private int Choose(Vec3 position, float speed, Goal goal, Vec3 point)
         {
             var neighbours = _routes.Neighbours(_to);
             bool canTurnBack = neighbours.Count == 1;
-            if (goal == Goal.Cruise)
+            float left = (_city.Nodes[_to] - position).Flattened.Length;
+            _ways.Clear();
+            foreach (int next in neighbours)
             {
-                int pick = _random.Next(canTurnBack ? 1 : neighbours.Count - 1);
+                float corner = CornerSpeed(_from, _to, next, float.MaxValue);
+                if ((canTurnBack || next != _from) && speed * speed <= corner * corner + 2f * _tuning.Braking * left)
+                {
+                    _ways.Add(next);
+                }
+            }
+
+            if (_ways.Count == 0)
+            {
                 foreach (int next in neighbours)
                 {
-                    if ((canTurnBack || next != _from) && pick-- == 0)
+                    if (canTurnBack || next != _from)
                     {
-                        return next;
+                        _ways.Add(next);
                     }
                 }
+            }
+
+            if (goal == Goal.Cruise)
+            {
+                return _ways[_random.Next(_ways.Count)];
             }
 
             // Neither turns back at a junction, which would take more room than a street has at speed: a chaser goes
@@ -343,13 +369,8 @@ namespace CarRacer.Core.Bots
             var pointRoad = _city.Roads[_routes.NearestRoad(point, out float pointAlong)];
             int best = -1;
             float bestScore = float.MinValue;
-            foreach (int next in neighbours)
+            foreach (int next in _ways)
             {
-                if (next == _from && !canTurnBack)
-                {
-                    continue;
-                }
-
                 float score;
                 if (pointRoad.From == _to && pointRoad.To == next || pointRoad.From == next && pointRoad.To == _to)
                 {
@@ -378,7 +399,8 @@ namespace CarRacer.Core.Bots
         /// <summary>
         /// The speed to take the turn at node <paramref name="at"/> from node <paramref name="from"/> on to node
         /// <paramref name="next"/>: slower the sharper it is, and slower again where either road is narrower than a
-        /// street.
+        /// street. The radius shrinks with the square of the narrowing, since a narrow road leaves less room both to
+        /// swing wide on the way in and to straighten up on the way out.
         /// </summary>
         private float CornerSpeed(int from, int at, int next, float top)
         {
@@ -397,7 +419,8 @@ namespace CarRacer.Core.Bots
             }
 
             float narrowest = Math.Min(_routes.Width(from, at), _routes.Width(at, next));
-            float radius = CornerRadius * (MathF.PI / 2f) / angle * Math.Min(1f, narrowest / CityLayout.StreetWidth);
+            float narrowing = Math.Min(1f, narrowest / CityLayout.StreetWidth);
+            float radius = CornerRadius * (MathF.PI / 2f) / angle * narrowing * narrowing;
             return Math.Min(top, MathF.Sqrt(_skill.CornerAcceleration * radius));
         }
 
@@ -425,13 +448,13 @@ namespace CarRacer.Core.Bots
 
         /// <summary>
         /// Whether a car could drive straight from <paramref name="a"/> to <paramref name="b"/>: open ground all the
-        /// way, a car wide.
+        /// way, <see cref="RamHalfWidth"/> either side.
         /// </summary>
         private bool ClearBetween(Vec3 a, Vec3 b)
         {
             var line = (b - a).Flattened;
             float length = line.Length;
-            var side = length < 1e-3f ? Vec3.Zero : Vec3.Cross(Vec3.Up, line / length) * HalfCarWidth;
+            var side = length < 1e-3f ? Vec3.Zero : Vec3.Cross(Vec3.Up, line / length) * RamHalfWidth;
             int steps = Math.Max(1, (int)MathF.Ceiling(length / 2f));
             for (int i = 0; i <= steps; i++)
             {
