@@ -795,24 +795,26 @@ effects look is in §13 Art (**Item effects**).
      rather than buttons. The tabs stay at the top of the panel and Start, or a guest's Ready, at its bottom, so
      whichever tab is open, it is in reach and only what's between them scrolls.
    - **Silly vehicles** (`SillyVehicles`): a golf buggy, an army tank, a semi trailer, a toilet and a bus, each painted
-     in its player's colour. The host deals each player one by player id as they join (`LobbyRoster.Add`), so the first
-     five get different ones (a sixth matches the first, as there are five). While the rule is out, the "Your car"
-     panel's arrows step through the five vehicles and then the garage bodies (`CarChoice.Step`), so a player can pick
-     another vehicle or keep their own car; the panel names the pick. It goes in `ChangeCarMessage` and the roster
-     (`CarChoice.SillyVehicle`, protocol 35), so every phone draws the same, and lasts the session but isn't remembered
-     in the garage. Bots keep the vehicles they were dealt. Each has handling ratings adding up to 9 like a garage
-     body's (buggy: slow, sharp steering; tank: quick off the line; semi: fastest, steers worst; toilet: turns well but
-     slow off the line; bus: fast but steers heavily) and a weight, the mass of its physics sphere: the buggy 0.6, the
-     toilet 1.2, the semi 2, the bus 2.5, the tank 3. Weight divides every push a car takes, from a bump or a blast, and
-     the damage, crunch and buzz a bump gives, so the tank shoves the buggy aside and barely notices. Each phone applies
-     the weight of the cars it simulates (its own, and the host its bots') and sizes every bump by both cars' weights
-     (§2.2), so two tanks bounce apart as hard as two garage cars. They are built in code from boxes and cylinders
-     (`CarModel.Build`), each face one flat cell of the cars' palette, at their own sizes rather than the garage's
-     common length: the semi is over 5 m long, but none is taller than 1.7 m, so the chase camera sees the road over it.
-     The tank, semi and bus bump with footprints their own size (§2.2), the tank's round its hull but not its thin gun
-     barrel, and a bigger footprint is harder to turn as well as a heavier one. The buggy and the toilet are near enough
-     a garage car's size to share its footprint. Walls still meet every car's same 0.6 m physics sphere, so a long
-     vehicle's nose or tail can reach into a wall on a tight bend: accepted, as it only looks wrong for a moment.
+     in its player's colour. The host deals a vehicle by player id to each player who joins without having picked one
+     (`LobbyRoster.Add`), so the first five get different ones (a sixth matches the first, as there are five). While the
+     rule is out, the "Your car" panel's arrows step through the five vehicles and then the garage bodies
+     (`CarChoice.Step`), so a player can pick another vehicle or keep their own car; the panel names the pick. It goes
+     in `ChangeCarMessage` and the roster (`CarChoice.SillyVehicle`, protocol 35), so every phone draws the same. A
+     picked vehicle, or keeping their own car, is remembered on the phone (`Garage.SillyVehicle`) and goes in the join
+     request (protocol 44), so it carries into the next session; only a player who has never picked one is dealt one.
+     Bots keep the vehicles they were dealt. Each has handling ratings adding up to 9 like a garage body's (buggy: slow,
+     sharp steering; tank: quick off the line; semi: fastest, steers worst; toilet: turns well but slow off the line;
+     bus: fast but steers heavily) and a weight, the mass of its physics sphere: the buggy 0.6, the toilet 1.2, the semi
+     2, the bus 2.5, the tank 3. Weight divides every push a car takes, from a bump or a blast, and the damage, crunch
+     and buzz a bump gives, so the tank shoves the buggy aside and barely notices. Each phone applies the weight of the
+     cars it simulates (its own, and the host its bots') and sizes every bump by both cars' weights (§2.2), so two tanks
+     bounce apart as hard as two garage cars. They are built in code from boxes and cylinders (`CarModel.Build`), each
+     face one flat cell of the cars' palette, at their own sizes rather than the garage's common length: the semi is
+     over 5 m long, but none is taller than 1.7 m, so the chase camera sees the road over it. The tank, semi and bus
+     bump with footprints their own size (§2.2), the tank's round its hull but not its thin gun barrel, and a bigger
+     footprint is harder to turn as well as a heavier one. The buggy and the toilet are near enough a garage car's size
+     to share its footprint. Walls still meet every car's same 0.6 m physics sphere, so a long vehicle's nose or tail
+     can reach into a wall on a tight bend: accepted, as it only looks wrong for a moment.
 5. Guests tap **Ready**; the host taps **Start** to begin a synced countdown.
 6. After an event: results, then **back to the same lobby** for a one-tap rematch.
 

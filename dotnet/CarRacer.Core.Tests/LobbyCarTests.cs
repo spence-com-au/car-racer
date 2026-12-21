@@ -139,11 +139,29 @@ namespace CarRacer.Core.Tests
         {
             var link = new RecordingTransport();
             var guest = new GuestSession(link, "Guest", Version, () => 0, new CarChoice(0, 0));
-            guest.ChangeCar(new CarChoice(3, 2));
+            guest.ChangeCar(new CarChoice(3, 2, 4));
             guest.OnConnected();
-            var request = Assert.IsType<JoinRequestMessage>(link.Sent.Last().Message);
+            var request = Assert.IsType<JoinRequestMessage>(MessageCodec.Decode(MessageCodec.Encode(link.Sent.Last().Message)));
             Assert.Equal(3, request.BodyIndex);
             Assert.Equal(2, request.ColourIndex);
+            Assert.Equal(4, request.SillyVehicle);
+        }
+
+        [Fact]
+        public void ARememberedSillyVehicleCarriesIntoTheNextSessionAndAnUnpickedOneIsDealt()
+        {
+            var host = new HostSession(new RecordingTransport(), "Host", Version, () => 0, new CarChoice(0, 0, CarChoice.OwnCar));
+            host.OnMessage(1, new JoinRequestMessage { ProtocolVersion = Version, PlayerName = "Tank", SillyVehicle = 1 });
+            host.OnMessage(2, new JoinRequestMessage { ProtocolVersion = Version, PlayerName = "Dealt" });
+
+            var players = host.Roster.Players;
+            Assert.Equal(CarChoice.OwnCar, players[0].SillyVehicle);
+            Assert.Equal(1, players[1].SillyVehicle);
+            Assert.Equal(2, players[2].SillyVehicle);
+
+            // A change that leaves the vehicle unpicked keeps the one the player has.
+            Assert.True(host.ChangeHostCar(new CarChoice(4, 0)));
+            Assert.Equal(CarChoice.OwnCar, players[0].SillyVehicle);
         }
 
         /// <summary>A host and a joined guest wired straight to each other.</summary>
