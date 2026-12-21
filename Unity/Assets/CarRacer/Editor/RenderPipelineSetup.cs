@@ -1,3 +1,4 @@
+using System.Linq;
 using CarRacer.Game;
 using UnityEditor;
 using UnityEngine;
@@ -35,6 +36,12 @@ namespace CarRacer.Editor
                 SaveTemplate(templateName);
             }
         }
+
+        /// <summary>
+        /// A flat normal map for the water's template to hold. URP sets a saved material's normal map keyword by
+        /// whether it has a normal map, so without one the template would lose it, and builds the water's variants.
+        /// </summary>
+        public const string FlatNormalsPath = Folder + "/Flat normals.asset";
 
         public static string TemplatePath(string templateName) =>
             $"{TemplateFolder}/{templateName.Replace('/', ' ')}.mat";
@@ -74,7 +81,28 @@ namespace CarRacer.Editor
                 return;
             }
 
+            if (templateName == SimpleMaterials.WaterTemplateName)
+            {
+                var normals = FlatNormals();
+                template.SetTexture("_BumpMap", normals);
+                template.SetTexture("_DetailNormalMap", normals);
+            }
+
             AssetDatabase.CreateAsset(template, path);
+        }
+
+        private static Texture2D FlatNormals()
+        {
+            AssetDatabase.DeleteAsset(FlatNormalsPath);
+            var normals = new Texture2D(4, 4, TextureFormat.RGBA32, mipChain: false, linear: true)
+            {
+                name = "Flat normals",
+            };
+            var up = new Color32(128, 128, 255, 255);
+            normals.SetPixels32(Enumerable.Repeat(up, 16).ToArray());
+            normals.Apply();
+            AssetDatabase.CreateAsset(normals, FlatNormalsPath);
+            return normals;
         }
 
         private static void EnsureFolder(string parent, string name)
