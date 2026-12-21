@@ -237,7 +237,8 @@ namespace CarRacer.Game.Net
         {
             Garage.Body = car.Body;
             Garage.Colour = car.Colour;
-            if (TryGetLocalPlayerId(out byte me) && TryFindPlayer(me, out var mine) && car.SillyVehicle != mine.SillyVehicle)
+            if (TryGetLocalPlayerId(out byte me) && TryFindPlayer(me, out var mine)
+                && car.SillyVehicle != mine.SillyVehicle)
             {
                 Garage.SillyVehicle = car.SillyVehicle;
             }

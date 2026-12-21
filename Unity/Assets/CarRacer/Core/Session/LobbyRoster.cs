@@ -76,14 +76,13 @@ namespace CarRacer.Core.Session
     }
 
     /// <summary>
-    /// The host's list of players (design doc §11). Hands out the lowest free player id, which is
-    /// also the grid slot until race rules decide otherwise. Each player gets the colour they
-    /// picked in the garage unless someone already has it, in which case the later joiner gets
-    /// the next free one along, so no two players share one; bots get the lowest free colour and
-    /// a body each in turn. Anyone who has never picked a silly vehicle is dealt one by player id,
-    /// so the first five get different ones. Names are unique too, ignoring case, since a cup scores players by
-    /// name (§10): a later player whose name is taken gets a number after it. The host and bots
-    /// are always ready; guests tap Ready.
+    /// The host's list of players (design doc §11). Hands out the lowest free player id, which is also the grid slot
+    /// until race rules decide otherwise. Each player gets the colour they picked in the garage unless someone already
+    /// has it, in which case the later joiner gets the next free one along, so no two players share one; bots get the
+    /// lowest free colour and a body each in turn. Anyone who has never picked a silly vehicle is dealt one by player
+    /// id, so the first five get different ones. Names are unique too, ignoring case, since a cup scores players by
+    /// name (§10): a later player whose name is taken gets a number after it. The host and bots are always ready;
+    /// guests tap Ready.
     /// </summary>
     public sealed class LobbyRoster
     {
@@ -243,7 +242,10 @@ namespace CarRacer.Core.Session
             return true;
         }
 
-        /// <summary>A picked silly vehicle as the roster holds it, or <paramref name="unpicked"/> for <see cref="CarChoice.Dealt"/>.</summary>
+        /// <summary>
+        /// A picked silly vehicle as the roster holds it, or <paramref name="unpicked"/> for
+        /// <see cref="CarChoice.Dealt"/>.
+        /// </summary>
         private static byte SillyVehicleFrom(byte picked, byte unpicked) => picked switch
         {
             CarChoice.OwnCar => CarChoice.OwnCar,

@@ -27,7 +27,10 @@ namespace CarRacer.Game.Driving
             set => PlayerPrefs.SetInt(ColourKey, ((value % LobbyRoster.ColourCount) + LobbyRoster.ColourCount) % LobbyRoster.ColourCount);
         }
 
-        /// <summary>The silly vehicle last picked in a lobby (<see cref="CarChoice.SillyVehicle"/>), or <see cref="CarChoice.Dealt"/>.</summary>
+        /// <summary>
+        /// The silly vehicle last picked in a lobby (<see cref="CarChoice.SillyVehicle"/>), or
+        /// <see cref="CarChoice.Dealt"/>.
+        /// </summary>
         public static byte SillyVehicle
         {
             get => (byte)PlayerPrefs.GetInt(SillyVehicleKey, CarChoice.Dealt);

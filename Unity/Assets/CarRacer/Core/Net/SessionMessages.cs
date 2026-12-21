@@ -15,7 +15,10 @@ namespace CarRacer.Core.Net
         /// <summary>The colour chosen in the garage; the host gives the nearest free one if it's taken.</summary>
         public byte ColourIndex;
 
-        /// <summary>The silly vehicle last picked in a lobby (<see cref="CarChoice.SillyVehicle"/>), or <see cref="CarChoice.Dealt"/>.</summary>
+        /// <summary>
+        /// The silly vehicle last picked in a lobby (<see cref="CarChoice.SillyVehicle"/>), or
+        /// <see cref="CarChoice.Dealt"/>.
+        /// </summary>
         public byte SillyVehicle = CarChoice.Dealt;
 
         public MessageType Type => MessageType.JoinRequest;
