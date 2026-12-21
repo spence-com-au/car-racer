@@ -17,6 +17,12 @@ namespace CarRacer.Core.Track
         /// mouths' walls would shut it in with the lane if the pits closed.
         /// </summary>
         public bool PastEdge;
+
+        /// <summary>
+        /// How far past the lane's entry the car is, in metres along the lap; past the lane's length once it is beyond
+        /// the exit.
+        /// </summary>
+        public float Along;
     }
 
     /// <summary>
@@ -38,6 +44,12 @@ namespace CarRacer.Core.Track
 
         /// <summary>How long the service box is, halfway along the lane.</summary>
         public const float BoxLength = 10f;
+
+        /// <summary>
+        /// How far into the service box a car must be before the crew stop it, unless it has stopped already: halfway,
+        /// so one brought to a stop from the lane's limit still leaves room behind it in the box for another.
+        /// </summary>
+        public const float BoxStop = BoxLength / 2f;
 
         /// <summary>A lane needs room for both mouths and the box between them.</summary>
         public const float MinLength = 2f * MouthLength + BoxLength;
@@ -159,6 +171,7 @@ namespace CarRacer.Core.Track
                 InLane = inLane,
                 InBox = inLane && along >= BoxStart && along <= BoxStart + BoxLength,
                 PastEdge = pastEdge,
+                Along = along,
             };
         }
 

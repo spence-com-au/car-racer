@@ -49,16 +49,20 @@ namespace CarRacer.Tests
         public void BuildsKeepATemplateOfEachMaterialShaderWithItsKeywords()
         {
             ProjectConfigurator.Apply();
-            foreach (string shader in SimpleMaterials.ShaderNames)
+            foreach (string name in SimpleMaterials.TemplateNames)
             {
-                string path = RenderPipelineSetup.TemplatePath(shader);
+                string path = RenderPipelineSetup.TemplatePath(name);
                 var template = AssetDatabase.LoadAssetAtPath<Material>(path);
                 Assert.IsNotNull(template, path);
                 StringAssert.Contains("/Resources/", path);
-                Assert.AreEqual(shader, template.shader.name);
-                var keywords = SimpleMaterials.NewTemplate(shader).shaderKeywords;
-                CollectionAssert.AreEquivalent(keywords, template.shaderKeywords, shader);
+                Assert.AreEqual(SimpleMaterials.ShaderOf(name), template.shader.name);
+                var keywords = SimpleMaterials.NewTemplate(name).shaderKeywords;
+                CollectionAssert.AreEquivalent(keywords, template.shaderKeywords, name);
             }
+
+            // The water's ripples need its normal and detail maps' keywords, or a build strips them.
+            var water = SimpleMaterials.NewTemplate(SimpleMaterials.WaterTemplateName);
+            CollectionAssert.IsSubsetOf(new[] { "_NORMALMAP", "_DETAIL_MULX2" }, water.shaderKeywords);
         }
 
         [Test]

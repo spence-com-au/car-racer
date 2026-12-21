@@ -81,11 +81,12 @@ namespace CarRacer.Core.Tests
         /// <summary>
         /// The alley west of the plaza opens onto the street 22 m west, its end in the middle of the street: a car past
         /// that end, or beside the alley's line at the street's edge, is in the street though it heads more nearly
-        /// along the alley.
+        /// along the alley. So is a car on the pavement across the alley's mouth, heading along the street.
         /// </summary>
         [Theory]
         [InlineData(-20f, -2.5f, -0.8f, -0.6f)]
         [InlineData(-28f, 1f, -0.5f, 0.87f)]
+        [InlineData(-30.5f, -2f, -0.4f, 0.92f)]
         public void ACarInTheStreetBesideAnAlleysMouthIsOnTheStreet(float x, float z, float headingX, float headingZ)
         {
             var heading = new Vec3(headingX, 0f, headingZ).Normalized;
@@ -238,6 +239,25 @@ namespace CarRacer.Core.Tests
 
             // South, where It would have to go round a block; east and north it would only have to cut through the
             // plaza.
+            Assert.Equal(Downtown.Junction(1, 0), bot.NextNode);
+        }
+
+        [Fact]
+        public void ReverseTagsItRunsFromTheChaserNearestByRoad()
+        {
+            var tuning = new CarTuning();
+            var bot = Bot();
+            var state = Facing(Vec3.Right);
+            var position = At(-36f, -22f);
+            var chasers = new[] { At(66f, 66f), At(-60f, -22f) };
+            for (float t = 0f; t < 10f && bot.NextNode != Downtown.Junction(1, 0); t += Step)
+            {
+                state = CarModel.Step(state, bot.KeepAway(state, position, Step, chasers), grounded: true, Step, tuning);
+                position += state.Velocity * Step;
+            }
+
+            // As a runner turns from It, from where the chaser nearer by road is
+            // (ARunnerTurnsAtAJunctionForTheWayFurthestFromIt), rather than cruising on as it would from the further.
             Assert.Equal(Downtown.Junction(1, 0), bot.NextNode);
         }
 
@@ -453,6 +473,75 @@ namespace CarRacer.Core.Tests
             }
 
             Assert.True(handed >= 2, $"It changed hands {handed} times");
+        }
+
+        /// <summary>
+        /// Four bots play Reverse Tag by the rules, as <see cref="BotsPassItRoundTheCityWithoutDrivingIntoAnything"/>
+        /// plays Tag: the chasers, held at the start, go after It, slowed by its handicap, and take it off it.
+        /// </summary>
+        [Theory]
+        [MemberData(nameof(CitiesAndDifficulties))]
+        public void BotsTakeItOffEachOtherInReverseTagWithoutDrivingIntoAnything(string name, BotDifficulty difficulty)
+        {
+            var city = TestCities.Named(name);
+            const int cars = 4;
+            var standard = new CarTuning();
+            var tunings = Enumerable.Range(0, cars).Select(_ => new CarTuning()).ToArray();
+            var tags = new TagTracker(Enumerable.Range(0, cars), 0, mostWins: true);
+            var bots = Enumerable.Range(0, cars)
+                .Select(i => new TagBotDriver(city, BotSkill.For(difficulty), tunings[i], i))
+                .ToArray();
+            var states = new CarState[cars];
+            var positions = new Vec3[cars];
+            for (int i = 0; i < cars; i++)
+            {
+                var start = city.StartSlot(i);
+                states[i] = Facing(start.Forward);
+                positions[i] = start.Position;
+            }
+
+            int taken = 0;
+            for (long ms = 0; ms < TagRules.TimeLimitMs; ms += 20)
+            {
+                int it = tags.ItId;
+                for (int i = 0; i < cars; i++)
+                {
+                    // As the game's cars do, It's own tuning carries its handicap, which its driver sees.
+                    float edge = i == it ? TagRules.ReverseItSpeedFactor : 1f;
+                    tunings[i].MaxSpeed = standard.MaxSpeed * edge;
+                    tunings[i].Acceleration = standard.Acceleration * edge;
+                    CarInput input;
+                    if (i == it)
+                    {
+                        var others = positions.Where((_, j) => j != i).ToList();
+                        input = bots[i].KeepAway(states[i], positions[i], Step, others);
+                    }
+                    else if (ms < TagRules.StartHoldMs)
+                    {
+                        input = default;
+                    }
+                    else
+                    {
+                        input = bots[i].Chase(states[i], positions[i], Step, new[] { positions[it] });
+                    }
+
+                    states[i] = CarModel.Step(states[i], input, grounded: true, Step, tunings[i]);
+                    positions[i] += states[i].Velocity * Step;
+                    Assert.True(city.IsOpen(positions[i]), $"car {i} at {positions[i]} after {ms} ms");
+                }
+
+                for (int i = 0; i < cars; i++)
+                {
+                    float apart = Vec3.Distance(positions[it], positions[i]);
+                    if (i != it && apart < 2.5f && tags.Touch(it, i, ms, apart))
+                    {
+                        taken++;
+                        break;
+                    }
+                }
+            }
+
+            Assert.True(taken >= 2, $"It was taken {taken} times");
         }
     }
 }

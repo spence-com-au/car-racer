@@ -251,6 +251,7 @@ namespace CarRacer.Core.Viewer
 
                     break;
                 case GameMode.Tag:
+                case GameMode.ReverseTag:
                     DrawCity(map, view, CityCatalog.Layouts[CityCatalog.Clamp(city)]);
                     break;
                 default:
@@ -389,7 +390,7 @@ namespace CarRacer.Core.Viewer
 
         private static MapView ViewFor(GameMode mode, int trackIndex, int city)
         {
-            if (mode == GameMode.Tag)
+            if (TagRules.IsTag(mode))
             {
                 var fenced = CityCatalog.Layouts[CityCatalog.Clamp(city)].Fenced;
                 return MapView.Fit(fenced.MinX, fenced.MaxX, fenced.MinZ, fenced.MaxZ);

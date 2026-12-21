@@ -14,7 +14,11 @@ namespace CarRacer.Core.Tests
         /// <summary>A car's sphere in the middle of the lane, <paramref name="along"/> metres past its entry.</summary>
         private static Vec3 InLane(float along) => Lane.CentreAt(Lane.Entry + along) + new Vec3(0f, 0.6f, 0f);
 
-        private static Vec3 InBox => InLane(Lane.BoxStart + PitLane.BoxLength / 2f);
+        /// <summary>A car in the front half of the box, where the crew stop it.</summary>
+        private static Vec3 InBox => InLane(Lane.BoxStart + PitLane.BoxLength * 0.75f);
+
+        /// <summary>A car in the back half of the box, where one queued behind a car the crew stopped waits.</summary>
+        private static Vec3 BackOfBox => InLane(Lane.BoxStart + 1f);
 
         private static CarDamage Damaged(float value)
         {
@@ -139,6 +143,33 @@ namespace CarRacer.Core.Tests
             stop.Step(Lane, Lane.Road(0f).Position, 12f, damage, Dt);
             stop.Step(Lane, InBox, 1f, damage, Dt);
             Assert.True(stop.Holding, "next time round it is stopped again");
+        }
+
+        [Fact]
+        public void ACarIsStoppedHalfwayAlongTheBoxOrWhereverInItItStopsBehindAnother()
+        {
+            // Driven in at the limit, it is let through the box's back half and stopped in its front half, leaving
+            // room behind it for another.
+            var front = new PitStop();
+            var damage = Damaged(0.5f);
+            front.Step(Lane, BackOfBox, PitLane.SpeedLimit, damage, Dt);
+            Assert.False(front.Holding, "let through the back half");
+            front.Step(Lane, InBox, PitLane.SpeedLimit, damage, Dt);
+            Assert.True(front.Holding, "stopped in the front half");
+
+            // One that comes to a stop behind it, still in the back half, is mended at the same time.
+            var behind = new PitStop();
+            var damageBehind = Damaged(0.5f);
+            behind.Step(Lane, BackOfBox, 2f, damageBehind, Dt);
+            Assert.False(behind.Holding, "still rolling up behind");
+            behind.Step(Lane, BackOfBox, 0f, damageBehind, Dt);
+            Assert.True(behind.Servicing);
+
+            // Stopped short of the box, it is not.
+            var queued = new PitStop();
+            queued.Step(Lane, InLane(Lane.BoxStart - 2f), 0f, Damaged(0.5f), Dt);
+            Assert.True(queued.InLane);
+            Assert.False(queued.Holding);
         }
 
         [Fact]

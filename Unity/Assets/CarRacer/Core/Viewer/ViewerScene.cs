@@ -251,6 +251,7 @@ namespace CarRacer.Core.Viewer
                 case GameMode.Battle:
                     return entry.IsOut(mode) ? "Out" : entry.Lives == 1 ? "1 life" : entry.Lives + " lives";
                 case GameMode.Tag:
+                case GameMode.ReverseTag:
                     return "It " + RaceFormat.Clock(entry.ItMs);
                 default:
                     return entry.FinishPosition > 0 ? "Finished" : $"Lap {Math.Min(entry.LapsCompleted + 1, Math.Max(1, lapCount))}/{lapCount}";

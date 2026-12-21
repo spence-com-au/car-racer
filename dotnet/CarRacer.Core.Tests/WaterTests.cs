@@ -152,5 +152,30 @@ namespace CarRacer.Core.Tests
             // Each boat rides its own way, so a grid of them don't bob in step.
             Assert.NotEqual(WaterRules.Ride(1f, 0f, 0f), WaterRules.Ride(1f, 0f, 2f));
         }
+
+        [Fact]
+        public void TheSwellsDriftSlowlyAndTheRipplesFasterWithinATile()
+        {
+            Assert.Equal((new Vec2(0f, 0f), new Vec2(0f, 0f)), WaterRules.Drift(0f));
+            var (swell, ripples) = WaterRules.Drift(1f);
+
+            // A second in, an offset just under 1 is a short step back across the wrap.
+            float Unwrap(float offset) => offset > 0.5f ? offset - 1f : offset;
+            ripples = new Vec2(Unwrap(ripples.X), Unwrap(ripples.Y));
+            float swellSpeed = MathF.Sqrt(swell.X * swell.X + swell.Y * swell.Y);
+            float rippleSpeed = MathF.Sqrt(ripples.X * ripples.X + ripples.Y * ripples.Y);
+            Assert.InRange(swellSpeed, 0.001f, 0.01f);
+            Assert.True(rippleSpeed > 10f * swellSpeed, $"ripples {ripples}, swell {swell}");
+
+            // Hours in, each is still within a tile, where a float keeps its precision.
+            for (float t = 0f; t < 36000f; t += 97.3f)
+            {
+                var drift = WaterRules.Drift(t);
+                foreach (float offset in new[] { drift.Swell.X, drift.Swell.Y, drift.Ripples.X, drift.Ripples.Y })
+                {
+                    Assert.InRange(offset, 0f, 1f);
+                }
+            }
+        }
     }
 }

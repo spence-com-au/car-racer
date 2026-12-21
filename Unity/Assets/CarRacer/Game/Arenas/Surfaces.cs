@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using CarRacer.Core.Art;
 using CarRacer.Core.Track;
 using UnityEngine;
@@ -11,7 +12,8 @@ namespace CarRacer.Game.Arenas
     /// and the lake, the arenas' concrete and dirt floors and padded walls, and the marks tyres and explosions leave on
     /// them all and the oil spilt on them; and the puffs of smoke and fire and the glow of sparks, flames and lightning
     /// that cars and items give off. Each texture is made once, mipmapped and filtered at grazing angles so it stays
-    /// smooth into the distance, and each material scales its texture to the size it should be in metres.
+    /// smooth into the distance, and each material scales its texture to the size it should be in metres. The water is
+    /// glossy and rippled, so the sun glints off it, and it moves (<see cref="DriftWater"/>).
     /// </summary>
     public static class Surfaces
     {
@@ -26,6 +28,23 @@ namespace CarRacer.Game.Arenas
         private const float StreetTileMetres = 6f;
 
         private const float PavingTileMetres = 1.2f;
+
+        /// <summary>
+        /// How smooth the water is: smooth enough that the sun makes a path of glints across the ripples and the sky
+        /// sheens off it towards the horizon, rough enough that the glints spread a little.
+        /// </summary>
+        private const float WaterSmoothness = 0.85f;
+
+        /// <summary>
+        /// How many times finer the fast-drifting ripples are than the coarse ones, which ride with the lake's swells
+        /// and stay still on the course: a lake tile's 12 m is 3 m of them.
+        /// </summary>
+        private const float FinerRipples = 4f;
+
+        /// <summary>
+        /// Every water material made, the lake's and the course's, for <see cref="DriftWater"/> to move.
+        /// </summary>
+        private static readonly List<Material> WaterMaterials = new List<Material>();
 
         private static Material _road;
         private static Material _wall;
@@ -49,6 +68,7 @@ namespace CarRacer.Game.Arenas
         private static Texture2D _mark;
         private static Texture2D _grass;
         private static Texture2D _water;
+        private static Texture2D _ripples;
         private static Texture2D _concrete;
         private static Texture2D _dirt;
         private static Texture2D _street;
@@ -67,7 +87,7 @@ namespace CarRacer.Game.Arenas
             {
                 const int size = SurfaceTextures.AsphaltSize;
                 var asphalt = Make(setting + " asphalt", SurfaceTextures.Asphalt(setting), size, size);
-                road = SimpleMaterials.Textured(asphalt);
+                road = setting == TrackSetting.Water ? Rippled(asphalt) : SimpleMaterials.Textured(asphalt);
             }
 
             return road;
@@ -98,14 +118,37 @@ namespace CarRacer.Game.Arenas
         /// to destroy. Unity's plane spreads its texture once across, so this repeats it every few metres instead.
         /// </summary>
         public static Material Grass(float width, float depth) =>
-            Tiled(ref _grass, "Grass", SurfaceTextures.Grass, width, depth);
+            Tiled(ref _grass, "Grass", SurfaceTextures.Grass, width, depth, SimpleMaterials.Textured);
 
         /// <summary>
         /// A new material of the lake's water for a patch <paramref name="width"/> by <paramref name="depth"/> metres,
-        /// as <see cref="Grass"/>.
+        /// as <see cref="Grass"/>, rippled as the course is. Its mesh needs tangents.
         /// </summary>
         public static Material Water(float width, float depth) =>
-            Tiled(ref _water, "Water", SurfaceTextures.Water, width, depth);
+            Tiled(ref _water, "Water", SurfaceTextures.Water, width, depth, Rippled);
+
+        /// <summary>Whether <paramref name="material"/> is water, whose meshes need tangents for its ripples.</summary>
+        public static bool IsWater(Material material) => WaterMaterials.Contains(material);
+
+        /// <summary>
+        /// Moves the water to where it is <paramref name="seconds"/> in (<see cref="WaterRules.Drift"/>): the lake's
+        /// swells, with its coarse ripples, and the fine ripples on the lake and the course. The course's own texture
+        /// and coarse ripples stay put, as its floats are painted on it.
+        /// </summary>
+        public static void DriftWater(float seconds)
+        {
+            var (swell, ripples) = WaterRules.Drift(seconds);
+            WaterMaterials.RemoveAll(material => material == null);
+            foreach (var material in WaterMaterials)
+            {
+                if (material != _waterRoad)
+                {
+                    material.mainTextureOffset = swell.ToUnity();
+                }
+
+                material.SetTextureOffset(SimpleMaterials.DetailTexture, ripples.ToUnity());
+            }
+        }
 
         /// <summary>A new material of the bowl's concrete, to size with <see cref="FitDisc"/> and destroy.</summary>
         public static Material Concrete() =>
@@ -313,19 +356,42 @@ namespace CarRacer.Game.Arenas
         }
 
         /// <summary>
-        /// A new material repeating a ground texture of <see cref="SurfaceTextures.GrassSize"/> every
-        /// <see cref="GrassTileMetres"/> across a patch <paramref name="width"/> by <paramref name="depth"/> metres.
+        /// A new material of water showing <paramref name="texture"/>, kept for <see cref="DriftWater"/>.
         /// </summary>
-        private static Material Tiled(ref Texture2D texture, string name, Func<byte[]> draw, float width, float depth)
+        private static Material Rippled(Texture2D texture)
+        {
+            if (_ripples == null)
+            {
+                const int size = SurfaceTextures.RippleSize;
+                _ripples = Make("Ripples", SurfaceTextures.WaterRipples(), size, size, linear: true);
+            }
+
+            var material = SimpleMaterials.Water(texture, _ripples, WaterSmoothness, FinerRipples);
+            WaterMaterials.Add(material);
+            return material;
+        }
+
+        /// <summary>
+        /// A new material, made by <paramref name="material"/>, repeating a ground texture of
+        /// <see cref="SurfaceTextures.GrassSize"/> every <see cref="GrassTileMetres"/> across a patch
+        /// <paramref name="width"/> by <paramref name="depth"/> metres.
+        /// </summary>
+        private static Material Tiled(
+            ref Texture2D texture,
+            string name,
+            Func<byte[]> draw,
+            float width,
+            float depth,
+            Func<Texture2D, Material> material)
         {
             if (texture == null)
             {
                 texture = Make(name, draw(), SurfaceTextures.GrassSize, SurfaceTextures.GrassSize);
             }
 
-            var material = SimpleMaterials.Textured(texture);
-            material.mainTextureScale = new Vector2(width / GrassTileMetres, depth / GrassTileMetres);
-            return material;
+            var tiled = material(texture);
+            tiled.mainTextureScale = new Vector2(width / GrassTileMetres, depth / GrassTileMetres);
+            return tiled;
         }
 
         private static Texture2D Floor(ref Texture2D texture, string name, Func<byte[]> draw)
@@ -356,9 +422,13 @@ namespace CarRacer.Game.Arenas
             return material;
         }
 
-        private static Texture2D Make(string name, byte[] rgba, int width, int height)
+        /// <summary>
+        /// A texture of <paramref name="rgba"/>: colours, or data such as a normal map's if <paramref name="linear"/>,
+        /// which the GPU must read as it is rather than as colours to light.
+        /// </summary>
+        private static Texture2D Make(string name, byte[] rgba, int width, int height, bool linear = false)
         {
-            var texture = new Texture2D(width, height, TextureFormat.RGBA32, mipChain: true)
+            var texture = new Texture2D(width, height, TextureFormat.RGBA32, mipChain: true, linear: linear)
             {
                 name = name,
                 wrapMode = TextureWrapMode.Repeat,

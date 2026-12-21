@@ -21,6 +21,12 @@ namespace CarRacer.Core.Arena
 
         /// <summary>One car is It and passes it on by touching another; the least time as It wins (design doc §7.0).</summary>
         Tag = 4,
+
+        /// <summary>
+        /// Tag the other way round: everyone chases It, a touch takes It from it, and the most time as It wins (design
+        /// doc §7.0).
+        /// </summary>
+        ReverseTag = 5,
     }
 
     /// <summary>The Battle rules (design doc §7): lives, and the time limit after which the most lives wins.</summary>
@@ -33,7 +39,7 @@ namespace CarRacer.Core.Arena
         public const float BowlRadius = 35f;
     }
 
-    /// <summary>The clock of the timed events (Battle, Monster Jam and Tag).</summary>
+    /// <summary>The clock of the timed events (Battle, Monster Jam, Tag and Reverse Tag).</summary>
     public static class EventClock
     {
         /// <summary>The event's time limit, or 0 for one that has none.</summary>
@@ -41,7 +47,7 @@ namespace CarRacer.Core.Arena
         {
             GameMode.Battle => BattleRules.TimeLimitMs,
             GameMode.Monster => MonsterRules.TimeLimitMs,
-            GameMode.Tag => TagRules.TimeLimitMs,
+            GameMode.Tag or GameMode.ReverseTag => TagRules.TimeLimitMs,
             _ => 0,
         };
 
@@ -273,22 +279,22 @@ namespace CarRacer.Core.Arena
         public static readonly Vec3 MonsterCentre = new Vec3(600f, 0f, -380f);
 
         /// <summary>The walled arena's centre in <paramref name="mode"/>, Battle or Monster.</summary>
-        /// <exception cref="ArgumentException">For Tag, whose centre is its city's.</exception>
+        /// <exception cref="ArgumentException">For Tag or Reverse Tag, whose centre is its city's.</exception>
         public static Vec3 CentreFor(GameMode mode) => mode switch
         {
             GameMode.Monster => MonsterCentre,
-            GameMode.Tag => throw InCity(),
+            GameMode.Tag or GameMode.ReverseTag => throw InCity(),
             _ => BattleCentre,
         };
 
         /// <summary>
         /// The walled arena's radius, to the inside of its wall, in <paramref name="mode"/>, Battle or Monster.
         /// </summary>
-        /// <exception cref="ArgumentException">For Tag, whose fence is its city's.</exception>
+        /// <exception cref="ArgumentException">For Tag or Reverse Tag, whose fence is its city's.</exception>
         public static float StartRadiusFor(GameMode mode) => mode switch
         {
             GameMode.Monster => MonsterRules.StadiumRadius,
-            GameMode.Tag => throw InCity(),
+            GameMode.Tag or GameMode.ReverseTag => throw InCity(),
             _ => BattleRules.BowlRadius,
         };
 
@@ -299,7 +305,7 @@ namespace CarRacer.Core.Arena
         /// How far the floor of <paramref name="mode"/>'s walled arena, Battle or Monster, reaches from its centre
         /// along X and Z. It stays clear of every track's ground.
         /// </summary>
-        /// <exception cref="ArgumentException">For Tag, whose ground is its city's.</exception>
+        /// <exception cref="ArgumentException">For Tag or Reverse Tag, whose ground is its city's.</exception>
         public static float GroundReach(GameMode mode) => StartRadiusFor(mode) + WalledFloorOverhang;
 
         /// <summary>
@@ -345,7 +351,7 @@ namespace CarRacer.Core.Arena
         /// The starting spot of the car on grid slot <paramref name="slot"/> in Battle or Monster: one of
         /// <see cref="LobbyRoster.MaxPlayers"/> spots round the ring.
         /// </summary>
-        /// <exception cref="ArgumentException">For Tag, whose spots are its city's.</exception>
+        /// <exception cref="ArgumentException">For Tag or Reverse Tag, whose spots are its city's.</exception>
         public static ArenaSlot StartSlotFor(GameMode mode, int slot)
         {
             var slots = StartSlots(CentreFor(mode), StartRadiusFor(mode), LobbyRoster.MaxPlayers);
@@ -353,7 +359,7 @@ namespace CarRacer.Core.Arena
         }
 
         private static ArgumentException InCity() =>
-            new ArgumentException("Tag is played in whichever city the lobby chose, so ask it rather than the mode.");
+            new ArgumentException("Tag and Reverse Tag are played in whichever city the lobby chose, so ask it rather than the mode.");
 
         /// <summary>Starting spots are on a circle at this share of the arena's radius.</summary>
         public const float StartRingFraction = 0.7f;

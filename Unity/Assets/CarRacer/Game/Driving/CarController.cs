@@ -127,8 +127,8 @@ namespace CarRacer.Game.Driving
         }
 
         /// <summary>
-        /// How many times its own top speed and acceleration the car has: Tag's It has an edge
-        /// (<see cref="Core.Race.EventCars.SpeedEdge"/>), 1 otherwise.
+        /// How many times its own top speed and acceleration the car has: Tag's It has an edge and Reverse Tag's a
+        /// handicap (<see cref="Core.Race.EventCars.SpeedEdge"/>), 1 otherwise.
         /// </summary>
         public float SpeedEdge
         {
@@ -368,13 +368,13 @@ namespace CarRacer.Game.Driving
         /// per unit of reduced mass, which for two cars of equal mass is half a car's, so the impulse
         /// is measured the same way here; that puts it on the same scale as a closing speed and lets
         /// the hardest bump do the full damage. A heavier car takes as much less damage as it is
-        /// pushed less.
+        /// pushed less. A car in the pit lane takes none, so cars queuing there can't undo the crew's work.
         /// </summary>
         public void TakeBump(Vector3 impulse)
         {
             impulse.y = 0f;
             float hit = impulse.magnitude / (BumpMonitor.ReducedMass * _body.mass);
-            Damaged(_damageEnabled && Damage.AddBump(hit, BumpScale));
+            Damaged(_damageEnabled && !PitStop.InLane && Damage.AddBump(hit, BumpScale));
         }
 
         /// <summary>Damage from an item hit that landed (not one a Shield soaked up).</summary>

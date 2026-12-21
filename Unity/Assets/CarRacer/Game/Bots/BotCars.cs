@@ -89,6 +89,9 @@ namespace CarRacer.Game.Bots
         private readonly List<byte> _gone = new List<byte>();
         private readonly List<Vec3> _rivals = new List<Vec3>();
 
+        /// <summary>Reverse Tag's It, the one car its chasers go after, kept to save a list each frame.</summary>
+        private readonly List<Vec3> _itAlone = new List<Vec3>(1);
+
         /// <summary>Shared by every bot's bump monitor; Monster Jam's trucks hit harder.</summary>
         private readonly BumpSettings _bumpSettings = new BumpSettings();
         private float _carExaggeration;
@@ -240,21 +243,35 @@ namespace CarRacer.Game.Bots
         }
 
         /// <summary>
-        /// Tag: as It, after the nearest runner by road; as a runner, away from It once it comes close.
+        /// Tag: as It, after the nearest runner by road; as a runner, away from It once it comes close. Reverse Tag: as
+        /// It, away from the nearest chaser once one comes close; as a chaser, after It.
         /// </summary>
         private CarInput DriveTag(Bot bot)
         {
             var car = bot.Car;
             var position = car.BodyPosition.ToCore();
             byte it = _session.Race.ItId;
+            bool reverse = _session.Race.Mode == GameMode.ReverseTag;
             if (it == bot.PlayerId)
             {
-                return bot.TagDriver.Chase(car.State, position, Time.fixedDeltaTime, RivalsOf(bot.PlayerId));
+                return reverse
+                    ? bot.TagDriver.KeepAway(car.State, position, Time.fixedDeltaTime, RivalsOf(bot.PlayerId))
+                    : bot.TagDriver.Chase(car.State, position, Time.fixedDeltaTime, RivalsOf(bot.PlayerId));
             }
 
-            return _cars.TryGetCarPosition(it, out var itPosition)
-                ? bot.TagDriver.Flee(car.State, position, Time.fixedDeltaTime, itPosition)
-                : bot.TagDriver.Cruise(car.State, position, Time.fixedDeltaTime);
+            if (!_cars.TryGetCarPosition(it, out var itPosition))
+            {
+                return bot.TagDriver.Cruise(car.State, position, Time.fixedDeltaTime);
+            }
+
+            if (!reverse)
+            {
+                return bot.TagDriver.Flee(car.State, position, Time.fixedDeltaTime, itPosition);
+            }
+
+            _itAlone.Clear();
+            _itAlone.Add(itPosition);
+            return bot.TagDriver.Chase(car.State, position, Time.fixedDeltaTime, _itAlone);
         }
 
         private void UseItem(Bot bot, HostItems items, HostRace race)
@@ -442,7 +459,7 @@ namespace CarRacer.Game.Bots
         {
             var mode = CurrentMode;
             bot.ArenaDriver = mode == GameMode.Battle ? new ArenaBotDriver(bot.Skill, bot.Car.Tuning, bot.PlayerId) : null;
-            bot.TagDriver = mode == GameMode.Tag
+            bot.TagDriver = TagRules.IsTag(mode)
                 ? new TagBotDriver(_screen.EventCity, bot.Skill, bot.Car.Tuning, bot.PlayerId)
                 : null;
             bot.MonsterDriver = mode == GameMode.Monster

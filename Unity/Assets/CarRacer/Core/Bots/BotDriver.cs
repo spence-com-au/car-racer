@@ -54,7 +54,8 @@ namespace CarRacer.Core.Bots
     /// A bot's driving (design doc §9): it chases a point on the track a speed-dependent distance
     /// ahead, wandering a little either side of the centre line; slows down for the bends coming
     /// up so it corners within its skill; and swerves into a rival close in front of it to ram.
-    /// When it <see cref="WantsPit"/> it turns into the pit lane on its way past (design doc §13).
+    /// When it <see cref="WantsPit"/> it turns into the pit lane on its way past and queues behind any car ahead of it
+    /// there (design doc §13).
     /// It produces the same <see cref="CarInput"/> a player's controls do, so a bot's car is driven
     /// by the same model and physics as everyone else's.
     /// </summary>
@@ -86,6 +87,22 @@ namespace CarRacer.Core.Bots
         /// cutting across them.
         /// </summary>
         public const float PitLookahead = 5f;
+
+        /// <summary>
+        /// How close behind another car in the pit lane a pitting bot stops, middle to middle: a car's length and a
+        /// little more, so it never runs into the car ahead, and one queued behind a car in the service box is in the
+        /// box too (<see cref="PitLane.BoxStop"/>).
+        /// </summary>
+        public const float QueueGap = 4.5f;
+
+        /// <summary>How hard (m/s²) a pitting bot plans to brake for a car ahead of it in the lane.</summary>
+        public const float QueueBraking = 8f;
+
+        /// <summary>
+        /// The least a bot lets its speed run over the speed it wants before braking: more than a physics step's
+        /// braking takes off, so braking for a stop never takes it backwards, and it coasts the last 10 cm or so.
+        /// </summary>
+        private const float StoppedSlack = 1f;
 
         private readonly TrackSpline _spline;
         private readonly PitLane _pits;
@@ -127,7 +144,7 @@ namespace CarRacer.Core.Bots
 
         /// <summary>
         /// The controls for one physics step. <paramref name="rivals"/> are the other cars'
-        /// positions, for ramming.
+        /// positions, for ramming and for queuing in the pit lane.
         /// </summary>
         public CarInput Drive(CarState state, Vec3 position, float deltaSeconds, IReadOnlyList<Vec3> rivals)
         {
@@ -158,10 +175,12 @@ namespace CarRacer.Core.Bots
             float targetSpeed = TargetSpeed(CurvatureAhead);
             if (Pitting)
             {
-                targetSpeed = Math.Min(PitLane.SpeedLimit, targetSpeed);
+                targetSpeed = Math.Min(Math.Min(PitLane.SpeedLimit, targetSpeed), QueueSpeed(rivals));
             }
 
-            float throttle = speed < targetSpeed ? 1f : speed > targetSpeed + 2f ? -1f : 0f;
+            // It brakes once 2 m/s over the speed it wants, or less as it slows to a stop behind a car.
+            float slack = Math.Min(2f, Math.Max(StoppedSlack, targetSpeed / 4f));
+            float throttle = speed < targetSpeed ? 1f : speed > targetSpeed + slack ? -1f : 0f;
             return new CarInput(steer, throttle);
         }
 
@@ -174,6 +193,37 @@ namespace CarRacer.Core.Bots
             float along = _pits.Along(_trackDistance);
             float turnIn = Pitting ? PitLane.MouthLength : PitLane.MouthLength / 2f;
             return along <= turnIn || along >= _spline.Length - PitApproach;
+        }
+
+        /// <summary>
+        /// The fastest a pitting bot can go and still stop <see cref="QueueGap"/> behind the nearest of
+        /// <paramref name="rivals"/> ahead of it in the pit lane; no limit with none there.
+        /// </summary>
+        private float QueueSpeed(IReadOnlyList<Vec3> rivals)
+        {
+            if (rivals == null)
+            {
+                return float.PositiveInfinity;
+            }
+
+            // Measured past the lane's entry, which a bot still on its way to it is short of.
+            float along = _pits.Along(_trackDistance);
+            if (along > _pits.Length)
+            {
+                along -= _spline.Length;
+            }
+
+            float gap = float.PositiveInfinity;
+            for (int i = 0; i < rivals.Count; i++)
+            {
+                var spot = _pits.Locate(rivals[i]);
+                if (spot.InLane && spot.Along > along)
+                {
+                    gap = Math.Min(gap, spot.Along - along);
+                }
+            }
+
+            return MathF.Sqrt(2f * QueueBraking * Math.Max(0f, gap - QueueGap));
         }
 
         /// <summary>The track's curvature over the distance the bot needs to brake in, in radians per metre.</summary>

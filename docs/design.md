@@ -305,8 +305,9 @@ rows land on top of each other instead of scrolling.
   meter kept where the car is simulated (its owner's phone, or the host for a bot).
 
   - **What damages a car:** a bump with another car does 2–12% by how hard it was (the same range `BumpSettings` uses),
-    as `BumpMonitor` resolved it; a wall hit does 3–20% by the speed straight into the wall, from 6 m/s up to 26 m/s, so
-    scraping along a wall is free; an item hit that lands does 25% (a Shield's soak costs nothing).
+    as `BumpMonitor` resolved it, but none to a car in the pit lane (§13); a wall hit does 3–20% by the speed straight
+    into the wall, from 6 m/s up to 26 m/s, so scraping along a wall is free; an item hit that lands does 25% (a
+    Shield's soak costs nothing).
   - **What damage does:** it takes away up to 30% of top speed, acceleration and turn rate (`CarModel.Step`'s
     performance factor; boosts still add their full speed). At 100% the car is **wrecked**: it gets no input and slides
     to a stop, with "Wrecked! n" on its phone, a bang, and heavy smoke, then after 2 s it is mended where it stands, so
@@ -412,6 +413,7 @@ rows land on top of each other instead of scrolling.
 | **Battle**       | Item-based arena mode.                                                                                              |
 | **Monster Jam**  | Everyone drives a monster truck in a stunt stadium; most points for air time and crushes in 2 minutes wins.         |
 | **Tag**          | One car is It and passes it on by bumping another, round the streets of a city; least time as It in 3 minutes wins. |
+| **Reverse Tag**  | Tag the other way round: everyone chases It, and bumping It takes it; most time as It in 3 minutes wins.            |
 | **Championship** | A cup of races and arena events with points (§10).                                                                  |
 | **Practice**     | Offline: the host code runs alone with bots. Time trials.                                                           |
 | **Demo**         | Offline: bots race each other with nobody driving, one race after another, to show the game off (§7.3).             |
@@ -508,6 +510,21 @@ Sumo (a floating platform that shrank until one car was left on it) was dropped:
     dropped or backgrounded player's car is driven by a bot as in any event, still It if it was, and its time as It
     counts for that player. Tag stays out of the cups, and Car stats and Vehicles apply as in any event. The TV shows
     the city from above with It ringed and each standing's time as It, and Tag has its own tune (`MusicChoice.City`).
+- **Reverse Tag** (`GameMode.ReverseTag`): Tag the other way round, in the same cities by the same touches, cooldown,
+  bot fill and clock, but being It is good: the others chase It, the first touch of any contact between It and another
+  car makes that car It, and the **most** time as It wins (`TagTracker`'s `mostWins`). Everything Tag does that isn't
+  said otherwise here, it does too (`TagRules.IsTag`).
+  - **Start:** It is drawn and starts in the plaza as in Tag, but the chasers are held at their junctions for the 3 s
+    instead (`EventCars.HeldAtStart`), so It gets away first. Time as It counts from when the chasers are let go.
+  - **Handicap:** It's top speed and acceleration are 10% **less** than its own (`TagRules.ReverseItSpeedFactor`), so
+    the pack can catch it. After a touch the new It is safe for the 2 s cooldown, so It isn't snatched straight back.
+  - **In the game:** the lobby offers it as a fifth mode, after Tag, with the hint "Bump It to take it. Most time as It
+    after 3 minutes wins." and the same City button; the lobby's next event and the TV's title read "Reverse Tag in Old
+    Town". The HUD's item slot says "You're It", "Safe 2" while It can't be taken, or "Chaser". The pop-ups are "You're
+    It!" for the car that took It, "Sam took It!" for the one it was taken from (with the thump, as it is the one that
+    lost out) and "Sam is It" for everyone else. The beacon, siren, mini-map, TV view and city tune are Tag's. Bots swap
+    roles: It runs from the chaser nearest by road once one is within 40 m, cruising otherwise, and a chaser drives as
+    Tag's It does after its one quarry (§9). Like Tag it stays out of the cups. Protocol 44.
 - **Placings** (`EliminationTracker`): survivors first (most lives first), then everyone else in reverse order of going
   out, each with the time they lasted. An event with one player lasts until they are out.
 - **Start:** cars start evenly round a circle at 70% of the arena's radius, facing the centre.
@@ -683,13 +700,14 @@ effects look is in §13 Art (**Item effects**).
   10% edge, and goes straight for one within 25 m and about 30° of straight ahead with 5 m clear between them, a car's
   width and room to spare as it steers round to the runner. A runner cruises at 70% of its top speed, turning at random,
   until It is within 40 m as the crow flies, then drives flat out, turning at each junction for the way furthest by road
-  from It. A bot that has wanted to go but stayed under 1 m/s for 1.5 s backs off for 1 s and finds its way again. It
-  takes the road it is on, the one most nearly along its heading within half the road's width of it. An alley ends in
-  the middle of the street it opens onto, so a car in the street by its mouth is on the street. A bot slow enough to
-  turn its tightest (6 m/s, a 2.3 m radius) that has more than a radian to turn checks the way round first: at full lock
-  until it faces the spot it steers for, then straight to it, half a car's width either side on open ground. If that
-  would take it into a lot, or the spot is inside its turning circle, it backs round for 1 s first, as in a three-point
-  turn.
+  from It. In Reverse Tag the roles swap: It runs from the chaser nearest by road as a runner runs from It, and each
+  chaser chases It as Tag's It chases a runner. A bot that has wanted to go but stayed under 1 m/s for 1.5 s backs off
+  for 1 s and finds its way again. It takes the road it is on, the one most nearly along its heading within half the
+  road's width of it, or of a street and its pavement. An alley ends in the middle of the street it opens onto, so a car
+  in the street by its mouth, or on the pavement across it, is on the street. A bot slow enough to turn its tightest (6
+  m/s, a 2.3 m radius) that has more than a radian to turn checks the way round first: at full lock until it faces the
+  spot it steers for, then straight to it, half a car's width either side on open ground. If that would take it into a
+  lot, or the spot is inside its turning circle, it backs round for 1 s first, as in a three-point turn.
 - Difficulty scales top speed, line accuracy and item timing, with optional catch-up.
 - A guest who disconnects mid-race is **taken over by a bot** (shown as "(bot)").
 - **Driving** (`BotDriver`): a bot chases a point on the track 6 m plus 0.45 s of travel ahead, wandering a little
@@ -699,8 +717,9 @@ effects look is in §13 Art (**Item effects**).
   use the same model and physics. With the pits open (§13), a bot with 50% damage or more pits unless it is on its last
   lap: from 40 m before the entry it slows to the lane's limit and aims 5 m ahead, close enough to follow the mouth
   round rather than cut across its wall, along a line that eases from 2 m inside the road's edge into the middle of the
-  lane. It lets the crew stop and mend it, then drives out along the lane. Once it has turned in it keeps going through
-  the mouth; one that hasn't by halfway through carries on round.
+  lane. In the lane it never runs into a car ahead of it there: it slows to stop 4.5 m behind it, middle to middle,
+  braking at 8 m/s² as it plans. It lets the crew stop and mend it, then drives out along the lane. Once it has turned
+  in it keeps going through the mouth; one that hasn't by halfway through carries on round.
 - **Difficulty** (`BotSkill`): Very easy, for young children, drives at 60% of top speed, corners at up to 7 m/s²,
   wanders 2.5 m and waits 5 s before using an item; Easy 82%, 10 m/s², 2 m, 2.5 s; Normal 92%, 13 m/s², 1.2 m, 1.2 s;
   Hard 100%, 16 m/s², 0.5 m, 0.4 s. On the sample oval that is about 25.0, 18.7, 16.8 and 15.6 s a lap. `BotDifficulty`
@@ -787,7 +806,7 @@ effects look is in §13 Art (**Item effects**).
    through the tracks and back to no vote (`VoteTrackMessage`), every lobby shows the count ("Votes: Canyon 2 · Oval 1",
    `TrackVotes`), and the host gets a "Go with it" button when the most-voted track isn't their pick. A tie never
    overrides the host's pick. Votes go in the roster (protocol 17) and are cleared when the lobby reopens after an
-   event. In Tag the host picks a city rather than a track (§7.0), and guests have no vote on it.
+   event. In Tag and Reverse Tag the host picks a city rather than a track (§7.0), and guests have no vote on it.
    - **Tabs** (`SessionOverlay`): the lobby panel splits these settings over three tabs, so no one page carries them
      all. On the room leader's phone, **Players** lists who is in, then the join address, the next event in a line
      ("Next: Race, 3 laps, Canyon Hairpins") and the guests' votes with "Go with it". **Event** has single event or cup,
@@ -916,14 +935,17 @@ effects look is in §13 Art (**Item effects**).
   are walled off by the stretches of the road's wall they leave out. A car is in the lane once its middle is 0.6 m past
   the road's edge between the mouths, and there it is held to 12 m/s (43 km/h, shown on the HUD), braking as hard as its
   brakes would if it comes in faster. No item hit lands on a car in the lane: its phone, or the host for a bot, shrugs
-  off the host's hit without spending a Shield, so a Missile, Seeker or hazard that reaches it is used up for nothing. A
-  damaged car that reaches the box is stopped, its driver losing control until it is let go, and the crew mend it over 1
-  s plus 3 s for a wreck's worth of damage, steadily as they go, with "Pit stop n" counting down on its phone. It isn't
-  stopped again until it has left the lane. If the pits close with a car in the lane, or in a mouth past the road's edge
-  (the host turns pit stops off in the lobby), it is put at rest on the road beside it, facing along the lap, so the
-  mouths' walls don't shut it in; it keeps its damage. Each phone runs its own car's stop and the host its bots', as for
-  every hit (§2). The start line's gate reaches across the lane, so a car in it still laps; scenery and gorillas keep
-  clear of it, and the gantry spans it too. Bots pit as §9 says.
+  off the host's hit without spending a Shield, so a Missile, Seeker or hazard that reaches it is used up for nothing,
+  and a bump does it no damage, so cars queuing for the box can't undo the crew's work. A damaged car is stopped once it
+  is halfway along the box, or as soon as it stops anywhere in the box on its own, as one queued behind another does, so
+  two cars can be mended at once, one behind the other: one stopped from the lane's limit halfway along still has room
+  behind it in the box. Stopped, its driver loses control until it is let go, and the crew mend it over 1 s plus 3 s for
+  a wreck's worth of damage, steadily as they go, with "Pit stop n" counting down on its phone. It isn't stopped again
+  until it has left the lane. If the pits close with a car in the lane, or in a mouth past the road's edge (the host
+  turns pit stops off in the lobby), it is put at rest on the road beside it, facing along the lap, so the mouths' walls
+  don't shut it in; it keeps its damage. Each phone runs its own car's stop and the host its bots', as for every hit
+  (§2). The start line's gate reaches across the lane, so a car in it still laps; scenery and gorillas keep clear of it,
+  and the gantry spans it too. Bots pit as §9 says.
 - **Space** (`TrackSetting`, `SpaceRules`): a space track is set out among the stars. They sit together past x = 2,500
   m, so far from the grass (over 600 m) that no camera on one sees it, and anything out there is in space, so the sky,
   the light and how cars fly are decided by where they are alone. There is no ground under the road, only the scenery
@@ -943,19 +965,24 @@ effects look is in §13 Art (**Item effects**).
   tail out through a bend, up to about 8°, rather than carving it, and bots lap half a second slower. Its body rides the
   ripples, rising and falling 5 cm, rocking 2° and lifting its bow up to 4° at top speed (not with reduced motion on),
   and it leaves a white foaming wake rather than skid marks whenever it goes faster than 4 m/s, fully from 16 m/s. The
-  course is the lake's water with a line of orange floats on a rope near each edge, its walls are orange and white
-  floating booms, wet at the foot, and one lake grid reaches the horizon round it as the grass does round the Earth
-  tracks (`TrackCatalog.Lake`), with the track's own patch only a collider. Rocks take the trees' place (asteroids sunk
-  so a little under half shows, 0.15–0.6× scale), a lighthouse in red and white bands stands on its islet in the
-  course's most open water (`LakeModels`), and the gorillas stand on rocks out of the lake. The sky and light are
-  Earth's.
+  water is glossy (`SimpleMaterials.Water`, smoothness 0.85) and rippled by a normal map of crossing wavelets
+  (`SurfaceTextures.WaterRipples`), so the sun lays a path of glints across it and the sky sheens off it towards the
+  horizon. A second layer of the ripples, four times finer, drifts across the first at about 25 cm/s, so the glints
+  shimmer, and the lake's swells drift at about 5 cm/s, carrying the coarser ripples with them (`WaterRules.Drift`);
+  both stay still with reduced motion on. The course is the lake's water with a line of orange floats on a rope near
+  each edge, its walls are orange and white floating booms, wet at the foot, and one lake grid reaches the horizon round
+  it as the grass does round the Earth tracks (`TrackCatalog.Lake`), with the track's own patch only a collider. Rocks
+  take the trees' place (asteroids sunk so a little under half shows, 0.15–0.6× scale), a lighthouse in red and white
+  bands stands on its islet in the course's most open water (`LakeModels`), and the gorillas stand on rocks out of the
+  lake. The sky and light are Earth's.
 - **Track checks** (`TrackCatalogTests`, `PitLaneTests`): every track keeps its roads 4 m apart (or 6 m above each
   other), has no slope over 20% or bend under an 11 m radius and bots lap it at every difficulty without leaving the
   road (with a boat's grip on the water), and its fences stay 1 m below any road over them. A car thrown off any crest
   at 26 or 38 m/s, in space or on Earth, is never higher above the road than its fences reach before it lands. Every pit
   lane is level, 10 m clear of the rest of the road and out of reach of anyone on the road. Bots at every difficulty pit
   in it, are mended and rejoin without touching a wall, and so does a player coming in flat out who steers a fifth of a
-  second late and never past half lock; bots that don't want to pit drive past it.
+  second late and never past half lock; bots that don't want to pit drive past it. Two bots pitting one behind the other
+  never touch in the lane and are mended at the same time.
 - **Crossovers:** `FindNearestDistance` measures in 3D, so a car under the bridge matches its own road, and checkpoint
   gates only reach 2 m below and 5 m above the road, so a car on the bridge doesn't cross the gate below it.
 - **Art:** CC0 low-poly packs (Kenney Car Kit, Racing Kit) out in the open on a clear afternoon: a real sky and sun,
@@ -1177,6 +1204,7 @@ effects look is in §13 Art (**Item effects**).
 | **M25: Realistic items**                      | Explosions with fire, smoke, sparks and scorches, finned rockets with flames and trails, a Bomb with a lit fuse, a Shockwave throwing up dust, forked Lightning, an oil puddle with a sheen, real nails, a Shield bubble, boost flames, blasts that fade with range and throw cars up, and oil that makes cars slip.  |
 | **M26: Tag**                                  | A new event type: Tag round a city of blocks. The rules and referee (protocol 42), the city and its street meshes, street-routing bots, the city in the scene with a mini-map, the mode in the game (lobby, touches, speed edge, beacon and siren, HUD), the TV view and a city tune.                                 |
 | **M27: More cities**                          | Two more cities for Tag, Old Town and Uptown, each with its own layout and share of towers, chosen in the lobby and carried in the countdown (protocol 43).                                                                                                                                                           |
+| **M28: Reverse Tag**                          | A fifth event type: Tag the other way round, where the chasers take It by bumping it and the most time as It wins. The rules, a handicap for It, held chasers at the start, role-swapped bots and the lobby, HUD and pop-ups (protocol 44).                                                                           |
 | Later                                         | A custom Cast receiver drawing the viewer on the TV.                                                                                                                                                                                                                                                                  |
 
 Not planned: internet play, accounts, analytics, host migration, publishing to Google Play (releases go to GitHub

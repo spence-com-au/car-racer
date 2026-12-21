@@ -223,7 +223,44 @@ namespace CarRacer.Core.Tests
         [InlineData(2, HostSession.NoPlayer, 1, null)]
         public void TagsPopUpAsThePlayerSeesThem(byte previousIt, byte it, byte me, string expected)
         {
-            Assert.Equal(expected, EventText.TagBanner(previousIt, it, me, id => id == 2 ? "Sam" : "Ann"));
+            Assert.Equal(expected, EventText.TagBanner(GameMode.Tag, previousIt, it, me, id => id == 2 ? "Sam" : "Ann"));
+        }
+
+        [Theory]
+        [InlineData(2, 1, 1, "You're It!")]
+        [InlineData(1, 2, 1, "Sam took It!")]
+        [InlineData(3, 2, 1, "Sam is It")]
+        public void ReverseTagsPopUpAsTakingIt(byte previousIt, byte it, byte me, string expected)
+        {
+            Assert.Equal(expected, EventText.TagBanner(GameMode.ReverseTag, previousIt, it, me, id => id == 2 ? "Sam" : "Ann"));
+        }
+
+        [Theory]
+        [InlineData(RacePhase.Countdown, 2, -4_000, "Safe 7")]
+        [InlineData(RacePhase.Racing, 2, 2_999, "Safe 1")]
+        [InlineData(RacePhase.Racing, 2, 3_000, "You're It")]
+        [InlineData(RacePhase.Racing, 1, 0, "Chaser")]
+        public void AReverseTagHudSaysWhoIsItAndWhenItCanBeTaken(RacePhase phase, byte me, long sinceStartMs, string expected)
+        {
+            var race = new FakeRaceView
+            {
+                Mode = GameMode.ReverseTag,
+                Phase = phase,
+                ItId = 2,
+                StartAtLocalMs = 10_000,
+                ItCanTagFromLocalMs = 13_000,
+            };
+            Assert.Equal(expected, EventText.TagRole(race, me, 10_000 + sinceStartMs));
+        }
+
+        [Fact]
+        public void ReverseTagIsNamedWithItsCity()
+        {
+            Assert.Equal("Reverse Tag", EventText.ModeName(GameMode.ReverseTag));
+            Assert.Equal("Reverse Tag in Old Town", EventText.EventName(GameMode.ReverseTag, 0, 1));
+            Assert.Equal("It 0:42.30", EventText.ResultDetail(GameMode.ReverseTag, new RaceResultEntry { RaceTimeMs = 42_300 }));
+            Assert.Equal(GameMode.ReverseTag, LobbySettings.NextMode(GameMode.Tag));
+            Assert.Equal(GameMode.Race, LobbySettings.NextMode(GameMode.ReverseTag));
         }
 
         [Fact]
