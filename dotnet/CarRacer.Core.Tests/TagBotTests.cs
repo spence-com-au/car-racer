@@ -301,6 +301,18 @@ namespace CarRacer.Core.Tests
             Assert.Equal(Downtown.Junction(1, 1), bot.NextNode);
         }
 
+        [Fact]
+        public void ItCountsTheRoomToBrakeForATurnOnlyUntilItStartsTurning()
+        {
+            // Coming south down the street west of the plaza at 10 m/s, 4 m short of the alley's mouth and so already
+            // turning, with a runner down the alley: it has no room left to slow for the alley, so it carries on south.
+            var state = Facing(new Vec3(0f, 0f, -1f));
+            state.Velocity = new Vec3(0f, 0f, -10f);
+            var bot = Bot();
+            bot.Chase(state, At(-22f, 4f), Step, new[] { At(-44f, 0f) });
+            Assert.Equal(Downtown.Junction(1, 1), bot.NextNode);
+        }
+
         /// <summary>
         /// Stopped in the street at the mouth of the alley west of the plaza, a little to one side of it and facing the
         /// lots beyond, a bot turns round for the street: going forwards, even its tightest turn would take it into a
