@@ -178,6 +178,7 @@ namespace CarRacer.Game.Net
 
             SyncRoster();
             FollowRacePhase();
+            FollowLobbyTrack();
 
             long now = NetworkSession.NowMs;
             foreach (var pair in _remotes)
@@ -582,6 +583,23 @@ namespace CarRacer.Game.Net
             _screen.Car.Damage.MendsItself = !rules.Pits;
             _screen.Car.UseBodyStats(rules.CarStatsIn(phase));
             _phase = phase;
+        }
+
+        /// <summary>
+        /// Moves to the track picked in the lobby as soon as it is picked, so it shows behind the menu, and puts this
+        /// phone's car on its grid. Every phone does the same for its own car, so remote cars follow.
+        /// </summary>
+        private void FollowLobbyTrack()
+        {
+            int track = EventCars.LobbyTrack(_session.Race.Phase, _session.Settings, _screen.TrackIndex);
+            if (!_screen.UseTrack(track) || _screen.Car == null)
+            {
+                return;
+            }
+
+            _screen.PlaceLocalCarOnGrid(_me);
+            _offTrack = false;
+            _lastPosition = _screen.Car.BodyPosition;
         }
 
         private void SendOwnState(long now)
