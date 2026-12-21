@@ -6,9 +6,10 @@ namespace CarRacer.Core.Driving
 {
     /// <summary>
     /// A car's pit stops (design doc §13), run each physics step where the car is simulated: its owner's phone, or the
-    /// host for a bot. In the pit lane the car is held to the lane's speed limit. A damaged car that reaches the
-    /// service box is brought to a stop and held there while the crew mends it, longer the more damage it has, then let
-    /// go to drive out; it isn't stopped again until it has left the lane.
+    /// host for a bot. In the pit lane the car is held to the lane's speed limit. A damaged car is brought to a stop
+    /// once it is halfway along the service box, or as soon as it stops in the box on its own, as one queued behind
+    /// another does, and held there while the crew mends it, longer the more damage it has, then let go to drive out;
+    /// it isn't stopped again until it has left the lane. So two cars can be mended at once, one behind the other.
     /// </summary>
     public sealed class PitStop
     {
@@ -92,7 +93,8 @@ namespace CarRacer.Core.Driving
                 return true;
             }
 
-            Holding |= !_served && damage.Value > 0f && spot.InBox;
+            bool atStop = spot.Along >= lane.BoxStart + PitLane.BoxStop || Math.Abs(speed) <= StoppedSpeed;
+            Holding |= !_served && damage.Value > 0f && spot.InBox && atStop;
             if (Holding && Math.Abs(speed) <= StoppedSpeed)
             {
                 SecondsLeft = BaseSeconds + SecondsPerDamage * damage.Value;

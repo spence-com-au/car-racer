@@ -305,8 +305,9 @@ rows land on top of each other instead of scrolling.
   meter kept where the car is simulated (its owner's phone, or the host for a bot).
 
   - **What damages a car:** a bump with another car does 2–12% by how hard it was (the same range `BumpSettings` uses),
-    as `BumpMonitor` resolved it; a wall hit does 3–20% by the speed straight into the wall, from 6 m/s up to 26 m/s, so
-    scraping along a wall is free; an item hit that lands does 25% (a Shield's soak costs nothing).
+    as `BumpMonitor` resolved it, but none to a car in the pit lane (§13); a wall hit does 3–20% by the speed straight
+    into the wall, from 6 m/s up to 26 m/s, so scraping along a wall is free; an item hit that lands does 25% (a
+    Shield's soak costs nothing).
   - **What damage does:** it takes away up to 30% of top speed, acceleration and turn rate (`CarModel.Step`'s
     performance factor; boosts still add their full speed). At 100% the car is **wrecked**: it gets no input and slides
     to a stop, with "Wrecked! n" on its phone, a bang, and heavy smoke, then after 2 s it is mended where it stands, so
@@ -715,8 +716,9 @@ effects look is in §13 Art (**Item effects**).
   use the same model and physics. With the pits open (§13), a bot with 50% damage or more pits unless it is on its last
   lap: from 40 m before the entry it slows to the lane's limit and aims 5 m ahead, close enough to follow the mouth
   round rather than cut across its wall, along a line that eases from 2 m inside the road's edge into the middle of the
-  lane. It lets the crew stop and mend it, then drives out along the lane. Once it has turned in it keeps going through
-  the mouth; one that hasn't by halfway through carries on round.
+  lane. In the lane it never runs into a car ahead of it there: it slows to stop 4.5 m behind it, middle to middle,
+  braking at 8 m/s² as it plans. It lets the crew stop and mend it, then drives out along the lane. Once it has turned
+  in it keeps going through the mouth; one that hasn't by halfway through carries on round.
 - **Difficulty** (`BotSkill`): Very easy, for young children, drives at 60% of top speed, corners at up to 7 m/s²,
   wanders 2.5 m and waits 5 s before using an item; Easy 82%, 10 m/s², 2 m, 2.5 s; Normal 92%, 13 m/s², 1.2 m, 1.2 s;
   Hard 100%, 16 m/s², 0.5 m, 0.4 s. On the sample oval that is about 25.0, 18.7, 16.8 and 15.6 s a lap. `BotDifficulty`
@@ -932,14 +934,17 @@ effects look is in §13 Art (**Item effects**).
   are walled off by the stretches of the road's wall they leave out. A car is in the lane once its middle is 0.6 m past
   the road's edge between the mouths, and there it is held to 12 m/s (43 km/h, shown on the HUD), braking as hard as its
   brakes would if it comes in faster. No item hit lands on a car in the lane: its phone, or the host for a bot, shrugs
-  off the host's hit without spending a Shield, so a Missile, Seeker or hazard that reaches it is used up for nothing. A
-  damaged car that reaches the box is stopped, its driver losing control until it is let go, and the crew mend it over 1
-  s plus 3 s for a wreck's worth of damage, steadily as they go, with "Pit stop n" counting down on its phone. It isn't
-  stopped again until it has left the lane. If the pits close with a car in the lane, or in a mouth past the road's edge
-  (the host turns pit stops off in the lobby), it is put at rest on the road beside it, facing along the lap, so the
-  mouths' walls don't shut it in; it keeps its damage. Each phone runs its own car's stop and the host its bots', as for
-  every hit (§2). The start line's gate reaches across the lane, so a car in it still laps; scenery and gorillas keep
-  clear of it, and the gantry spans it too. Bots pit as §9 says.
+  off the host's hit without spending a Shield, so a Missile, Seeker or hazard that reaches it is used up for nothing,
+  and a bump does it no damage, so cars queuing for the box can't undo the crew's work. A damaged car is stopped once it
+  is halfway along the box, or as soon as it stops anywhere in the box on its own, as one queued behind another does, so
+  two cars can be mended at once, one behind the other: one stopped from the lane's limit halfway along still has room
+  behind it in the box. Stopped, its driver loses control until it is let go, and the crew mend it over 1 s plus 3 s for
+  a wreck's worth of damage, steadily as they go, with "Pit stop n" counting down on its phone. It isn't stopped again
+  until it has left the lane. If the pits close with a car in the lane, or in a mouth past the road's edge (the host
+  turns pit stops off in the lobby), it is put at rest on the road beside it, facing along the lap, so the mouths' walls
+  don't shut it in; it keeps its damage. Each phone runs its own car's stop and the host its bots', as for every hit
+  (§2). The start line's gate reaches across the lane, so a car in it still laps; scenery and gorillas keep clear of it,
+  and the gantry spans it too. Bots pit as §9 says.
 - **Space** (`TrackSetting`, `SpaceRules`): a space track is set out among the stars. They sit together past x = 2,500
   m, so far from the grass (over 600 m) that no camera on one sees it, and anything out there is in space, so the sky,
   the light and how cars fly are decided by where they are alone. There is no ground under the road, only the scenery
@@ -975,7 +980,8 @@ effects look is in §13 Art (**Item effects**).
   at 26 or 38 m/s, in space or on Earth, is never higher above the road than its fences reach before it lands. Every pit
   lane is level, 10 m clear of the rest of the road and out of reach of anyone on the road. Bots at every difficulty pit
   in it, are mended and rejoin without touching a wall, and so does a player coming in flat out who steers a fifth of a
-  second late and never past half lock; bots that don't want to pit drive past it.
+  second late and never past half lock; bots that don't want to pit drive past it. Two bots pitting one behind the other
+  never touch in the lane and are mended at the same time.
 - **Crossovers:** `FindNearestDistance` measures in 3D, so a car under the bridge matches its own road, and checkpoint
   gates only reach 2 m below and 5 m above the road, so a car on the bridge doesn't cross the gate below it.
 - **Art:** CC0 low-poly packs (Kenney Car Kit, Racing Kit) out in the open on a clear afternoon: a real sky and sun,
