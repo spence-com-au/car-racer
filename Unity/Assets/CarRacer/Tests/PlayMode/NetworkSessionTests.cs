@@ -337,7 +337,8 @@ namespace CarRacer.Tests
             Assert.AreEqual(
                 CarRacer.Core.Arena.TagRules.LoneBotFill, session.Players.Count, "a lone host gets bots to play with");
             var carPosition = _screen.Car.BodyPosition.ToCore();
-            Assert.IsTrue(CarRacer.Core.Arena.CityLayout.Fenced.Contains(carPosition), "the car starts in the city");
+            Assert.IsTrue(
+                CarRacer.Core.Arena.CityCatalog.Downtown.Fenced.Contains(carPosition), "the car starts in the city");
             Assert.IsTrue(GameObject.Find("City buildings 0").GetComponent<Renderer>().enabled, "the city shows");
             Assert.IsNull(_screen.CameraRig.ArenaCentre, "Tag keeps the chase camera");
 

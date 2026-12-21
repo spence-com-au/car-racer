@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using CarRacer.Core.Arena;
 using CarRacer.Core.Bots;
@@ -10,18 +11,22 @@ namespace CarRacer.Core.Tests
 {
     public class CityRoutesTests
     {
-        private static Vec3 At(float x, float z) => CityLayout.Centre + new Vec3(x, 0f, z);
+        private static CityLayout Downtown => CityCatalog.Downtown;
+
+        private static CityRoutes Routes => Downtown.Routes;
+
+        private static Vec3 At(float x, float z) => Downtown.Centre + new Vec3(x, 0f, z);
 
         [Fact]
         public void RoutesFollowTheRoadsAndNeverBeatTheCrowFlies()
         {
-            var nodes = CityLayout.Nodes;
+            var nodes = Downtown.Nodes;
             for (int a = 0; a < nodes.Count; a++)
             {
                 for (int b = 0; b < nodes.Count; b++)
                 {
-                    float between = CityRoutes.Between(a, b);
-                    Assert.Equal(between, CityRoutes.Between(b, a), 3);
+                    float between = Routes.Between(a, b);
+                    Assert.Equal(between, Routes.Between(b, a), 3);
                     Assert.True(between >= Vec3.Distance(nodes[a], nodes[b]) - 1e-3f);
 
                     float walked = 0f;
@@ -30,9 +35,9 @@ namespace CarRacer.Core.Tests
                     {
                         Assert.True(steps < nodes.Count, $"no way from {a} to {b}");
                         int from = at;
-                        int next = CityRoutes.Neighbours(from).FirstOrDefault(n =>
-                            Math.Abs(Vec3.Distance(nodes[from], nodes[n]) + CityRoutes.Between(n, b)
-                                - CityRoutes.Between(from, b)) < 1e-2f, -1);
+                        int next = Routes.Neighbours(from).FirstOrDefault(n =>
+                            Math.Abs(Vec3.Distance(nodes[from], nodes[n]) + Routes.Between(n, b)
+                                - Routes.Between(from, b)) < 1e-2f, -1);
                         Assert.NotEqual(-1, next);
                         walked += Vec3.Distance(nodes[at], nodes[next]);
                         at = next;
@@ -46,44 +51,54 @@ namespace CarRacer.Core.Tests
         [Fact]
         public void ThePlazaIsAShortCutAcrossTheCity()
         {
-            int southWest = CityLayout.Junction(0, 0);
-            int northEast = CityLayout.Junction(3, 3);
-            Assert.Equal(CityLayout.StreetPitch, CityRoutes.Between(southWest, CityLayout.Junction(1, 0)), 3);
-            Assert.True(CityRoutes.Between(southWest, northEast) < 6f * CityLayout.StreetPitch);
+            int southWest = Downtown.Junction(0, 0);
+            int northEast = Downtown.Junction(3, 3);
+            float pitch = Downtown.BlockWidth + CityLayout.StreetWidth;
+            Assert.Equal(pitch, Routes.Between(southWest, Downtown.Junction(1, 0)), 3);
+            Assert.True(Routes.Between(southWest, northEast) < 6f * pitch);
         }
 
         [Fact]
         public void ACarJustPastWhereTwoStretchesOfAStreetMeetIsOnTheOneAhead()
         {
             // The street east of the plaza meets the alley's mouth halfway along.
-            var south = CityLayout.Nodes[CityLayout.Junction(2, 1)];
-            var north = CityLayout.Nodes[CityLayout.Junction(2, 2)];
+            var south = Downtown.Nodes[Downtown.Junction(2, 1)];
+            var north = Downtown.Nodes[Downtown.Junction(2, 2)];
             var heading = (north - south).Flattened.Normalized;
-            var road = CityLayout.Roads[CityRoutes.RoadAlong((south + north) / 2f + heading * 4f, heading, out _)];
-            Assert.Contains(CityLayout.Junction(2, 2), new[] { road.From, road.To });
+            var road = Downtown.Roads[Routes.RoadAlong((south + north) / 2f + heading * 4f, heading, out _)];
+            Assert.Contains(Downtown.Junction(2, 2), new[] { road.From, road.To });
         }
 
         [Fact]
         public void PointsAreApartByRoadNotAsTheCrowFlies()
         {
             // Either side of a block: round it by road, either way.
-            Assert.Equal(88f, CityRoutes.Apart(At(-66f, -44f), At(-22f, -44f)), 2);
-            Assert.Equal(10f, CityRoutes.Apart(At(-66f, -60f), At(-66f, -50f)), 2);
+            Assert.Equal(88f, Routes.Apart(At(-66f, -44f), At(-22f, -44f)), 2);
+            Assert.Equal(10f, Routes.Apart(At(-66f, -60f), At(-66f, -50f)), 2);
             Assert.Equal(
-                CityRoutes.Apart(At(-66f, -44f), At(-22f, -44f)), CityRoutes.Apart(At(-22f, -44f), At(-66f, -44f)), 2);
+                Routes.Apart(At(-66f, -44f), At(-22f, -44f)), Routes.Apart(At(-22f, -44f), At(-66f, -44f)), 2);
         }
     }
 
     public class TagBotDriverTests
     {
+        public static IEnumerable<object[]> CitiesAndDifficulties =>
+            from city in CityCatalog.Layouts
+            from difficulty in new[] { BotDifficulty.Normal, BotDifficulty.Hard, BotDifficulty.VeryEasy }
+            select new object[] { city.Name, difficulty };
+
+        private static CityLayout Downtown => CityCatalog.Downtown;
+
+        private static CityRoutes Routes => Downtown.Routes;
+
         private const float Step = 0.02f;
 
-        private static Vec3 At(float x, float z) => CityLayout.Centre + new Vec3(x, 0f, z);
+        private static Vec3 At(float x, float z) => Downtown.Centre + new Vec3(x, 0f, z);
 
         private static CarState Facing(Vec3 forward) => new CarState { Heading = MathF.Atan2(forward.X, forward.Z) };
 
         private static TagBotDriver Bot(int seed = 0) =>
-            new TagBotDriver(BotSkill.For(BotDifficulty.Normal), new CarTuning(), seed);
+            new TagBotDriver(Downtown, BotSkill.For(BotDifficulty.Normal), new CarTuning(), seed);
 
         [Fact]
         public void ItGoesForTheRunnerNearestByRoadNotAsTheCrowFlies()
@@ -96,11 +111,11 @@ namespace CarRacer.Core.Tests
 
             var bot = Bot();
             bot.Chase(state, it, Step, new[] { behindABlock, upTheStreet });
-            Assert.Equal(CityLayout.Junction(1, 1), bot.NextNode);
+            Assert.Equal(Downtown.Junction(1, 1), bot.NextNode);
 
             bot = Bot();
             bot.Chase(state, it, Step, new[] { behindABlock });
-            Assert.Equal(CityLayout.Junction(1, 0), bot.NextNode);
+            Assert.Equal(Downtown.Junction(1, 0), bot.NextNode);
         }
 
         [Fact]
@@ -114,7 +129,7 @@ namespace CarRacer.Core.Tests
         [Fact]
         public void ARunnerCruisesUntilItIsCloseThenFlees()
         {
-            var start = CityLayout.StartSlot(1);
+            var start = Downtown.StartSlot(1);
             var tuning = new CarTuning();
             var bot = Bot();
             var state = Facing(start.Forward);
@@ -150,7 +165,7 @@ namespace CarRacer.Core.Tests
             var state = Facing(Vec3.Right);
             var position = At(-36f, -22f);
             var it = At(-60f, -22f);
-            int junction = CityLayout.Junction(1, 1);
+            int junction = Downtown.Junction(1, 1);
             for (float t = 0f; t < 5f && bot.NextNode != junction; t += Step)
             {
                 state = CarModel.Step(state, bot.Flee(state, position, Step, it), grounded: true, Step, tuning);
@@ -166,7 +181,7 @@ namespace CarRacer.Core.Tests
 
             // South, where It would have to go round a block; east and north it would only have to cut through the
             // plaza.
-            Assert.Equal(CityLayout.Junction(1, 0), bot.NextNode);
+            Assert.Equal(Downtown.Junction(1, 0), bot.NextNode);
         }
 
         [Fact]
@@ -188,9 +203,9 @@ namespace CarRacer.Core.Tests
         /// <summary>A street at least 40 m long: the road, its From node and the way along it.</summary>
         private static (CityRoad Road, Vec3 From, Vec3 Along) LongStreet()
         {
-            var road = CityLayout.Roads.First(r => r.Width >= CityLayout.StreetWidth && CityRoutes.Length(r) >= 40f);
-            var from = CityLayout.Nodes[road.From];
-            return (road, from, (CityLayout.Nodes[road.To] - from).Flattened.Normalized);
+            var road = Downtown.Roads.First(r => r.Width >= CityLayout.StreetWidth && Routes.Length(r) >= 40f);
+            var from = Downtown.Nodes[road.From];
+            return (road, from, (Downtown.Nodes[road.To] - from).Flattened.Normalized);
         }
 
         [Fact]
@@ -219,12 +234,12 @@ namespace CarRacer.Core.Tests
         /// </summary>
         private static (CarState State, Vec3 Position, Vec3 West) SouthOfThePlazaCorner(float speed)
         {
-            int corner = CityLayout.Junction(1, 1);
-            var at = CityLayout.Nodes[corner];
-            var north = (at - CityLayout.Nodes[CityLayout.Junction(1, 0)]).Flattened.Normalized;
+            int corner = Downtown.Junction(1, 1);
+            var at = Downtown.Nodes[corner];
+            var north = (at - Downtown.Nodes[Downtown.Junction(1, 0)]).Flattened.Normalized;
             var state = Facing(north);
             state.Velocity = north * speed;
-            return (state, at - north * 20f, (CityLayout.Nodes[CityLayout.Junction(0, 1)] - at).Flattened.Normalized);
+            return (state, at - north * 20f, (Downtown.Nodes[Downtown.Junction(0, 1)] - at).Flattened.Normalized);
         }
 
         [Fact]
@@ -233,7 +248,7 @@ namespace CarRacer.Core.Tests
             var (state, position, west) = SouthOfThePlazaCorner(0f);
 
             // Far enough round the corner that It can't go straight for it until it has turned.
-            var runner = CityLayout.Nodes[CityLayout.Junction(1, 1)] + west * 15f;
+            var runner = Downtown.Nodes[Downtown.Junction(1, 1)] + west * 15f;
 
             var tuning = new CarTuning();
             var bot = Bot();
@@ -253,7 +268,7 @@ namespace CarRacer.Core.Tests
         public void ARunnerTurnsAtAJunctionAwayFromTheRoadItIsOn()
         {
             var (state, position, west) = SouthOfThePlazaCorner(10f);
-            var it = CityLayout.Nodes[CityLayout.Junction(1, 1)] + west * 9f;
+            var it = Downtown.Nodes[Downtown.Junction(1, 1)] + west * 9f;
             var tuning = new CarTuning();
             var bot = Bot();
             float closest = float.MaxValue;
@@ -272,22 +287,21 @@ namespace CarRacer.Core.Tests
         /// car it gets within a car's length of. Every car keeps to open ground, and It changes hands.
         /// </summary>
         [Theory]
-        [InlineData(BotDifficulty.Normal)]
-        [InlineData(BotDifficulty.Hard)]
-        [InlineData(BotDifficulty.VeryEasy)]
-        public void BotsPassItRoundTheCityWithoutDrivingIntoAnything(BotDifficulty difficulty)
+        [MemberData(nameof(CitiesAndDifficulties))]
+        public void BotsPassItRoundTheCityWithoutDrivingIntoAnything(string name, BotDifficulty difficulty)
         {
+            var city = TestCities.Named(name);
             const int cars = 4;
             var tuning = new CarTuning();
             var tags = new TagTracker(Enumerable.Range(0, cars), 0);
             var bots = Enumerable.Range(0, cars)
-                .Select(i => new TagBotDriver(BotSkill.For(difficulty), tuning, i))
+                .Select(i => new TagBotDriver(city, BotSkill.For(difficulty), tuning, i))
                 .ToArray();
             var states = new CarState[cars];
             var positions = new Vec3[cars];
             for (int i = 0; i < cars; i++)
             {
-                var start = CityLayout.StartSlot(i);
+                var start = city.StartSlot(i);
                 states[i] = Facing(start.Forward);
                 positions[i] = start.Position;
             }
@@ -315,7 +329,7 @@ namespace CarRacer.Core.Tests
 
                     states[i] = CarModel.Step(states[i], input, grounded: true, Step, tuning);
                     positions[i] += states[i].Velocity * Step;
-                    Assert.True(CityLayout.IsOpen(positions[i]), $"car {i} at {positions[i]} after {ms} ms");
+                    Assert.True(city.IsOpen(positions[i]), $"car {i} at {positions[i]} after {ms} ms");
                 }
 
                 for (int i = 0; i < cars; i++)

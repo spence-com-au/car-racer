@@ -32,7 +32,7 @@ namespace CarRacer.Game.Arenas
             venues.transform.SetParent(parent, false);
             venues.BuildBattle();
             venues.BuildMonster();
-            venues.City = CityVenue.Build(venues.transform);
+            venues.City = CityVenue.Build(venues.transform, CityCatalog.Downtown);
             return venues;
         }
 

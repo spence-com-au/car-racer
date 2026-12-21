@@ -11,106 +11,159 @@ namespace CarRacer.Core.Tests
 {
     public class CityLayoutTests
     {
-        private static IEnumerable<(int Column, int Row)> Blocks() =>
-            from row in Enumerable.Range(0, CityLayout.BlocksAcross)
-            from column in Enumerable.Range(0, CityLayout.BlocksAcross)
+        private static readonly CityAlley[] NoAlleys = Array.Empty<CityAlley>();
+
+        private static CityLayout Downtown => CityCatalog.Downtown;
+
+        public static IEnumerable<object[]> Cities => TestCities.Names;
+
+        /// <summary>A two-by-one city with the given blocks, to see what it refuses.</summary>
+        private static CityLayout Layout(IReadOnlyList<(int, int)> plazas, IReadOnlyList<CityAlley> alleys) =>
+            new CityLayout("Test", Vec3.Zero, columns: 2, rows: 1, 30f, 30f, plazas, alleys);
+
+        private static IEnumerable<(int Column, int Row)> Blocks(CityLayout city) =>
+            from row in Enumerable.Range(0, city.Rows)
+            from column in Enumerable.Range(0, city.Columns)
             select (column, row);
 
         [Fact]
-        public void TheCityIsThreeByThreeBlocksWithStreetsBetweenAndRoundThem()
+        public void DowntownIsThreeByThreeBlocksThirtyMetresSquare()
         {
-            var fenced = CityLayout.Fenced;
-            Assert.InRange(fenced.Width, 140f, 160f);
-            Assert.Equal(fenced.Width, fenced.Depth, 3);
-            Assert.Equal(CityLayout.Centre, fenced.Middle);
-            foreach (var (column, row) in Blocks())
+            Assert.Equal(3, Downtown.Columns);
+            Assert.Equal(3, Downtown.Rows);
+            Assert.InRange(Downtown.Fenced.Width, 140f, 160f);
+            Assert.Equal(Downtown.Fenced.Width, Downtown.Fenced.Depth, 3);
+            Assert.All(Blocks(Downtown), b => Assert.Equal(30f, Downtown.Block(b.Column, b.Row).Width, 3));
+        }
+
+        [Fact]
+        public void DowntownsMiddleBlockIsAPlazaWithAnAlleyEitherSideOnTheFountainsLine()
+        {
+            Assert.Equal(new[] { (1, 1) }, Downtown.Plazas);
+            Assert.Equal(new[] { Downtown.Centre }, Downtown.Fountains);
+            var withAlleys = Blocks(Downtown).Where(b => Downtown.TryGetAlley(b.Column, b.Row, out _)).ToList();
+            Assert.Equal(new[] { (0, 1), (2, 1) }, withAlleys);
+            Assert.All(Downtown.Alleys, a => Assert.True(a.AlongX));
+            Assert.All(Downtown.Alleys, a => Assert.Equal(Downtown.Centre.Z, Downtown.Ground(a).Middle.Z, 3));
+            Assert.Equal(10, Downtown.Buildings.Count);
+            Assert.Equal(16 + 6, Downtown.Nodes.Count);
+        }
+
+        [Theory]
+        [MemberData(nameof(Cities))]
+        public void TheBlocksStandInAGridWithStreetsBetweenAndRoundThem(string name)
+        {
+            var city = TestCities.Named(name);
+            var fenced = city.Fenced;
+            Assert.Equal(city.Centre, fenced.Middle);
+            foreach (var (column, row) in Blocks(city))
             {
-                var block = CityLayout.Block(column, row);
-                Assert.Equal(CityLayout.BlockSize, block.Width, 3);
-                Assert.Equal(CityLayout.BlockSize, block.Depth, 3);
-                float west = column == 0 ? fenced.MinX : CityLayout.Block(column - 1, row).MaxX;
-                float south = row == 0 ? fenced.MinZ : CityLayout.Block(column, row - 1).MaxZ;
+                var block = city.Block(column, row);
+                Assert.Equal(city.BlockWidth, block.Width, 3);
+                Assert.Equal(city.BlockDepth, block.Depth, 3);
+                float west = column == 0 ? fenced.MinX : city.Block(column - 1, row).MaxX;
+                float south = row == 0 ? fenced.MinZ : city.Block(column, row - 1).MaxZ;
                 Assert.Equal(CityLayout.StreetWidth, block.MinX - west, 3);
                 Assert.Equal(CityLayout.StreetWidth, block.MinZ - south, 3);
             }
 
-            Assert.Equal(CityLayout.StreetWidth, fenced.MaxX - CityLayout.Block(2, 0).MaxX, 3);
-            Assert.Equal(CityLayout.StreetWidth, fenced.MaxZ - CityLayout.Block(0, 2).MaxZ, 3);
+            Assert.Equal(CityLayout.StreetWidth, fenced.MaxX - city.Block(city.Columns - 1, 0).MaxX, 3);
+            Assert.Equal(CityLayout.StreetWidth, fenced.MaxZ - city.Block(0, city.Rows - 1).MaxZ, 3);
         }
 
-        [Fact]
-        public void TheMiddleBlockIsAnOpenPlazaRoundAFountain()
+        [Theory]
+        [MemberData(nameof(Cities))]
+        public void EveryPlazaIsOpenRoundTheFountainInItsMiddle(string name)
         {
-            Assert.True(CityLayout.IsPlaza(1, 1));
-            Assert.Single(Blocks(), b => CityLayout.IsPlaza(b.Column, b.Row));
-            var plaza = CityLayout.Block(1, 1);
-            Assert.Equal(CityLayout.Centre, plaza.Middle);
-            Assert.DoesNotContain(CityLayout.Buildings, b => b.Overlaps(plaza));
-            Assert.False(CityLayout.IsOpen(CityLayout.Centre));
-            for (float x = plaza.MinX; x <= plaza.MaxX; x += 1f)
+            var city = TestCities.Named(name);
+            Assert.NotEmpty(city.Plazas);
+            Assert.Equal(city.Plazas.Count, city.Plazas.Distinct().Count());
+            for (int i = 0; i < city.Plazas.Count; i++)
             {
-                for (float z = plaza.MinZ; z <= plaza.MaxZ; z += 1f)
+                var (column, row) = city.Plazas[i];
+                Assert.True(city.IsPlaza(column, row));
+                Assert.False(city.TryGetAlley(column, row, out _), "a plaza has no alley");
+                var plaza = city.Block(column, row);
+                Assert.Equal(plaza.Middle, city.Fountains[i]);
+                Assert.DoesNotContain(city.Buildings, b => b.Overlaps(plaza));
+                for (float x = plaza.MinX; x <= plaza.MaxX; x += 1f)
                 {
-                    var point = new Vec3(x, 0f, z);
-                    Assert.Equal(!Vec3.WithinFlat(point, CityLayout.Centre, CityLayout.FountainRadius), CityLayout.IsOpen(point));
+                    for (float z = plaza.MinZ; z <= plaza.MaxZ; z += 1f)
+                    {
+                        var point = new Vec3(x, 0f, z);
+                        bool inFountain = Vec3.WithinFlat(point, city.Fountains[i], CityLayout.FountainRadius);
+                        Assert.Equal(!inFountain, city.IsOpen(point));
+                    }
                 }
             }
         }
 
-        [Fact]
-        public void BuildingsStandInsideTheBlocksPavementsAndClearOfEachOtherAndTheAlleys()
+        [Theory]
+        [MemberData(nameof(Cities))]
+        public void BuildingsStandInsideTheBlocksPavementsAndClearOfEachOtherAndTheAlleys(string name)
         {
-            var alleys = Blocks().Where(b => CityLayout.HasAlley(b.Column, b.Row)).Select(b => CityLayout.Alley(b.Column)).ToList();
-            Assert.Equal(10, CityLayout.Buildings.Count);
-            foreach (var building in CityLayout.Buildings)
+            var city = TestCities.Named(name);
+            var alleys = city.Alleys.Select(city.Ground).ToList();
+            int blocks = city.Columns * city.Rows;
+            Assert.Equal(blocks - city.Plazas.Count + city.Alleys.Count, city.Buildings.Count);
+            foreach (var building in city.Buildings)
             {
-                Assert.Contains(Blocks(), b => Inside(building, CityLayout.Block(b.Column, b.Row).Inset(CityLayout.PavementWidth)));
+                Assert.Contains(
+                    Blocks(city), b => Inside(building, city.Block(b.Column, b.Row).Inset(CityLayout.PavementWidth)));
                 Assert.DoesNotContain(alleys, alley => alley.Overlaps(building));
-                Assert.Single(CityLayout.Buildings, other => other.Overlaps(building));
+                Assert.Single(city.Buildings, other => other.Overlaps(building));
             }
         }
 
-        [Fact]
-        public void AnAlleyCutsThroughEachBlockBesideThePlazaFromStreetToStreetOnTheFountainsLine()
+        [Theory]
+        [MemberData(nameof(Cities))]
+        public void AnAlleyCutsThroughTheMiddleOfItsBlockFromStreetToStreet(string name)
         {
-            var withAlleys = Blocks().Where(b => CityLayout.HasAlley(b.Column, b.Row)).ToList();
-            Assert.Equal(new[] { (0, 1), (2, 1) }, withAlleys);
-            foreach (var (column, row) in withAlleys)
+            var city = TestCities.Named(name);
+            Assert.Equal(city.Alleys.Count, city.Alleys.Select(a => (a.Column, a.Row)).Distinct().Count());
+            foreach (var alley in city.Alleys)
             {
-                var alley = CityLayout.Alley(column);
-                var block = CityLayout.Block(column, row);
-                Assert.Equal(CityLayout.AlleyWidth, alley.Depth, 3);
-                Assert.Equal(block.MinX, alley.MinX, 3);
-                Assert.Equal(block.MaxX, alley.MaxX, 3);
-                Assert.Equal(CityLayout.Centre.Z, alley.Middle.Z, 3);
-                for (float x = alley.MinX - 1f; x <= alley.MaxX + 1f; x += 0.5f)
+                Assert.True(city.TryGetAlley(alley.Column, alley.Row, out var found));
+                Assert.Equal(alley.AlongX, found.AlongX);
+                var ground = city.Ground(alley);
+                var block = city.Block(alley.Column, alley.Row);
+                Assert.Equal(block.Middle, ground.Middle);
+                Assert.Equal(CityLayout.AlleyWidth, alley.AlongX ? ground.Depth : ground.Width, 3);
+                Assert.Equal(alley.AlongX ? block.Width : block.Depth, alley.AlongX ? ground.Width : ground.Depth, 3);
+                foreach (float t in new[] { 0.02f, 0.5f, 0.98f })
                 {
-                    Assert.True(CityLayout.IsOpen(new Vec3(x, 0f, alley.MinZ + 0.2f)), $"{x} in {alley}");
-                    Assert.True(CityLayout.IsOpen(new Vec3(x, 0f, alley.MaxZ - 0.2f)), $"{x} in {alley}");
+                    var point = alley.AlongX
+                        ? new Vec3(ground.MinX + t * ground.Width, 0f, ground.Middle.Z)
+                        : new Vec3(ground.Middle.X, 0f, ground.MinZ + t * ground.Depth);
+                    Assert.True(city.IsOpen(point), point.ToString());
                 }
             }
         }
 
-        [Fact]
-        public void NothingOutsideTheFenceIsOpen()
+        [Theory]
+        [MemberData(nameof(Cities))]
+        public void NothingOutsideTheFenceIsOpen(string name)
         {
-            var fenced = CityLayout.Fenced;
-            Assert.True(CityLayout.IsOpen(new Vec3(fenced.MinX + 0.5f, 0f, fenced.MinZ + 0.5f)));
-            Assert.False(CityLayout.IsOpen(new Vec3(fenced.MinX - 0.5f, 0f, fenced.MinZ + 0.5f)));
-            Assert.False(CityLayout.IsOpen(new Vec3(fenced.MaxX - 0.5f, 0f, fenced.MaxZ + 0.5f)));
-            foreach (var front in CityLayout.Fronts)
+            var city = TestCities.Named(name);
+            var fenced = city.Fenced;
+            Assert.True(city.IsOpen(new Vec3(fenced.MinX + 0.5f, 0f, fenced.MinZ + 0.5f)));
+            Assert.False(city.IsOpen(new Vec3(fenced.MinX - 0.5f, 0f, fenced.MinZ + 0.5f)));
+            Assert.False(city.IsOpen(new Vec3(fenced.MaxX - 0.5f, 0f, fenced.MaxZ + 0.5f)));
+            foreach (var front in city.Fronts)
             {
                 Assert.False(front.Overlaps(fenced.Inset(-CityLayout.PavementWidth)), front.ToString());
             }
         }
 
-        [Fact]
-        public void EveryRoadIsClearToDriveAcrossItsWholeWidth()
+        [Theory]
+        [MemberData(nameof(Cities))]
+        public void EveryRoadIsClearToDriveAcrossItsWholeWidth(string name)
         {
-            foreach (var road in CityLayout.Roads)
+            var city = TestCities.Named(name);
+            foreach (var road in city.Roads)
             {
-                var from = CityLayout.Nodes[road.From];
-                var to = CityLayout.Nodes[road.To];
+                var from = city.Nodes[road.From];
+                var to = city.Nodes[road.To];
                 var along = (to - from).Normalized;
                 var across = Vec3.Cross(Vec3.Up, along);
                 for (float t = 0f; t <= 1.0001f; t += 0.02f)
@@ -119,20 +172,21 @@ namespace CarRacer.Core.Tests
                     foreach (float side in new[] { -1f, 0f, 1f })
                     {
                         var at = point + across * (side * (road.Width / 2f - 0.5f));
-                        Assert.True(CityLayout.IsOpen(at), $"{at} on the road from {from} to {to}");
+                        Assert.True(city.IsOpen(at), $"{at} on the road from {from} to {to}");
                     }
                 }
             }
         }
 
-        [Fact]
-        public void TheRoadsJoinEveryNodeWithoutDeadEnds()
+        [Theory]
+        [MemberData(nameof(Cities))]
+        public void TheRoadsJoinEveryNodeWithoutDeadEnds(string name)
         {
-            var nodes = CityLayout.Nodes;
-            Assert.Equal(CityLayout.StreetsAcross * CityLayout.StreetsAcross + 6, nodes.Count);
+            var city = TestCities.Named(name);
+            var nodes = city.Nodes;
             for (int a = 0; a < nodes.Count; a++)
             {
-                Assert.True(CityLayout.IsOpen(nodes[a]), nodes[a].ToString());
+                Assert.True(city.IsOpen(nodes[a]), nodes[a].ToString());
                 for (int b = a + 1; b < nodes.Count; b++)
                 {
                     Assert.True(Vec3.Distance(nodes[a], nodes[b]) > 10f, $"{nodes[a]} and {nodes[b]}");
@@ -140,7 +194,7 @@ namespace CarRacer.Core.Tests
             }
 
             var links = nodes.Select(_ => new List<int>()).ToList();
-            foreach (var road in CityLayout.Roads)
+            foreach (var road in city.Roads)
             {
                 Assert.NotEqual(road.From, road.To);
                 Assert.DoesNotContain(road.To, links[road.From]);
@@ -162,55 +216,133 @@ namespace CarRacer.Core.Tests
             Assert.Equal(nodes.Count, reached.Count);
         }
 
-        [Fact]
-        public void ItStartsInThePlazaFacingTheStreet()
+        [Theory]
+        [MemberData(nameof(Cities))]
+        public void AnAlleyAndEverySideOfAPlazaMeetTheStreetsHalfwayAlongThem(string name)
         {
-            var it = CityLayout.StartSlot(0);
-            Assert.True(CityLayout.Block(1, 1).Contains(it.Position));
-            Assert.True(CityLayout.IsOpen(it.Position));
-            Assert.True(CityLayout.IsOpen(it.Position + it.Forward * 15f));
-            Assert.False(CityLayout.Block(1, 1).Contains(it.Position + it.Forward * 15f));
+            var city = TestCities.Named(name);
+            foreach (var alley in city.Alleys)
+            {
+                var ground = city.Ground(alley);
+                float reach = (alley.AlongX ? ground.Width : ground.Depth) / 2f + CityLayout.StreetWidth / 2f;
+                var along = alley.AlongX ? Vec3.Right : Vec3.Forward;
+                int from = NodeAt(city, ground.Middle - along * reach);
+                int to = NodeAt(city, ground.Middle + along * reach);
+                Assert.Contains(city.Roads, r => r.Width == CityLayout.AlleyWidth && (r.From, r.To) == (from, to));
+            }
+
+            for (int i = 0; i < city.Plazas.Count; i++)
+            {
+                var plaza = city.Block(city.Plazas[i].Column, city.Plazas[i].Row);
+                var acrossX = Vec3.Right * (plaza.Width / 2f + CityLayout.StreetWidth / 2f);
+                var acrossZ = Vec3.Forward * (plaza.Depth / 2f + CityLayout.StreetWidth / 2f);
+                var middle = city.Fountains[i];
+                int west = NodeAt(city, middle - acrossX);
+                int south = NodeAt(city, middle - acrossZ);
+                int east = NodeAt(city, middle + acrossX);
+                int north = NodeAt(city, middle + acrossZ);
+                var round = new[] { (west, south), (south, east), (east, north), (north, west) };
+                Assert.All(round, corner => Assert.Contains(
+                    city.Roads, r => r.Width == CityLayout.PlazaPathWidth && (r.From, r.To) == corner));
+            }
+
+            // Every node past the junctions is halfway along a street that an alley or a plaza meets.
+            int junctions = (city.Columns + 1) * (city.Rows + 1);
+            Assert.Equal(junctions, city.Nodes.Take(junctions).Distinct().Count());
+            Assert.All(
+                city.Roads.Where(r => r.Width < CityLayout.StreetWidth),
+                r => Assert.True(r.From >= junctions && r.To >= junctions));
         }
 
-        [Fact]
-        public void TheRunnersStartAtJunctionsRoundTheEdgeCornersFirstEachFacingAlongTheOuterStreet()
+        /// <summary>The node at <paramref name="point"/>, which there must be.</summary>
+        private static int NodeAt(CityLayout city, Vec3 point)
         {
-            var edge = CityLayout.EdgeJunctions.Select(j => CityLayout.Nodes[j]).ToList();
-            Assert.Equal(12, edge.Count);
-            float corner = CityLayout.FenceReach - CityLayout.StreetWidth / 2f;
+            var nodes = city.Nodes
+                .Select((node, index) => (node, index))
+                .Where(n => Vec3.Distance(n.node, point) < 0.01f);
+            return Assert.Single(nodes).index;
+        }
+
+        [Theory]
+        [MemberData(nameof(Cities))]
+        public void ItStartsInTheFirstPlazaFacingTheStreet(string name)
+        {
+            var city = TestCities.Named(name);
+            var it = city.StartSlot(0);
+            var plaza = city.Block(city.Plazas[0].Column, city.Plazas[0].Row);
+            Assert.True(plaza.Contains(it.Position));
+            Assert.True(city.IsOpen(it.Position));
+            Assert.True(city.IsOpen(it.Position + it.Forward * 15f));
+            Assert.False(plaza.Contains(it.Position + it.Forward * 15f));
+        }
+
+        [Theory]
+        [MemberData(nameof(Cities))]
+        public void TheRunnersStartAtJunctionsRoundTheEdgeCornersFirstEachFacingAlongTheOuterStreet(string name)
+        {
+            var city = TestCities.Named(name);
+            var edge = city.EdgeJunctions.Select(j => city.Nodes[j]).ToList();
+            Assert.Equal(2 * (city.Columns + city.Rows), edge.Count);
+            float cornerX = city.Fenced.Width / 2f - CityLayout.StreetWidth / 2f;
+            float cornerZ = city.Fenced.Depth / 2f - CityLayout.StreetWidth / 2f;
             var spots = new List<Vec3>();
             for (int slot = 1; slot <= edge.Count; slot++)
             {
-                var start = CityLayout.StartSlot(slot);
+                var start = city.StartSlot(slot);
                 Assert.Contains(start.Position, edge);
                 Assert.DoesNotContain(start.Position, spots);
                 spots.Add(start.Position);
                 Assert.Equal(1f, start.Forward.Length, 3);
-                Assert.True(CityLayout.IsOpen(start.Position + start.Forward * (CityLayout.StreetPitch - 1f)), $"slot {slot}");
-                var offset = start.Position - CityLayout.Centre;
-                bool atCorner = Math.Abs(Math.Abs(offset.X) - corner) < 0.01f && Math.Abs(Math.Abs(offset.Z) - corner) < 0.01f;
+                float pitch = Math.Min(city.BlockWidth, city.BlockDepth) + CityLayout.StreetWidth;
+                Assert.True(city.IsOpen(start.Position + start.Forward * (pitch - 1f)), $"slot {slot}");
+                var offset = start.Position - city.Centre;
+                bool atCorner =
+                    Math.Abs(Math.Abs(offset.X) - cornerX) < 0.01f && Math.Abs(Math.Abs(offset.Z) - cornerZ) < 0.01f;
                 Assert.Equal(slot <= 4, atCorner);
             }
 
-            Assert.Equal(CityLayout.StartSlot(1).Position, CityLayout.StartSlot(1 + edge.Count).Position);
+            Assert.Equal(city.StartSlot(1).Position, city.StartSlot(1 + edge.Count).Position);
+            for (int slot = 0; slot < LobbyRoster.MaxPlayers; slot++)
+            {
+                for (int other = slot + 1; other < LobbyRoster.MaxPlayers; other++)
+                {
+                    Assert.True(Vec3.Distance(city.StartSlot(slot).Position, city.StartSlot(other).Position) > 20f);
+                }
+            }
         }
 
         [Fact]
-        public void TagsArenaIsTheCity()
+        public void ACityWithoutAPlazaIsRefused() =>
+            Assert.Throws<ArgumentException>(() => Layout(plazas: Array.Empty<(int, int)>(), alleys: NoAlleys));
+
+        [Fact]
+        public void ABlockOffTheGridIsRefused()
+        {
+            Assert.Throws<ArgumentException>(() => Layout(plazas: new[] { (2, 0) }, alleys: NoAlleys));
+            Assert.Throws<ArgumentException>(
+                () => Layout(plazas: new[] { (0, 0) }, alleys: new[] { new CityAlley(0, -1, alongX: true) }));
+        }
+
+        [Fact]
+        public void ABlockGivenTwiceIsRefused()
+        {
+            Assert.Throws<ArgumentException>(() => Layout(plazas: new[] { (0, 0), (0, 0) }, alleys: NoAlleys));
+            Assert.Throws<ArgumentException>(
+                () => Layout(plazas: new[] { (0, 0) }, alleys: new[] { new CityAlley(0, 0, alongX: false) }));
+        }
+
+        [Fact]
+        public void TagsArenaIsDowntown()
         {
             Assert.Contains(GameMode.Tag, ArenaLayout.Arenas);
-            Assert.Equal(CityLayout.Centre, ArenaLayout.CentreFor(GameMode.Tag));
-            Assert.Equal(CityLayout.FenceReach, ArenaLayout.StartRadiusFor(GameMode.Tag));
+            Assert.Equal(Downtown.Centre, ArenaLayout.CentreFor(GameMode.Tag));
+            Assert.Equal(Downtown.Fenced.Width / 2f, ArenaLayout.StartRadiusFor(GameMode.Tag));
             var reach = ArenaLayout.GroundReach(GameMode.Tag);
-            Assert.All(CityLayout.Fronts, f => Assert.True(Inside(f, new GroundRect(-reach, reach, -reach, reach).Moved(CityLayout.Centre))));
+            var ground = new GroundRect(-reach, reach, -reach, reach).Moved(Downtown.Centre);
+            Assert.All(Downtown.Fronts, f => Assert.True(Inside(f, ground)));
             for (int slot = 0; slot < LobbyRoster.MaxPlayers; slot++)
             {
-                var start = ArenaLayout.StartSlotFor(GameMode.Tag, slot);
-                Assert.Equal(CityLayout.StartSlot(slot).Position, start.Position);
-                for (int other = slot + 1; other < LobbyRoster.MaxPlayers; other++)
-                {
-                    Assert.True(Vec3.Distance(start.Position, ArenaLayout.StartSlotFor(GameMode.Tag, other).Position) > 20f);
-                }
+                Assert.Equal(Downtown.StartSlot(slot).Position, ArenaLayout.StartSlotFor(GameMode.Tag, slot).Position);
             }
         }
 
@@ -220,108 +352,136 @@ namespace CarRacer.Core.Tests
 
     public class CityMeshBuilderTests
     {
-        private static readonly CityMesh City = CityMeshBuilder.Build();
+        private static readonly Dictionary<string, CityMesh> Meshes =
+            TestCities.All.ToDictionary(city => city.Name, CityMeshBuilder.Build);
 
-        [Fact]
-        public void TheGroundCoversTheCityOnceOverFromTheFenceToPastTheFronts()
+        public static IEnumerable<object[]> Cities => TestCities.Names;
+
+        [Theory]
+        [MemberData(nameof(Cities))]
+        public void TheGroundCoversTheCityOnceOverFromTheFenceToPastTheFronts(string name)
         {
-            var surfaces = new[] { new Cover(City.Asphalt), new Cover(City.Paving), new Cover(City.Kerbs) };
-            float reach = CityLayout.FenceReach + CityLayout.PavementWidth + CityLayout.FrontsDepth;
-            var fenced = CityLayout.Fenced;
-            var alleys = new[] { CityLayout.Alley(0), CityLayout.Alley(2) };
-            for (float dx = -reach + 0.25f; dx < reach; dx += 0.5f)
+            var city = TestCities.Named(name);
+            var mesh = Meshes[name];
+            var surfaces = new[] { new Cover(mesh.Asphalt), new Cover(mesh.Paving), new Cover(mesh.Kerbs) };
+            var paved = city.Fenced.Inset(-(CityLayout.PavementWidth + CityLayout.FrontsDepth));
+            var blocks = Enumerable.Range(0, city.Columns * city.Rows)
+                .Select(i => city.Block(i % city.Columns, i / city.Columns)).ToList();
+            var alleys = city.Alleys.Select(city.Ground).ToList();
+            for (float x = paved.MinX + 0.25f; x < paved.MaxX; x += 0.5f)
             {
-                for (float dz = -reach + 0.25f; dz < reach; dz += 0.5f)
+                for (float z = paved.MinZ + 0.25f; z < paved.MaxZ; z += 0.5f)
                 {
-                    var point = CityLayout.Centre + new Vec3(dx, 0f, dz);
+                    var point = new Vec3(x, city.Centre.Y, z);
                     Assert.Equal(1, surfaces.Count(s => s.Covers(point)));
-                    if (fenced.Contains(point))
+                    if (city.Fenced.Contains(point))
                     {
-                        bool inBlock = Enumerable.Range(0, 9).Any(i => CityLayout.Block(i % 3, i / 3).Contains(point));
-                        bool street = !inBlock || alleys.Any(a => a.Contains(point));
+                        bool street = !blocks.Any(b => b.Contains(point)) || alleys.Any(a => a.Contains(point));
                         Assert.True(street == surfaces[0].Covers(point), $"{point}");
                     }
                 }
             }
         }
 
-        [Fact]
-        public void TheGroundIsFlatAndFacesUp()
+        [Theory]
+        [MemberData(nameof(Cities))]
+        public void TheGroundIsFlatAndFacesUp(string name)
         {
-            foreach (var mesh in new[] { City.Asphalt, City.Paving, City.Kerbs })
+            var city = Meshes[name];
+            foreach (var mesh in new[] { city.Asphalt, city.Paving, city.Kerbs })
             {
-                Assert.All(mesh.Vertices, v => Assert.Equal(CityLayout.Centre.Y, v.Y));
+                Assert.All(mesh.Vertices, v => Assert.Equal(TestCities.Named(name).Centre.Y, v.Y));
                 Assert.All(mesh.Normals, n => Assert.Equal(Vec3.Up, n));
             }
         }
 
-        [Fact]
-        public void TheMarkingsArePaintedJustAboveTheStreetsOffTheJunctionsAndAlleys()
+        [Theory]
+        [MemberData(nameof(Cities))]
+        public void TheMarkingsArePaintedJustAboveTheStreetsOffTheJunctionsAndAlleys(string name)
         {
-            var asphalt = new Cover(City.Asphalt);
-            var alleys = new[] { CityLayout.Alley(0), CityLayout.Alley(2) };
+            var city = TestCities.Named(name);
+            var asphalt = new Cover(Meshes[name].Asphalt);
+            var alleys = city.Alleys.Select(city.Ground).ToList();
             float half = CityLayout.StreetWidth / 2f;
-            var paint = City.Markings;
-            Assert.All(paint.Vertices, v => Assert.Equal(CityLayout.Centre.Y + CityMeshBuilder.MarkingLift, v.Y, 4));
+            var paint = Meshes[name].Markings;
+            Assert.All(paint.Vertices, v => Assert.Equal(city.Centre.Y + CityMeshBuilder.MarkingLift, v.Y, 4));
             for (int i = 0; i < paint.Triangles.Count; i += 3)
             {
                 var middle = (paint.Vertices[paint.Triangles[i]] + paint.Vertices[paint.Triangles[i + 1]] + paint.Vertices[paint.Triangles[i + 2]]) / 3f;
                 Assert.True(asphalt.Covers(middle), middle.ToString());
                 Assert.DoesNotContain(alleys, a => a.Contains(middle));
-                var offset = middle - CityLayout.Centre;
-                bool inJunction = Enumerable.Range(0, CityLayout.StreetsAcross).Any(c => Math.Abs(offset.X - CityLayout.StreetLine(c)) < half)
-                    && Enumerable.Range(0, CityLayout.StreetsAcross).Any(r => Math.Abs(offset.Z - CityLayout.StreetLine(r)) < half);
+                var offset = middle - city.Centre;
+                bool inJunction =
+                    Enumerable.Range(0, city.Columns + 1).Any(c => Math.Abs(offset.X - city.StreetLineX(c)) < half)
+                    && Enumerable.Range(0, city.Rows + 1).Any(r => Math.Abs(offset.Z - city.StreetLineZ(r)) < half);
                 Assert.False(inJunction, middle.ToString());
             }
         }
 
-        [Fact]
-        public void EveryStreetBetweenJunctionsHasAZebraCrossingAtEachEndAndADashedLineBetween()
+        [Theory]
+        [MemberData(nameof(Cities))]
+        public void EveryStreetBetweenJunctionsHasAZebraCrossingAtEachEndAndADashedLineBetween(string name)
         {
-            var paint = new Cover(City.Markings);
+            var city = TestCities.Named(name);
+            var paint = new Cover(Meshes[name].Markings);
             float half = CityLayout.StreetWidth / 2f;
             float crossing = half + CityMeshBuilder.CrossingSetback + CityMeshBuilder.CrossingDepth / 2f;
-            for (int street = 0; street < CityLayout.StreetsAcross; street++)
+
+            // Along X, between streets along Z; then along Z, between streets along X.
+            var stretches =
+                (from row in Enumerable.Range(0, city.Rows + 1)
+                 from column in Enumerable.Range(0, city.Columns)
+                 select (AlongX: true, Line: city.StreetLineZ(row), From: city.StreetLineX(column),
+                     To: city.StreetLineX(column + 1)))
+                .Concat(
+                    from column in Enumerable.Range(0, city.Columns + 1)
+                    from row in Enumerable.Range(0, city.Rows)
+                    select (AlongX: false, Line: city.StreetLineX(column), From: city.StreetLineZ(row),
+                        To: city.StreetLineZ(row + 1)));
+
+            foreach (var (alongX, line, from, to) in stretches)
             {
-                for (int block = 0; block < CityLayout.BlocksAcross; block++)
+                Vec3 At(float along, float across) =>
+                    city.Centre + (alongX ? new Vec3(along, 0f, line + across) : new Vec3(line + across, 0f, along));
+
+                // A dash in the middle, or either side of a gap there.
+                float period = CityMeshBuilder.DashLength + CityMeshBuilder.DashGap;
+                float middle = (from + to) / 2f;
+                Assert.True(
+                    paint.Covers(At(middle, 0f))
+                    || (paint.Covers(At(middle - period / 2f, 0f)) && paint.Covers(At(middle + period / 2f, 0f))),
+                    $"a dash at {At(middle, 0f)}");
+                foreach (float end in new[] { from + crossing, to - crossing })
                 {
-                    float from = CityLayout.StreetLine(block);
-                    float to = CityLayout.StreetLine(block + 1);
-                    float line = CityLayout.StreetLine(street);
-                    foreach (bool alongX in new[] { true, false })
+                    int stripes = 0;
+                    bool wasPainted = false;
+                    for (float across = -half; across <= half; across += 0.05f)
                     {
-                        Vec3 At(float along, float across) => CityLayout.Centre + (alongX ? new Vec3(along, 0f, line + across) : new Vec3(line + across, 0f, along));
-
-                        Assert.True(paint.Covers(At((from + to) / 2f, 0f)), $"a dash at {At((from + to) / 2f, 0f)}");
-                        foreach (float end in new[] { from + crossing, to - crossing })
-                        {
-                            int stripes = 0;
-                            bool wasPainted = false;
-                            for (float across = -half; across <= half; across += 0.05f)
-                            {
-                                bool painted = paint.Covers(At(end, across));
-                                stripes += painted && !wasPainted ? 1 : 0;
-                                wasPainted = painted;
-                            }
-
-                            Assert.InRange(stripes, 6, 12);
-                        }
+                        bool painted = paint.Covers(At(end, across));
+                        stripes += painted && !wasPainted ? 1 : 0;
+                        wasPainted = painted;
                     }
+
+                    Assert.InRange(stripes, 6, 12);
                 }
             }
         }
 
-        [Fact]
-        public void TheCityIsCheapEnoughForAPhone()
+        [Theory]
+        [MemberData(nameof(Cities))]
+        public void TheCityIsCheapEnoughForAPhone(string name)
         {
-            foreach (var mesh in new[] { City.Asphalt, City.Paving, City.Kerbs, City.Markings })
+            var city = Meshes[name];
+            foreach (var mesh in new[] { city.Asphalt, city.Paving, city.Kerbs, city.Markings })
             {
                 Assert.InRange(mesh.Vertices.Count, 4, 65535);
                 Assert.Equal(mesh.Vertices.Count, mesh.Normals.Count);
                 Assert.Equal(mesh.Vertices.Count, mesh.Uvs.Count);
             }
 
-            Assert.InRange(City.Asphalt.TriangleCount + City.Paving.TriangleCount + City.Kerbs.TriangleCount + City.Markings.TriangleCount, 1, 5000);
+            int triangles = city.Asphalt.TriangleCount + city.Paving.TriangleCount + city.Kerbs.TriangleCount
+                + city.Markings.TriangleCount;
+            Assert.InRange(triangles, 1, 5000);
         }
 
         /// <summary>Whether a flat mesh's triangles cover a point, seen from above.</summary>

@@ -250,7 +250,7 @@ namespace CarRacer.Core.Viewer
 
                     break;
                 case GameMode.Tag:
-                    DrawCity(map, view);
+                    DrawCity(map, view, CityCatalog.Downtown);
                     break;
                 default:
                     DrawTrack(map, view, TrackCatalog.Layouts[TrackCatalog.Clamp(trackIndex)]);
@@ -270,36 +270,37 @@ namespace CarRacer.Core.Viewer
         }
 
         /// <summary>
-        /// Tag's city from above (design doc §7.0): the streets inside the fence, the blocks' pavements and the plaza,
-        /// the alleys through the blocks beside it and the fountain, with buildings on every lot and beyond the fence.
+        /// One of Tag's cities from above (design doc §7.0): the streets inside the fence, the blocks' pavements and
+        /// the plazas, the alleys through the blocks and the fountains, with buildings on every lot and beyond the
+        /// fence.
         /// </summary>
-        private static void DrawCity(RgbImage map, MapView view)
+        private static void DrawCity(RgbImage map, MapView view, CityLayout city)
         {
             map.Fill(CityBuilding);
-            FillGround(map, view, CityLayout.Fenced, CityStreet);
-            for (int row = 0; row < CityLayout.BlocksAcross; row++)
+            FillGround(map, view, city.Fenced, CityStreet);
+            for (int row = 0; row < city.Rows; row++)
             {
-                for (int column = 0; column < CityLayout.BlocksAcross; column++)
+                for (int column = 0; column < city.Columns; column++)
                 {
-                    FillGround(map, view, CityLayout.Block(column, row), CityPavement);
+                    FillGround(map, view, city.Block(column, row), CityPavement);
                 }
             }
 
-            foreach (var lot in CityLayout.Buildings)
+            foreach (var lot in city.Buildings)
             {
                 FillGround(map, view, lot, CityBuilding);
             }
 
-            for (int column = 0; column < CityLayout.BlocksAcross; column++)
+            foreach (var alley in city.Alleys)
             {
-                if (CityLayout.HasAlley(column, CityLayout.PlazaBlock))
-                {
-                    FillGround(map, view, CityLayout.Alley(column), CityStreet);
-                }
+                FillGround(map, view, city.Ground(alley), CityStreet);
             }
 
-            var (cx, cy) = view.ToPixel(CityLayout.Centre);
-            map.FillCircle(cx, cy, CityLayout.FountainRadius * view.Scale, Fountain);
+            foreach (var fountain in city.Fountains)
+            {
+                var (cx, cy) = view.ToPixel(fountain);
+                map.FillCircle(cx, cy, CityLayout.FountainRadius * view.Scale, Fountain);
+            }
         }
 
         private static void FillGround(RgbImage map, MapView view, GroundRect rect, Rgb colour)
@@ -387,6 +388,12 @@ namespace CarRacer.Core.Viewer
 
         private static MapView ViewFor(GameMode mode, int trackIndex)
         {
+            if (mode == GameMode.Tag)
+            {
+                var fenced = CityCatalog.Downtown.Fenced;
+                return MapView.Fit(fenced.MinX, fenced.MaxX, fenced.MinZ, fenced.MaxZ);
+            }
+
             if (mode != GameMode.Race)
             {
                 float radius = ArenaLayout.StartRadiusFor(mode);

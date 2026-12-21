@@ -272,14 +272,16 @@ namespace CarRacer.Core.Arena
         /// <summary>The Monster Jam stadium's floor centre, south-east of the track scene.</summary>
         public static readonly Vec3 MonsterCentre = new Vec3(600f, 0f, -380f);
 
-        /// <summary>The events held in an arena rather than on a track; Tag's is the city (<see cref="CityLayout"/>).</summary>
+        /// <summary>
+        /// The events held in an arena rather than on a track; Tag's is a city (<see cref="CityCatalog"/>).
+        /// </summary>
         public static readonly GameMode[] Arenas = { GameMode.Battle, GameMode.Monster, GameMode.Tag };
 
         /// <summary>The arena's centre in <paramref name="mode"/> (one of <see cref="Arenas"/>).</summary>
         public static Vec3 CentreFor(GameMode mode) => mode switch
         {
             GameMode.Monster => MonsterCentre,
-            GameMode.Tag => CityLayout.Centre,
+            GameMode.Tag => CityCatalog.Downtown.Centre,
             _ => BattleCentre,
         };
 
@@ -290,7 +292,7 @@ namespace CarRacer.Core.Arena
         public static float StartRadiusFor(GameMode mode) => mode switch
         {
             GameMode.Monster => MonsterRules.StadiumRadius,
-            GameMode.Tag => CityLayout.FenceReach,
+            GameMode.Tag => CityCatalog.Downtown.Fenced.Width / 2f,
             _ => BattleRules.BowlRadius,
         };
 
@@ -302,7 +304,7 @@ namespace CarRacer.Core.Arena
         /// along X and Z. It stays clear of every track's ground.
         /// </summary>
         public static float GroundReach(GameMode mode) =>
-            mode == GameMode.Tag ? CityLayout.GroundReach : StartRadiusFor(mode) + WalledFloorOverhang;
+            mode == GameMode.Tag ? CityCatalog.Downtown.GroundReach : StartRadiusFor(mode) + WalledFloorOverhang;
 
         /// <summary>
         /// The Monster Jam stadium's ramps: four kickers round a ring halfway out, each facing along
@@ -336,7 +338,7 @@ namespace CarRacer.Core.Arena
         {
             if (mode == GameMode.Tag)
             {
-                return CityLayout.StartSlot(slot);
+                return CityCatalog.Downtown.StartSlot(slot);
             }
 
             var slots = StartSlots(CentreFor(mode), StartRadiusFor(mode), LobbyRoster.MaxPlayers);
