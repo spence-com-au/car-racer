@@ -635,7 +635,11 @@ namespace CarRacer.Game.Net
                 s.Mode = LobbySettings.NextMode(s.Mode);
                 return s;
             }));
-            mode.style.width = 190f;
+
+            // As wide as the longest mode name needs, at any text size; the hint beside it wraps instead.
+            mode.style.minWidth = 190f;
+            mode.style.flexShrink = 0f;
+
             row.Add(mode);
             row.Add(UiKit.Space(12f));
             if (settings.Mode == GameMode.Race)
