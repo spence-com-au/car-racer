@@ -8,7 +8,7 @@ namespace CarRacer.Core.Bots
     /// <summary>
     /// The shortest ways round a city of Tag's by road (design doc §7.0), over its map (<see cref="CityLayout.Nodes"/>
     /// and <see cref="CityLayout.Roads"/>), for its bots to chase and flee by. A point off the map counts as on the
-    /// road nearest it, at the spot on that road nearest it.
+    /// road nearest it, at the spot on that road nearest it, but a point in the streets never on a way into a gap.
     /// </summary>
     public sealed class CityRoutes
     {
@@ -16,6 +16,7 @@ namespace CarRacer.Core.Bots
         private readonly float[,] _distances;
         private readonly float[,] _widths;
         private readonly List<int>[] _links;
+        private readonly bool[] _deadEnds;
 
         public CityRoutes(CityLayout city)
         {
@@ -41,6 +42,13 @@ namespace CarRacer.Core.Bots
                 _widths[road.From, road.To] = _widths[road.To, road.From] = road.Width;
                 _links[road.From].Add(road.To);
                 _links[road.To].Add(road.From);
+            }
+
+            _deadEnds = new bool[city.Roads.Count];
+            for (int i = 0; i < _deadEnds.Length; i++)
+            {
+                var road = city.Roads[i];
+                _deadEnds[i] = _links[road.From].Count == 1 || _links[road.To].Count == 1;
             }
 
             // Floyd–Warshall: few enough nodes to work out every pair once.
@@ -71,19 +79,47 @@ namespace CarRacer.Core.Bots
         /// <summary>How far node <paramref name="to"/> is from node <paramref name="from"/> by road.</summary>
         public float Between(int from, int to) => _distances[from, to];
 
+        /// <summary>
+        /// Whether road <paramref name="index"/> is a way into a gap, ending at a node no other road meets.
+        /// </summary>
+        public bool IsDeadEnd(int index) => _deadEnds[index];
+
+        /// <summary>
+        /// Whether <paramref name="point"/> is off the streets, on one of <see cref="CityLayout.Buildings"/>.
+        /// </summary>
+        public bool OnALot(Vec3 point)
+        {
+            foreach (var lot in _city.Buildings)
+            {
+                if (lot.Contains(point))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         public float Length(CityRoad road) => (_city.Nodes[road.To] - _city.Nodes[road.From]).Flattened.Length;
 
         /// <summary>
         /// The road nearest <paramref name="point"/>, by index, and how far along it from its From node the spot
-        /// nearest the point is.
+        /// nearest the point is. A way into a gap crosses half the street it opens onto, so a point in the streets is
+        /// never on one: only a car that has turned in off the street is in the gap.
         /// </summary>
         public int NearestRoad(Vec3 point, out float along)
         {
             int nearest = 0;
             float best = float.MaxValue;
             along = 0f;
+            bool onALot = OnALot(point);
             for (int i = 0; i < _city.Roads.Count; i++)
             {
+                if (_deadEnds[i] && !onALot)
+                {
+                    continue;
+                }
+
                 float off = Offset(i, point, out float t);
                 if (off < best)
                 {

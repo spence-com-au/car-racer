@@ -107,8 +107,17 @@ namespace CarRacer.Core.Arena
         /// <summary>It starts this far south of the first plaza's fountain, facing the street.</summary>
         public const float ItStartDistance = FountainRadius + 5f;
 
+        /// <summary>No two nodes are nearer than this, so a bot is never at two at once.</summary>
+        public const float NodeSpacing = 10f;
+
+        /// <summary>The room a bot wants either side of a car's width to drive a gap.</summary>
+        public const float GapClearance = 0.3f;
+
         private readonly int[,] _alongXMiddles;
         private readonly int[,] _alongZMiddles;
+        private readonly List<List<(Vec3 Front, Vec3 Facing, float Width)>> _gaps;
+        private readonly List<int>[,] _alongXStops;
+        private readonly List<int>[,] _alongZStops;
 
         /// <summary>The order the runners take <see cref="EdgeJunctions"/> in, by their place in it.</summary>
         private readonly List<int> _runnerSpots;
@@ -159,6 +168,14 @@ namespace CarRacer.Core.Arena
             Fountains = fountains;
             Buildings = BuildingFootprints();
             Fronts = FrontStrips();
+            Scenery = CityScenery.Chunks(this, out _gaps);
+            var solids = new List<GroundRect>[Buildings.Count];
+            for (int i = 0; i < solids.Length; i++)
+            {
+                solids[i] = Scenery[i].ConvertAll(CityScenery.Footprint);
+            }
+
+            Solids = solids;
 
             var nodes = new List<Vec3>();
             for (int row = 0; row <= rows; row++)
@@ -199,21 +216,37 @@ namespace CarRacer.Core.Arena
                 }
             }
 
-            var roads = new List<CityRoad>();
+            // The nodes along each stretch of street between junctions, its ends first.
+            _alongXStops = new List<int>[columns, rows + 1];
             for (int row = 0; row <= rows; row++)
             {
                 for (int column = 0; column < columns; column++)
                 {
-                    AddStreet(roads, Junction(column, row), Junction(column + 1, row), _alongXMiddles[column, row]);
+                    _alongXStops[column, row] = Stops(
+                        Junction(column, row), Junction(column + 1, row), _alongXMiddles[column, row]);
                 }
             }
 
+            _alongZStops = new List<int>[columns + 1, rows];
             for (int column = 0; column <= columns; column++)
             {
                 for (int row = 0; row < rows; row++)
                 {
-                    AddStreet(roads, Junction(column, row), Junction(column, row + 1), _alongZMiddles[column, row]);
+                    _alongZStops[column, row] = Stops(
+                        Junction(column, row), Junction(column, row + 1), _alongZMiddles[column, row]);
                 }
+            }
+
+            var roads = new List<CityRoad>();
+            AddGaps(nodes, roads);
+            foreach (var stops in _alongXStops)
+            {
+                AddAlong(nodes, roads, stops, StreetWidth);
+            }
+
+            foreach (var stops in _alongZStops)
+            {
+                AddAlong(nodes, roads, stops, StreetWidth);
             }
 
             foreach (var alley in alleys)
@@ -285,6 +318,15 @@ namespace CarRacer.Core.Arena
         /// Where buildings stand: every block but the plazas, inside its pavement and either side of any alley.
         /// </summary>
         public IReadOnlyList<GroundRect> Buildings { get; }
+
+        /// <summary>
+        /// The buildings (<see cref="CityScenery.Chunks"/>): a chunk for each of <see cref="Buildings"/>, then the
+        /// fronts round the outer street a stretch at a time.
+        /// </summary>
+        public IReadOnlyList<List<PropPlacement>> Scenery { get; }
+
+        /// <summary>The ground each building on each of <see cref="Buildings"/> stands on, in the same order.</summary>
+        public IReadOnlyList<List<GroundRect>> Solids { get; }
 
         /// <summary>The row of building fronts outside the outer street's pavement, as one strip along each side.</summary>
         public IReadOnlyList<GroundRect> Fronts { get; }
@@ -369,9 +411,8 @@ namespace CarRacer.Core.Arena
         }
 
         /// <summary>
-        /// Whether <paramref name="point"/> is on the streets, alleys and plazas that bots keep to: inside the fence,
-        /// clear of the lots the buildings stand on and the fountains. A car can also squeeze between two buildings
-        /// onto a lot.
+        /// Whether a car can be at <paramref name="point"/>: inside the fence, clear of the fountains and the
+        /// buildings, but not of the gaps between them and the courtyards behind.
         /// </summary>
         public bool IsOpen(Vec3 point)
         {
@@ -388,9 +429,39 @@ namespace CarRacer.Core.Arena
                 }
             }
 
-            foreach (var building in Buildings)
+            for (int i = 0; i < Buildings.Count; i++)
             {
-                if (building.Contains(point))
+                if (!Buildings[i].Contains(point))
+                {
+                    continue;
+                }
+
+                foreach (var building in Solids[i])
+                {
+                    if (building.Contains(point))
+                    {
+                        return false;
+                    }
+                }
+            }
+
+            return true;
+        }
+
+        /// <summary>
+        /// Whether a car could drive straight from <paramref name="a"/> to <paramref name="b"/>: open ground all the
+        /// way, <paramref name="halfWidth"/> either side.
+        /// </summary>
+        public bool ClearBetween(Vec3 a, Vec3 b, float halfWidth)
+        {
+            var line = (b - a).Flattened;
+            float length = line.Length;
+            var side = length < 1e-3f ? Vec3.Zero : Vec3.Cross(Vec3.Up, line / length) * halfWidth;
+            int steps = Math.Max(1, (int)MathF.Ceiling(length / 2f));
+            for (int i = 0; i <= steps; i++)
+            {
+                var spot = Vec3.Lerp(a, b, (float)i / steps);
+                if (!IsOpen(spot) || !IsOpen(spot - side) || !IsOpen(spot + side))
                 {
                     return false;
                 }
@@ -459,17 +530,95 @@ namespace CarRacer.Core.Arena
         private bool MeetsStreet(int column, int row, bool alongX) =>
             IsPlaza(column, row) || (TryGetAlley(column, row, out var alley) && alley.AlongX == alongX);
 
-        /// <summary>A street from node <paramref name="from"/> to <paramref name="to"/>, through node <paramref name="via"/> if it is one.</summary>
-        private static void AddStreet(List<CityRoad> roads, int from, int to, int via)
+        /// <summary>
+        /// The nodes along a street or alley from <paramref name="from"/> to <paramref name="to"/>, through
+        /// <paramref name="via"/> if it is one.
+        /// </summary>
+        private static List<int> Stops(int from, int to, int via) =>
+            via < 0 ? new List<int> { from, to } : new List<int> { from, to, via };
+
+        /// <summary>
+        /// The roads along a street or alley, <paramref name="width"/> wide, from node to node of
+        /// <paramref name="stops"/> in order along it.
+        /// </summary>
+        private static void AddAlong(List<Vec3> nodes, List<CityRoad> roads, List<int> stops, float width)
         {
-            if (via < 0)
+            var start = nodes[stops[0]];
+            stops.Sort((a, b) => (nodes[a] - start).Flattened.Length.CompareTo((nodes[b] - start).Flattened.Length));
+            for (int i = 1; i < stops.Count; i++)
             {
-                roads.Add(new CityRoad(from, to, StreetWidth));
-                return;
+                roads.Add(new CityRoad(stops[i - 1], stops[i], width));
+            }
+        }
+
+        /// <summary>A new node at <paramref name="point"/>, one of <paramref name="stops"/> if given.</summary>
+        private static int AddNode(List<Vec3> nodes, Vec3 point, List<int> stops = null)
+        {
+            nodes.Add(point);
+            stops?.Add(nodes.Count - 1);
+            return nodes.Count - 1;
+        }
+
+        /// <summary>
+        /// A way into each gap between two buildings wide enough for a bot, from the middle of the street it opens onto
+        /// to the buildings' backs: just short of the alley behind, or in the courtyard. It ends there, the turn out of
+        /// the gap too tight for a bot, so bots take it only after a car in it, and back out. A gap that leads into the
+        /// back of another building, or whose ends would crowd another node, is left off the map.
+        /// </summary>
+        private void AddGaps(List<Vec3> nodes, List<CityRoad> roads)
+        {
+            float halfCar = Physics.Footprint.Car.HalfWidth + GapClearance;
+            for (int i = 0; i < Buildings.Count; i++)
+            {
+                var lot = Buildings[i];
+                bool courtyard = Math.Min(lot.Width, lot.Depth) >= 2f * CityScenery.BlockRowDepth;
+                foreach (var (edge, facing, width) in _gaps[i])
+                {
+                    if (width < 2f * halfCar)
+                    {
+                        continue;
+                    }
+
+                    var front = new Vec3(edge.X, Centre.Y, edge.Z);
+                    var mouth = front + facing * (PavementWidth + StreetWidth / 2f);
+                    float behind = courtyard
+                        ? CityScenery.BlockRowDepth
+                        : Math.Abs(Vec3.Dot(new Vec3(lot.Width, 0f, lot.Depth), facing)) - 1f;
+                    var inner = front - facing * behind;
+                    if (!ClearBetween(front, inner, halfCar) || !Spaced(nodes, mouth) || !Spaced(nodes, inner))
+                    {
+                        continue;
+                    }
+
+                    int from = AddNode(nodes, mouth, StreetStops(mouth, alongX: Math.Abs(facing.Z) > 0.5f));
+                    int to = AddNode(nodes, inner);
+                    roads.Add(new CityRoad(from, to, width));
+                }
+            }
+        }
+
+        /// <summary>Whether <paramref name="point"/> is far enough from every node for a node of its own.</summary>
+        private static bool Spaced(List<Vec3> nodes, Vec3 point)
+        {
+            foreach (var node in nodes)
+            {
+                if (Vec3.WithinFlat(node, point, NodeSpacing))
+                {
+                    return false;
+                }
             }
 
-            roads.Add(new CityRoad(from, via, StreetWidth));
-            roads.Add(new CityRoad(via, to, StreetWidth));
+            return true;
+        }
+
+        /// <summary>The nodes along the stretch of street <paramref name="point"/> is on, along X or along Z.</summary>
+        private List<int> StreetStops(Vec3 point, bool alongX)
+        {
+            float x = (point.X - Centre.X) / (BlockWidth + StreetWidth) + Columns / 2f;
+            float z = (point.Z - Centre.Z) / (BlockDepth + StreetWidth) + Rows / 2f;
+            return alongX
+                ? _alongXStops[(int)MathF.Floor(x), (int)MathF.Round(z)]
+                : _alongZStops[(int)MathF.Round(x), (int)MathF.Floor(z)];
         }
 
         private List<GroundRect> BuildingFootprints()

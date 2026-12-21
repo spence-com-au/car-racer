@@ -493,17 +493,21 @@ Sumo (a floating platform that shrank until one car was left on it) was dropped:
     to 2.9 m storeys, stand side by side, any length left over pooled into gaps of 2.5 m or more for a car to squeeze
     through, or one gap if there's less, and they are baked a block to a mesh, so a camera in one street doesn't draw
     the far side of the city. Each building on a block collides as the box round it, so a car can squeeze through a gap
-    between two wide enough for it, onto the paving behind, a courtyard's included; bots keep to the streets, go after a
-    car on them before one on a lot and, with only that, drive the streets nearest it. The outer street is fenced with a
-    track's barrier and lined beyond it with rows of fronts facing in, a street's length to a mesh. Each fountain is a
-    stone basin brimming with water round a column and a bowl, solid as a wall. Every city (`CityVenue`) is built in the
-    scene, and only the one Tag is in is drawn, only during Tag: elsewhere it would cost frames wherever a track can see
-    it. The ground (`CityMeshBuilder`) is flat: asphalt, paving and kerbs meet edge to edge, so a car mounts a pavement
-    without a bump, and every street between junctions has a dashed centre line and a zebra crossing at each end. It
-    starts south of the first plaza's fountain facing the street, and the runners at the junctions round the edge, the
-    corners first, each facing clockwise along the outer street. Bots drive by a map of the city (`CityLayout.Nodes` and
-    `Roads`): the junctions, the alleys' mouths and the middles of each plaza's sides, joined by the streets, the alleys
-    and a way across each corner of a plaza.
+    between two wide enough for it, onto the paving behind, a courtyard's included. A gap of 2 m or more that leads
+    somewhere is a dead-end way on the bots' map, from the street's middle to the courtyard or just short of the alley
+    behind (`CityLayout.AddGaps`): a bot takes one only to chase a car down it, crawls in at 4 m/s straight at the car,
+    and backs out straight. A car counts as down a gap only once it has turned in off the street, and bots go after a
+    car they can reach before one they can't. Through-gaps into an alley are left off: the turn into it is too tight for
+    a bot. The outer street is fenced with a track's barrier and lined beyond it with rows of fronts facing in, a
+    street's length to a mesh. Each fountain is a stone basin brimming with water round a column and a bowl, solid as a
+    wall. Every city (`CityVenue`) is built in the scene, and only the one Tag is in is drawn, only during Tag:
+    elsewhere it would cost frames wherever a track can see it. The ground (`CityMeshBuilder`) is flat: asphalt, paving
+    and kerbs meet edge to edge, so a car mounts a pavement without a bump, and every street between junctions has a
+    dashed centre line and a zebra crossing at each end. It starts south of the first plaza's fountain facing the
+    street, and the runners at the junctions round the edge, the corners first, each facing clockwise along the outer
+    street. Bots drive by a map of the city (`CityLayout.Nodes` and `Roads`): the junctions, the alleys' mouths, the
+    middles of each plaza's sides and the gaps' mouths and ends, joined by the streets, the alleys, a way across each
+    corner of a plaza and the ways into the gaps.
   - **In the game:** the lobby offers it as a fourth mode, after Monster Jam, with the hint "Bump a car to make it It.
     Least time as It after 3 minutes wins." and a City button stepping through the cities (`LobbySettings.City`,
     remembered on the host's phone). The countdown carries the city to every phone (`RaceCountdownMessage.City`,

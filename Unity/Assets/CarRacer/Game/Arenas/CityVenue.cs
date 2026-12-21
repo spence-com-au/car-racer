@@ -143,8 +143,8 @@ namespace CarRacer.Game.Arenas
         }
 
         /// <summary>
-        /// The buildings, a mesh to each of <see cref="CityScenery.Chunks"/>, and each on a block solid as the box
-        /// round it, if the kit loads.
+        /// The buildings, a mesh to each chunk of <see cref="CityLayout.Scenery"/>, and each on a block solid as the
+        /// box round it, if the kit loads.
         /// </summary>
         private void BuildBuildings()
         {
@@ -155,8 +155,7 @@ namespace CarRacer.Game.Arenas
 
             var material = Own(SimpleMaterials.Textured(_texture));
             material.color = _layout.Look.Buildings.ToColour();
-            Vec3 Size(string model) => _models.TryGetValue(model, out var m) ? m.Max - m.Min : Vec3.Zero;
-            var chunks = CityScenery.Chunks(_layout, Size);
+            var chunks = _layout.Scenery;
             for (int i = 0; i < chunks.Count; i++)
             {
                 foreach (var (_, data) in SceneryMesh.Build(chunks[i], _models, NoColours))
@@ -172,9 +171,8 @@ namespace CarRacer.Game.Arenas
 
                 foreach (var building in chunks[i])
                 {
-                    var size = Size(building.Model);
-                    var footprint = CityScenery.Footprint(building, size);
-                    float height = size.Y * building.Scale;
+                    var footprint = CityScenery.Footprint(building);
+                    float height = CityScenery.Extents[building.Model].Y * building.Scale;
                     var box = new GameObject("City building").AddComponent<BoxCollider>();
                     box.transform.SetParent(transform, false);
                     box.transform.position = footprint.Middle.ToUnity() + Vector3.up * (height / 2f);
