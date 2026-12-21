@@ -5,16 +5,23 @@ namespace CarRacer.Core.Arena
 {
     /// <summary>
     /// Tag (design doc §7.0): one car is It, and the first touch of any contact between It and another car makes that
-    /// car It. The least time as It when the time runs out wins.
+    /// car It. The least time as It when the time runs out wins. Reverse Tag plays the same way round the same city,
+    /// but the most time as It wins, so the others chase It to take it.
     /// </summary>
     public static class TagRules
     {
         public const long TimeLimitMs = 180_000;
 
-        /// <summary>It is held still this long after GO while the runners scatter. Its time as It starts after it.</summary>
+        /// <summary>
+        /// For this long after GO, Tag holds It still while the runners scatter, and Reverse Tag holds the chasers
+        /// while It gets away. Time as It starts after it.
+        /// </summary>
         public const long StartHoldMs = 3000;
 
-        /// <summary>A new It can't tag anyone for this long, so it can't tag straight back or flick It round a pile-up.</summary>
+        /// <summary>
+        /// A new It can't tag anyone, or in Reverse Tag lose It, for this long, so It can't go straight back or be
+        /// flicked round a pile-up.
+        /// </summary>
         public const long CooldownMs = 2000;
 
         /// <summary>The host only believes a tag if it sees the two cars within this distance (m).</summary>
@@ -22,6 +29,11 @@ namespace CarRacer.Core.Arena
 
         /// <summary>It's top speed and acceleration are this many times its car's own, so a chase can end.</summary>
         public const float ItSpeedFactor = 1.1f;
+
+        /// <summary>
+        /// Reverse Tag's It has this many times its car's own top speed and acceleration, so the chasers can catch it.
+        /// </summary>
+        public const float ReverseItSpeedFactor = 0.9f;
 
         /// <summary>Tag needs this many cars: with fewer, It has nobody to chase.</summary>
         public const int MinCars = 2;
@@ -34,6 +46,15 @@ namespace CarRacer.Core.Arena
         /// <paramref name="players"/> in the room: the lobby's, unless that leaves fewer than <see cref="MinCars"/>.
         /// </summary>
         public static int BotFill(int fill, int players) => Math.Max(fill, players) < MinCars ? LoneBotFill : fill;
+
+        /// <summary>Whether <paramref name="mode"/> is Tag or Reverse Tag, played alike round a city.</summary>
+        public static bool IsTag(GameMode mode) => mode == GameMode.Tag || mode == GameMode.ReverseTag;
+
+        /// <summary>
+        /// How many times its own top speed and acceleration It has in <paramref name="mode"/>: more in Tag, to catch
+        /// the runners, and less in Reverse Tag, to be caught.
+        /// </summary>
+        public static float ItSpeedFactorIn(GameMode mode) => mode == GameMode.ReverseTag ? ReverseItSpeedFactor : ItSpeedFactor;
     }
 
     /// <summary>One player's place when a Tag event ends.</summary>
@@ -41,7 +62,7 @@ namespace CarRacer.Core.Arena
     {
         public int PlayerId;
 
-        /// <summary>1 for the least time as It.</summary>
+        /// <summary>1 for the least time as It, or in Reverse Tag the most.</summary>
         public int Position;
 
         public long ItMs;
@@ -57,10 +78,13 @@ namespace CarRacer.Core.Arena
     {
         private readonly Dictionary<int, long> _itMs = new Dictionary<int, long>();
         private readonly List<int> _order = new List<int>();
+        private readonly bool _mostWins;
         private long _itSinceMs = TagRules.StartHoldMs;
 
-        public TagTracker(IEnumerable<int> playerIds, int firstIt)
+        /// <param name="mostWins">Reverse Tag: the most time as It places first rather than the least.</param>
+        public TagTracker(IEnumerable<int> playerIds, int firstIt, bool mostWins = false)
         {
+            _mostWins = mostWins;
             foreach (int id in playerIds)
             {
                 _itMs[id] = 0;
@@ -103,13 +127,16 @@ namespace CarRacer.Core.Arena
             return true;
         }
 
-        /// <summary>Least time as It first by <paramref name="nowMs"/>; a tie keeps the order players joined the event in.</summary>
+        /// <summary>
+        /// Least time as It first by <paramref name="nowMs"/>, or the most in Reverse Tag; a tie keeps the order
+        /// players joined the event in.
+        /// </summary>
         public List<TagPlacing> Placings(long nowMs)
         {
             var ids = new List<int>(_order);
             ids.Sort((x, y) =>
             {
-                int byTime = ItMs(x, nowMs).CompareTo(ItMs(y, nowMs));
+                int byTime = _mostWins ? ItMs(y, nowMs).CompareTo(ItMs(x, nowMs)) : ItMs(x, nowMs).CompareTo(ItMs(y, nowMs));
                 return byTime != 0 ? byTime : _order.IndexOf(x).CompareTo(_order.IndexOf(y));
             });
 

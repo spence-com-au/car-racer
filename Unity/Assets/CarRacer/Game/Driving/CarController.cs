@@ -127,8 +127,8 @@ namespace CarRacer.Game.Driving
         }
 
         /// <summary>
-        /// How many times its own top speed and acceleration the car has: Tag's It has an edge
-        /// (<see cref="Core.Race.EventCars.SpeedEdge"/>), 1 otherwise.
+        /// How many times its own top speed and acceleration the car has: Tag's It has an edge and Reverse Tag's a
+        /// handicap (<see cref="Core.Race.EventCars.SpeedEdge"/>), 1 otherwise.
         /// </summary>
         public float SpeedEdge
         {

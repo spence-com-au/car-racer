@@ -31,7 +31,7 @@ namespace CarRacer.Core.Audio
                 return Menu;
             }
 
-            if (mode == GameMode.Tag)
+            if (TagRules.IsTag(mode))
             {
                 return City;
             }

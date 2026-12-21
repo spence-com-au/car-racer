@@ -273,12 +273,12 @@ namespace CarRacer.Core.Session
         public bool IsBot(byte playerId) => Roster.Find(playerId)?.IsBot ?? false;
 
         /// <summary>
-        /// Adds bots until there are <see cref="BotFill"/> cars (or the session is full), and tells everyone. Tag needs
-        /// at least two cars, so bots fill one with too few to <see cref="TagRules.LoneBotFill"/>.
+        /// Adds bots until there are <see cref="BotFill"/> cars (or the session is full), and tells everyone. Tag and
+        /// Reverse Tag need at least two cars, so bots fill one with too few to <see cref="TagRules.LoneBotFill"/>.
         /// </summary>
         public void AddBotsForEvent(GameMode mode)
         {
-            int fill = mode == GameMode.Tag ? TagRules.BotFill(BotFill, Roster.Count) : BotFill;
+            int fill = TagRules.IsTag(mode) ? TagRules.BotFill(BotFill, Roster.Count) : BotFill;
             int target = Math.Min(fill, LobbyRoster.MaxPlayers);
             bool added = false;
             while (Roster.Count < target && Roster.AddBot() != null)

@@ -35,10 +35,13 @@ namespace CarRacer.Core.Tests
 
         private byte Runner => _race.ItId == HostId ? GuestId : HostId;
 
-        /// <summary>Starts a Tag event and runs the clock to GO, or to <paramref name="afterGoMs"/> after it.</summary>
-        private void Start(long afterGoMs = 0)
+        /// <summary>
+        /// Starts a Tag event, or one of <paramref name="mode"/>, and runs the clock to GO, or to
+        /// <paramref name="afterGoMs"/> after it.
+        /// </summary>
+        private void Start(long afterGoMs = 0, GameMode mode = GameMode.Tag)
         {
-            Assert.True(_race.Start(1, GameMode.Tag));
+            Assert.True(_race.Start(1, mode));
             _now += HostRace.StartLeadMs + HostRace.CountdownMs + afterGoMs;
             Tick();
             Assert.Equal(RacePhase.Racing, _race.Phase);
@@ -330,6 +333,90 @@ namespace CarRacer.Core.Tests
             Assert.True(race.Start(1, GameMode.Tag));
             Assert.Equal(TagRules.LoneBotFill, host.Roster.Count);
             Assert.Equal(TagRules.TimeLimitMs, EventClock.TimeLimitMs(GameMode.Tag));
+        }
+
+        [Fact]
+        public void InReverseTagTheMostTimeAsItWins()
+        {
+            var tags = new TagTracker(new[] { 5, 3, 9 }, firstIt: 3, mostWins: true);
+            Assert.True(tags.Touch(3, 9, 5_000, 1f));
+            Assert.True(tags.Touch(5, 9, 8_000, 1f));
+
+            var placings = tags.Placings(9_000);
+            Assert.Equal(new[] { 9, 3, 5 }, placings.Select(p => p.PlayerId));
+            Assert.Equal(new long[] { 3_000, 2_000, 1_000 }, placings.Select(p => p.ItMs));
+            Assert.Equal(new[] { 1, 2, 3 }, placings.Select(p => p.Position));
+
+            var tied = new TagTracker(new[] { 5, 3, 9 }, firstIt: 9, mostWins: true).Placings(TagRules.StartHoldMs);
+            Assert.Equal(new[] { 5, 3, 9 }, tied.Select(p => p.PlayerId));
+        }
+
+        [Fact]
+        public void EveryPhoneHoldsTheChasersInReverseTagAndSlowsIt()
+        {
+            Start(mode: GameMode.ReverseTag);
+            byte it = _race.ItId;
+            byte chaser = Runner;
+            foreach (IRaceView race in new IRaceView[] { _race, _guestRace })
+            {
+                Assert.Equal(GameMode.ReverseTag, race.Mode);
+                Assert.Equal(it, race.ItId);
+                Assert.True(EventCars.InCity(race.Mode, race.Phase));
+                Assert.Equal(it, EventCars.MarkedIt(race));
+                Assert.False(EventCars.HeldAtStart(race, it, _now));
+                Assert.True(EventCars.HeldAtStart(race, chaser, _now + TagRules.StartHoldMs - 1));
+                Assert.False(EventCars.HeldAtStart(race, chaser, _now + TagRules.StartHoldMs));
+                Assert.Equal(TagRules.ReverseItSpeedFactor, EventCars.SpeedEdge(race, it));
+                Assert.Equal(1f, EventCars.SpeedEdge(race, chaser));
+            }
+        }
+
+        [Fact]
+        public void InReverseTagAChaserTakesItAndTheMostTimeAsItWins()
+        {
+            Start(afterGoMs: TagRules.StartHoldMs + 10_000, mode: GameMode.ReverseTag);
+            Together();
+            byte first = _race.ItId;
+            byte second = Runner;
+            GuestBumpsHost();
+            Assert.Equal(second, _race.ItId);
+            Assert.Equal(second, _guestRace.ItId);
+            Assert.Equal(first, Assert.Single(_link.Sent.OfType<TaggedMessage>()).TaggerId);
+
+            _now += TagRules.CooldownMs - 1;
+            GuestBumpsHost();
+            Assert.Equal(second, _race.ItId);
+
+            _now = _race.StartAtLocalMs + TagRules.TimeLimitMs;
+            Tick();
+            Assert.Equal(RacePhase.Results, _guestRace.Phase);
+            var results = _guestRace.Results.Results;
+            Assert.Equal(new[] { second, first }, results.Select(r => r.PlayerId));
+            Assert.Equal(TagRules.TimeLimitMs - TagRules.StartHoldMs - 10_000, results[0].RaceTimeMs);
+            Assert.Equal(10_000, results[1].RaceTimeMs);
+        }
+
+        [Fact]
+        public void AHostAloneGetsBotsToPlayReverseTagWith()
+        {
+            var host = new HostSession(new RecordingTransport(), "Host", Version, () => _now);
+            var race = new HostRace(host, new[] { 4 }, () => _now, id => 0f);
+            Assert.True(race.Start(1, GameMode.ReverseTag));
+            Assert.Equal(TagRules.LoneBotFill, host.Roster.Count);
+            Assert.Equal(TagRules.TimeLimitMs, EventClock.TimeLimitMs(GameMode.ReverseTag));
+        }
+
+        [Fact]
+        public void ReverseTagIsPlayedInTheCityTheLobbyChose()
+        {
+            var settings = _host.Settings;
+            settings.City = 1;
+            settings.Mode = GameMode.ReverseTag;
+            Assert.True(_host.ChangeSettings(settings));
+            Assert.Equal(GameMode.ReverseTag, _host.Settings.Mode);
+            Start(mode: GameMode.ReverseTag);
+            Assert.Equal(1, _race.City);
+            Assert.Equal(1, _guestRace.City);
         }
 
         [Fact]

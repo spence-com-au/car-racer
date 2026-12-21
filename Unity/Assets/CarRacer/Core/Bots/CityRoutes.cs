@@ -98,11 +98,11 @@ namespace CarRacer.Core.Bots
 
         /// <summary>
         /// The road a car at <paramref name="point"/> heading along <paramref name="forward"/> is driving: of those it
-        /// is on, within half the road's width of it, the one most nearly along its heading, either way. A road
-        /// narrower than a street ends in the middle of the street it opens onto, so a car past either end of one is in
-        /// that street, not on it: where a street passes an alley's mouth, or a car crosses one towards it, the car is
-        /// on the street. A road the car is past the end of, heading on away from it, it has left; if it is on none, or
-        /// has left every one, it is on the nearest.
+        /// is on, within half the road's width of it, or a street's and its pavement, the one most nearly along its
+        /// heading, either way. A road narrower than a street ends in the middle of the street it opens onto, so a car
+        /// past either end of one is in that street, not on it: where a street passes an alley's mouth, or a car
+        /// crosses one towards it, the car is on the street. A road the car is past the end of, heading on away from
+        /// it, it has left; if it is on none, or has left every one, it is on the nearest.
         /// </summary>
         public int RoadAlong(Vec3 point, Vec3 forward, out float along)
         {
@@ -114,8 +114,9 @@ namespace CarRacer.Core.Bots
             {
                 var road = _city.Roads[i];
                 float offset = Offset(i, point, out float t);
+                bool street = road.Width >= CityLayout.StreetWidth;
                 bool pastAnEnd = t <= 0f || t >= Length(road);
-                if (offset > road.Width / 2f || (pastAnEnd && road.Width < CityLayout.StreetWidth))
+                if (offset > road.Width / 2f + (street ? CityLayout.PavementWidth : 0f) || (pastAnEnd && !street))
                 {
                     continue;
                 }
