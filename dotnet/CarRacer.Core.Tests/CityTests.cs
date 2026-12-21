@@ -46,7 +46,7 @@ namespace CarRacer.Core.Tests
             Assert.All(Downtown.Alleys, a => Assert.True(a.AlongX));
             Assert.All(Downtown.Alleys, a => Assert.Equal(Downtown.Centre.Z, Downtown.Ground(a).Middle.Z, 3));
             Assert.Equal(10, Downtown.Buildings.Count);
-            Assert.Equal(16 + 6, Downtown.Nodes.Count);
+            Assert.Equal(16 + 6 + 2 * Downtown.Roads.Count(r => r.Width < CityLayout.AlleyWidth), Downtown.Nodes.Count);
         }
 
         [Theory]
@@ -180,7 +180,7 @@ namespace CarRacer.Core.Tests
 
         [Theory]
         [MemberData(nameof(Cities))]
-        public void TheRoadsJoinEveryNodeWithoutDeadEnds(string name)
+        public void TheRoadsJoinEveryNodeWithDeadEndsOnlyIntoGaps(string name)
         {
             var city = TestCities.Named(name);
             var nodes = city.Nodes;
@@ -202,7 +202,22 @@ namespace CarRacer.Core.Tests
                 links[road.To].Add(road.From);
             }
 
-            Assert.All(links, l => Assert.InRange(l.Count, 2, 5));
+            // A way into a gap ends behind the buildings' fronts, straight from the street it opens onto.
+            for (int node = 0; node < nodes.Count; node++)
+            {
+                Assert.InRange(links[node].Count, 1, 5);
+                if (links[node].Count == 1)
+                {
+                    var mouth = nodes[links[node][0]];
+                    Assert.Contains(city.Buildings, lot => lot.Contains(nodes[node]));
+                    Assert.Equal(2, links[links[node][0]].Count(n => links[n].Count > 1));
+                    Assert.True(
+                        city.ClearBetween(mouth, nodes[node], Physics.Footprint.Car.HalfWidth),
+                        $"{mouth} to {nodes[node]}");
+                }
+            }
+
+            Assert.Contains(links, l => l.Count == 1);
             var reached = new HashSet<int> { 0 };
             var queue = new Queue<int>(reached);
             while (queue.Count > 0)

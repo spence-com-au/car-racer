@@ -36,6 +36,29 @@ namespace CarRacer.Core.Art
         };
 
         /// <summary>
+        /// Each model's extent before scaling, as its file has it, so the placement, and the bots' map of the gaps
+        /// between buildings, need no models loaded.
+        /// </summary>
+        public static readonly IReadOnlyDictionary<string, Vec3> Extents = new Dictionary<string, Vec3>
+        {
+            ["building-a"] = new Vec3(0.8836f, 1.293f, 0.94f),
+            ["building-b"] = new Vec3(0.97f, 1.293f, 0.94f),
+            ["building-c"] = new Vec3(0.8836f, 0.893f, 1.09f),
+            ["building-d"] = new Vec3(0.84f, 1.293f, 0.9f),
+            ["building-e"] = new Vec3(1.64f, 0.893f, 1.0079f),
+            ["building-f"] = new Vec3(0.84f, 1.693f, 1.03f),
+            ["building-g"] = new Vec3(0.97f, 1.693f, 0.922f),
+            ["building-h"] = new Vec3(0.8836f, 1.293f, 1.0079f),
+            ["building-i"] = new Vec3(1.24f, 1.68f, 1.302f),
+            ["building-k"] = new Vec3(2.0836f, 1.47f, 0.942f),
+            ["building-skyscraper-a"] = new Vec3(1.36f, 2.88f, 1.36f),
+            ["building-skyscraper-b"] = new Vec3(1.36f, 4.48f, 1.36f),
+            ["building-skyscraper-c"] = new Vec3(1.28f, 4.08f, 1.3879f),
+            ["building-skyscraper-d"] = new Vec3(1.28f, 5.47f, 1.3879f),
+            ["building-skyscraper-e"] = new Vec3(1.295f, 4.08f, 1.242f),
+        };
+
+        /// <summary>
         /// The kit's storey is about 0.4 of its units; this makes it 2.9 m, the buildings narrow enough that what is
         /// left of a row more often makes a gap a car can squeeze through.
         /// </summary>
@@ -54,10 +77,9 @@ namespace CarRacer.Core.Art
 
         /// <summary>
         /// <paramref name="city"/>'s buildings, in chunks: one for each lot in <see cref="CityLayout.Buildings"/>, then
-        /// the fronts a stretch at a time. <paramref name="size"/> gives a model's extent before scaling, or zero for
-        /// one that isn't loaded, which is left out.
+        /// the fronts a stretch at a time.
         /// </summary>
-        public static List<List<PropPlacement>> Chunks(CityLayout city, Func<string, Vec3> size)
+        public static List<List<PropPlacement>> Chunks(CityLayout city)
         {
             float towerShare = city.TowerShare;
 
@@ -70,7 +92,7 @@ namespace CarRacer.Core.Art
                 chunks.Add(chunk);
                 if (Math.Min(lot.Width, lot.Depth) >= 2f * BlockRowDepth)
                 {
-                    AddPinwheel(chunk, lot, size, towerShare, random);
+                    AddPinwheel(chunk, lot, towerShare, random);
                     continue;
                 }
 
@@ -82,7 +104,7 @@ namespace CarRacer.Core.Art
                     float edge = south ? lot.MinZ : lot.MaxZ;
                     var outward = new Vec3(0f, 0f, south ? -1f : 1f);
                     var from = new Vec3(lot.MinX, 0f, edge);
-                    AddRow(chunk, from, new Vec3(lot.MaxX, 0f, edge), outward, lot.Depth, size, towerShare, random);
+                    AddRow(chunk, from, new Vec3(lot.MaxX, 0f, edge), outward, lot.Depth, towerShare, random);
                 }
                 else
                 {
@@ -90,7 +112,7 @@ namespace CarRacer.Core.Art
                     float edge = west ? lot.MinX : lot.MaxX;
                     var outward = new Vec3(west ? -1f : 1f, 0f, 0f);
                     var from = new Vec3(edge, 0f, lot.MinZ);
-                    AddRow(chunk, from, new Vec3(edge, 0f, lot.MaxZ), outward, lot.Width, size, towerShare, random);
+                    AddRow(chunk, from, new Vec3(edge, 0f, lot.MaxZ), outward, lot.Width, towerShare, random);
                 }
             }
 
@@ -113,7 +135,7 @@ namespace CarRacer.Core.Art
                     chunks.Add(chunk);
                     var from = start + along * (length * i / pieces);
                     var to = start + along * (length * (i + 1) / pieces);
-                    AddRow(chunk, from, to, inward, depth, size, towerShare, random);
+                    AddRow(chunk, from, to, inward, depth, towerShare, random);
                 }
             }
 
@@ -121,18 +143,22 @@ namespace CarRacer.Core.Art
         }
 
         /// <summary>
-        /// The ground a placed building stands on, turned as it is, with <paramref name="size"/> its model's extent
-        /// before scaling: buildings are only ever turned square to the streets.
+        /// The ground a placed building stands on, turned as it is: buildings are only ever turned square to the
+        /// streets.
         /// </summary>
-        public static GroundRect Footprint(PropPlacement building, Vec3 size)
+        public static GroundRect Footprint(PropPlacement building)
         {
-            var scaled = size * building.Scale;
+            var scaled = Extents[building.Model] * building.Scale;
             bool turned = MathF.Abs(MathF.Sin(building.Yaw)) > 0.5f;
             float halfX = (turned ? scaled.Z : scaled.X) / 2f;
             float halfZ = (turned ? scaled.X : scaled.Z) / 2f;
             var at = building.Position;
             return new GroundRect(at.X - halfX, at.X + halfX, at.Z - halfZ, at.Z + halfZ);
         }
+
+        /// <summary>The way a placed building's shopfront faces: the kit's -z, turned.</summary>
+        public static Vec3 Facing(PropPlacement building) =>
+            -new Vec3(MathF.Sin(building.Yaw), 0f, MathF.Cos(building.Yaw));
 
         /// <summary>
         /// The alley whose block <paramref name="lot"/> stands in, and the ground it takes: a lot too narrow to build
@@ -157,7 +183,7 @@ namespace CarRacer.Core.Art
         /// of the next, so the four meet without overlapping round a courtyard.
         /// </summary>
         private static void AddPinwheel(
-            List<PropPlacement> chunk, GroundRect lot, Func<string, Vec3> size, float towerShare, Random random)
+            List<PropPlacement> chunk, GroundRect lot, float towerShare, Random random)
         {
             const float d = BlockRowDepth;
             var south = new Vec3(0f, 0f, -1f);
@@ -166,10 +192,10 @@ namespace CarRacer.Core.Art
             var southEast = new Vec3(lot.MaxX, 0f, lot.MinZ);
             var northEast = new Vec3(lot.MaxX, 0f, lot.MaxZ);
             var northWest = new Vec3(lot.MinX, 0f, lot.MaxZ);
-            AddRow(chunk, southWest, southEast - east * d, south, d, size, towerShare, random);
-            AddRow(chunk, southEast, northEast + south * d, east, d, size, towerShare, random);
-            AddRow(chunk, northEast, northWest + east * d, -south, d, size, towerShare, random);
-            AddRow(chunk, northWest, southWest - south * d, -east, d, size, towerShare, random);
+            AddRow(chunk, southWest, southEast - east * d, south, d, towerShare, random);
+            AddRow(chunk, southEast, northEast + south * d, east, d, towerShare, random);
+            AddRow(chunk, northEast, northWest + east * d, -south, d, towerShare, random);
+            AddRow(chunk, northWest, southWest - south * d, -east, d, towerShare, random);
         }
 
         /// <summary>
@@ -184,7 +210,6 @@ namespace CarRacer.Core.Art
             Vec3 to,
             Vec3 facing,
             float depth,
-            Func<string, Vec3> size,
             float towerShare,
             Random random)
         {
@@ -197,10 +222,10 @@ namespace CarRacer.Core.Art
             {
                 // A tower where one fits, or else a house.
                 bool tower = random.NextDouble() < towerShare;
-                Fitting(tower ? Towers : Houses, length - used, depth, size, fits);
+                Fitting(tower ? Towers : Houses, length - used, depth, fits);
                 if (fits.Count == 0 && tower)
                 {
-                    Fitting(Houses, length - used, depth, size, fits);
+                    Fitting(Houses, length - used, depth, fits);
                 }
 
                 if (fits.Count == 0)
@@ -250,18 +275,12 @@ namespace CarRacer.Core.Art
             string[] models,
             float length,
             float depth,
-            Func<string, Vec3> size,
             List<(string, float, float, float)> fits)
         {
             fits.Clear();
             foreach (string model in models)
             {
-                var extent = size(model);
-                if (extent.X <= 0f || extent.Z <= 0f)
-                {
-                    continue;
-                }
-
+                var extent = Extents[model];
                 float scale = Math.Min(Scale, depth / extent.Z);
                 if (extent.X * scale <= length)
                 {

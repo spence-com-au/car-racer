@@ -64,6 +64,12 @@ namespace CarRacer.Core.Bots
         /// <summary>A bot slows to this for a turn of more than a radian towards where it is going.</summary>
         public const float TightTurnSpeed = 9f;
 
+        /// <summary>How fast (m/s) a bot backs out of a courtyard.</summary>
+        public const float BackOutSpeed = 3f;
+
+        /// <summary>How fast (m/s) a bot drives into a courtyard after a car there.</summary>
+        public const float CourtyardSpeed = 4f;
+
         /// <summary>
         /// A bot finding its way onto a road heads for whichever end suits it only if it is slower than this, on a road
         /// as wide as a street: turning back takes room. Otherwise it carries on the way it is facing.
@@ -145,24 +151,24 @@ namespace CarRacer.Core.Bots
         public int NextNode => _to;
 
         /// <summary>
-        /// Drives as It after the nearest by road of <paramref name="runners"/>, every other car, preferring one on
-        /// open ground: one that has squeezed between buildings onto a lot is somewhere It can't follow, so it goes
-        /// after another, or with none, round the streets nearest it, ready for it to come out. Reverse Tag's chasers
-        /// drive this way after It. The car's tuning carries It's speed edge (<see cref="TagRules.ItSpeedFactor"/>).
+        /// Drives as It after the nearest by road of <paramref name="runners"/>, every other car, through the gaps
+        /// between buildings too. Reverse Tag's chasers drive this way after It. The car's tuning carries It's speed
+        /// edge (<see cref="TagRules.ItSpeedFactor"/>).
         /// </summary>
         public CarInput Chase(CarState state, Vec3 position, float deltaSeconds, IReadOnlyList<Vec3> runners)
         {
             float top = TopSpeed(1f);
-            if (!TryNearestByRoad(position, runners, openOnly: true, out var quarry)
-                && !TryNearestByRoad(position, runners, openOnly: false, out quarry))
+            if (!TryNearestByRoad(position, runners, out var quarry))
             {
                 return Drive(state, position, deltaSeconds, Goal.Cruise, default, top);
             }
 
+            // Never down a gap into a courtyard, too narrow to come at a car fast.
             float bearing = Angles.WrapSigned(Angles.Heading(quarry - position) - state.Heading);
-            if (Vec3.WithinFlat(position, quarry, RamRange)
+            if (!OnDeadEnd
+                && Vec3.WithinFlat(position, quarry, RamRange)
                 && Math.Abs(bearing) < RamCone
-                && ClearBetween(position, quarry, RamHalfWidth))
+                && _city.ClearBetween(position, quarry, RamHalfWidth))
             {
                 // Off its way along the map: it finds it again when this ends.
                 _to = -1;
@@ -183,7 +189,7 @@ namespace CarRacer.Core.Bots
         /// once it comes within <see cref="FleeRange"/>.
         /// </summary>
         public CarInput KeepAway(CarState state, Vec3 position, float deltaSeconds, IReadOnlyList<Vec3> chasers) =>
-            TryNearestByRoad(position, chasers, openOnly: false, out var chaser)
+            TryNearestByRoad(position, chasers, out var chaser)
                 ? Flee(state, position, deltaSeconds, chaser)
                 : Cruise(state, position, deltaSeconds);
 
@@ -200,6 +206,23 @@ namespace CarRacer.Core.Bots
             if (_to < 0 || CityRoutes.Offset(position, nodes[_from], nodes[_to], out _) > OffRoad)
             {
                 Join(state, position, goal, point);
+            }
+
+            if (_routes.Neighbours(_to).Count == 1)
+            {
+                if (goal == Goal.Chase && IsRoad(_routes.NearestRoad(point, out _), _from, _to))
+                {
+                    // Down a gap after a car in the courtyard: along it, slowly, until the car is in clear sight.
+                    float room = Footprint.Car.HalfWidth + CityLayout.GapClearance;
+                    var into = _city.ClearBetween(position, point, room)
+                        ? point
+                        : Ahead(position, nodes[_from], nodes[_to], nodes[_to], MinLookAhead);
+                    return Steer(state, position, deltaSeconds, into, CourtyardSpeed);
+                }
+
+                // Nobody to chase in the courtyard: back out the way it came.
+                (_from, _to) = (_to, _from);
+                _afterFor = -1;
             }
 
             float speed = Math.Max(0f, Vec3.Dot(state.Velocity, state.Forward));
@@ -263,12 +286,20 @@ namespace CarRacer.Core.Bots
             float turn = Angles.WrapSigned(Angles.Heading(target - position) - state.Heading);
             float steer = Math.Max(-1f, Math.Min(1f, turn / BotDriver.FullLockAngle));
             float speed = Vec3.Dot(state.Velocity, state.Forward);
+            if (OnDeadEnd && Math.Abs(turn) > MathF.PI / 2f)
+            {
+                // Out of a courtyard the way it came in, backing straight down the gap with its tail to the target:
+                // backing, the car turns the other way for the same steer.
+                _reverseSeconds = 0f;
+                _stuckSeconds = 0f;
+                float tail = Angles.WrapSigned(turn - MathF.PI);
+                float back = Math.Max(-1f, Math.Min(1f, tail / BotDriver.FullLockAngle));
+                return new CarInput(-back, -speed < BackOutSpeed ? -1f : 0f);
+            }
 
-            // Pushed onto a lot, between buildings, every turn would end in a lot: there it backs off only when stuck.
             if (_reverseSeconds <= 0f
                 && Math.Abs(turn) > 1f
                 && speed < _tuning.FullSteerSpeed
-                && _city.IsOpen(position)
                 && !CanReachForwards(state.Heading, position, target))
             {
                 // Too close to something to turn that far going forwards: a three-point turn, backing off first.
@@ -300,6 +331,10 @@ namespace CarRacer.Core.Bots
 
             return new CarInput(steer, throttle);
         }
+
+        /// <summary>Whether the bot is on a way into a courtyard, which ends there.</summary>
+        private bool OnDeadEnd =>
+            _to >= 0 && (_routes.Neighbours(_from).Count == 1 || _routes.Neighbours(_to).Count == 1);
 
         /// <summary>Backs off for <see cref="ReverseSeconds"/>, no longer stuck, to find its way again.</summary>
         private void BackOff()
@@ -333,7 +368,7 @@ namespace CarRacer.Core.Bots
 
                 if (side * Angles.WrapSigned(Angles.Heading(target - spot) - facing) <= 0f)
                 {
-                    return ClearBetween(spot, target, Footprint.Car.HalfWidth);
+                    return _city.ClearBetween(spot, target, Footprint.Car.HalfWidth);
                 }
             }
 
@@ -373,6 +408,13 @@ namespace CarRacer.Core.Bots
                 }
             }
 
+            // In a courtyard, out again unless after a car in it.
+            bool deadEnd = _routes.Neighbours(road.From).Count == 1 || _routes.Neighbours(road.To).Count == 1;
+            if (deadEnd && !(goal == Goal.Chase && _routes.NearestRoad(point, out _) == index))
+            {
+                toward = _routes.Neighbours(road.From).Count == 1;
+            }
+
             _from = toward ? road.From : road.To;
             _to = toward ? road.To : road.From;
             _afterFor = -1;
@@ -405,6 +447,7 @@ namespace CarRacer.Core.Bots
         {
             var neighbours = _routes.Neighbours(_to);
             bool canTurnBack = neighbours.Count == 1;
+            int chasedDown = goal == Goal.Chase ? _routes.NearestRoad(point, out _) : -1;
             float toTurn = Math.Max(0f, (_city.Nodes[_to] - position).Flattened.Length - ArriveRadius);
             int gentlest = -1;
             float gentlestCorner = -1f;
@@ -412,6 +455,12 @@ namespace CarRacer.Core.Bots
             foreach (int next in neighbours)
             {
                 if (!canTurnBack && next == _from)
+                {
+                    continue;
+                }
+
+                // Into a courtyard only after a car in it.
+                if (_routes.Neighbours(next).Count == 1 && !IsRoad(chasedDown, _to, next))
                 {
                     continue;
                 }
@@ -500,55 +549,39 @@ namespace CarRacer.Core.Bots
         }
 
         /// <summary>
-        /// The nearest by road of <paramref name="cars"/>, only those on open ground if <paramref name="openOnly"/>.
+        /// Whether road <paramref name="index"/> joins nodes <paramref name="a"/> and <paramref name="b"/>.
         /// </summary>
-        private bool TryNearestByRoad(Vec3 position, IReadOnlyList<Vec3> cars, bool openOnly, out Vec3 nearest)
+        private bool IsRoad(int index, int a, int b)
         {
-            nearest = default;
-            float best = float.MaxValue;
-            if (cars == null)
+            if (index < 0)
             {
                 return false;
             }
 
-            foreach (var car in cars)
-            {
-                if (openOnly && !_city.IsOpen(car))
-                {
-                    continue;
-                }
+            var road = _city.Roads[index];
+            return (road.From == a && road.To == b) || (road.From == b && road.To == a);
+        }
 
-                float apart = _routes.Apart(position, car);
+        private bool TryNearestByRoad(Vec3 position, IReadOnlyList<Vec3> runners, out Vec3 nearest)
+        {
+            nearest = default;
+            float best = float.MaxValue;
+            if (runners == null)
+            {
+                return false;
+            }
+
+            foreach (var runner in runners)
+            {
+                float apart = _routes.Apart(position, runner);
                 if (apart < best)
                 {
                     best = apart;
-                    nearest = car;
+                    nearest = runner;
                 }
             }
 
             return best < float.MaxValue;
-        }
-
-        /// <summary>
-        /// Whether a car could drive straight from <paramref name="a"/> to <paramref name="b"/>: open ground all the
-        /// way, <paramref name="halfWidth"/> either side.
-        /// </summary>
-        private bool ClearBetween(Vec3 a, Vec3 b, float halfWidth)
-        {
-            var line = (b - a).Flattened;
-            float length = line.Length;
-            var side = length < 1e-3f ? Vec3.Zero : Vec3.Cross(Vec3.Up, line / length) * halfWidth;
-            int steps = Math.Max(1, (int)MathF.Ceiling(length / 2f));
-            for (int i = 0; i <= steps; i++)
-            {
-                var spot = Vec3.Lerp(a, b, (float)i / steps);
-                if (!_city.IsOpen(spot - side) || !_city.IsOpen(spot + side))
-                {
-                    return false;
-                }
-            }
-
-            return true;
         }
 
         /// <summary>

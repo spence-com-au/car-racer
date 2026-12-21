@@ -20,18 +20,28 @@ namespace CarRacer.Core.Tests
         private static Vec3 Size(string model) => Models.TryGetValue(model, out var m) ? m.Max - m.Min : Vec3.Zero;
 
         private static readonly Dictionary<string, List<List<PropPlacement>>> Placed =
-            TestCities.All.ToDictionary(city => city.Name, city => CityScenery.Chunks(city, Size));
+            TestCities.All.ToDictionary(city => city.Name, city => CityScenery.Chunks(city));
 
         public static IEnumerable<object[]> Cities => TestCities.Names;
 
-        private static GroundRect Footprint(PropPlacement p) => CityScenery.Footprint(p, Size(p.Model));
+        private static GroundRect Footprint(PropPlacement p) => CityScenery.Footprint(p);
 
         /// <summary>The way a building's shopfront faces: the kit's -z, turned.</summary>
-        private static Vec3 Facing(PropPlacement p) => -new Vec3(MathF.Sin(p.Yaw), 0f, MathF.Cos(p.Yaw));
+        private static Vec3 Facing(PropPlacement p) => CityScenery.Facing(p);
 
         private static bool Within(GroundRect inner, GroundRect outer) =>
             inner.MinX >= outer.MinX - 0.01f && inner.MaxX <= outer.MaxX + 0.01f
             && inner.MinZ >= outer.MinZ - 0.01f && inner.MaxZ <= outer.MaxZ + 0.01f;
+
+        [Fact]
+        public void TheModelsExtentsAreTheirFiles()
+        {
+            Assert.Equal(Models.Keys.OrderBy(k => k), CityScenery.Extents.Keys.OrderBy(k => k));
+            foreach (var (model, extent) in CityScenery.Extents)
+            {
+                Assert.True((Size(model) - extent).Length < 1e-3f, $"{model}: {Size(model)}, not {extent}");
+            }
+        }
 
         [Theory]
         [MemberData(nameof(Cities))]
@@ -46,7 +56,7 @@ namespace CarRacer.Core.Tests
             Assert.Contains(all, p => CityScenery.Houses.Contains(p.Model));
             Assert.Equal(
                 all.Select(p => (p.Model, p.Position)),
-                CityScenery.Chunks(city, Size).SelectMany(c => c).Select(p => (p.Model, p.Position)));
+                CityScenery.Chunks(city).SelectMany(c => c).Select(p => (p.Model, p.Position)));
         }
 
         [Fact]

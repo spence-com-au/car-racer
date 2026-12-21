@@ -143,51 +143,57 @@ namespace CarRacer.Core.Tests
             Assert.Equal(Downtown.Junction(1, 0), bot.NextNode);
         }
 
-        [Fact]
-        public void ItLeavesARunnerOnALotForOneInTheStreets()
+        /// <summary>
+        /// Each way into a courtyard: It, from the junction nearest it, chases a runner parked at its end, through the
+        /// gap, then cruises back out to the streets, on open ground all the while.
+        /// </summary>
+        [Theory]
+        [MemberData(nameof(TestCities.Names), MemberType = typeof(TestCities))]
+        public void ItChasesARunnerIntoACourtyardAndComesOutAgain(string name)
         {
-            // On the lot of the block west of It, squeezed in between its buildings, nearer by road than the runner up
-            // the street: nearest the street south of the block.
-            var it = At(-22f, -44f);
-            var state = Facing(Vec3.Forward);
-            var onALot = At(-44f, -54f);
-            var upTheStreet = At(-22f, 20f);
-            Assert.False(Downtown.IsOpen(onALot));
-            Assert.True(Routes.Apart(it, onALot) < Routes.Apart(it, upTheStreet));
-
-            var bot = Bot();
-            bot.Chase(state, it, Step, new[] { onALot, upTheStreet });
-            Assert.Equal(Downtown.Junction(1, 1), bot.NextNode);
-
-            // With nobody else to chase, as Reverse Tag's chasers have only It, it makes for the street nearest it.
-            bot = Bot();
-            bot.Chase(state, it, Step, new[] { onALot });
-            Assert.Equal(Downtown.Junction(1, 0), bot.NextNode);
-        }
-
-        [Fact]
-        public void ReverseTagsItRunsFromAChaserOnALot()
-        {
-            var it = At(-22f, -44f);
-            var state = Facing(Vec3.Forward);
-            var inACourtyard = At(-44f, -44f);
-            var keepingAway = Bot().KeepAway(state, it, Step, new[] { inACourtyard });
-            Assert.Equal(Bot().Flee(state, it, Step, inACourtyard), keepingAway);
-        }
-
-        [Fact]
-        public void ABotPushedOntoALotDrivesForTheStreetUntilStuck()
-        {
-            // In a courtyard facing south, with the street it is after to the north: no turn round is open, so rather
-            // than back off every time it tries, it drives for the street and backs off only once stuck.
-            var bot = Bot();
-            var state = Facing(-Vec3.Forward);
-            var position = At(-44f, -42f);
-            var runner = new[] { At(-22f, 20f) };
-            for (float t = 0f; t < TagBotDriver.StuckSeconds; t += Step)
+            var city = TestCities.Named(name);
+            var routes = city.Routes;
+            var tuning = new CarTuning();
+            int ends = 0;
+            for (int end = 0; end < city.Nodes.Count; end++)
             {
-                Assert.True(bot.Chase(state, position, Step, runner).Throttle > 0f, $"after {t} s");
+                if (routes.Neighbours(end).Count != 1)
+                {
+                    continue;
+                }
+
+                ends++;
+                var runner = city.Nodes[end];
+
+                // On the street, a node back from the gap's mouth, heading for it.
+                int mouth = routes.Neighbours(end)[0];
+                var position = city.Nodes[routes.Neighbours(mouth).First(n => routes.Neighbours(n).Count > 1)];
+                var state = Facing((city.Nodes[mouth] - position).Flattened.Normalized);
+                var bot = new TagBotDriver(city, BotSkill.For(BotDifficulty.Normal), tuning, end);
+                float closest = float.MaxValue;
+                for (float t = 0f; t < 30f && closest > 2.5f; t += Step)
+                {
+                    var input = bot.Chase(state, position, Step, new[] { runner });
+                    state = CarModel.Step(state, input, true, Step, tuning);
+                    position += state.Velocity * Step;
+                    closest = Math.Min(closest, Vec3.Distance(position, runner));
+                    Assert.True(city.IsOpen(position), $"{position - city.Centre} after {t:0.00} s, chasing");
+                }
+
+                Assert.True(closest <= 2.5f, $"It came no closer than {closest:0.0} m to {runner - city.Centre}");
+                bool outside = false;
+                for (float t = 0f; t < 30f && !outside; t += Step)
+                {
+                    state = CarModel.Step(state, bot.Cruise(state, position, Step), true, Step, tuning);
+                    position += state.Velocity * Step;
+                    outside = !city.Buildings.Any(lot => lot.Contains(position));
+                    Assert.True(city.IsOpen(position), $"{position - city.Centre} after {t:0.00} s, coming out");
+                }
+
+                Assert.True(outside, $"It never came out from {runner - city.Centre}");
             }
+
+            Assert.True(ends > 0, "no way into a courtyard");
         }
 
         [Fact]
@@ -382,18 +388,25 @@ namespace CarRacer.Core.Tests
         }
 
         /// <summary>
-        /// Stopped in the street at the mouth of the alley west of the plaza, a little to one side of it and facing the
-        /// lots beyond, a bot turns round for the street: going forwards, even its tightest turn would take it into a
-        /// lot's corner, so it backs round first.
+        /// Stopped on the pavement 2 m from the middle of a shopfront facing the street east of it, and facing it, a
+        /// bot turns round for the street: going forwards, even its tightest turn would take it into the building, so
+        /// it backs round first.
         /// </summary>
         [Theory]
-        [InlineData(-5f)]
-        [InlineData(5f)]
-        public void ACarTooCloseToTheLotsToTurnRoundGoingForwardsBacksRoundFirst(float z)
+        [InlineData(-44f)]
+        [InlineData(44f)]
+        public void ACarTooCloseToABuildingToTurnRoundGoingForwardsBacksRoundFirst(float z)
         {
+            int lot = Enumerable.Range(0, Downtown.Buildings.Count)
+                .First(i => Downtown.Buildings[i].Contains(At(-44f, z)));
+            var widest = Enumerable.Range(0, Downtown.Scenery[lot].Count)
+                .Where(i => Art.CityScenery.Facing(Downtown.Scenery[lot][i]).X > 0.99f)
+                .OrderByDescending(i => Downtown.Solids[lot][i].Depth)
+                .First();
+            var shop = Downtown.Solids[lot][widest];
             var state = Facing(new Vec3(-1f, 0f, 0f));
-            var position = At(-28f, z);
-            var runner = new[] { At(-50f, 0f) };
+            var position = new Vec3(shop.MaxX + 2f, 0f, shop.Middle.Z);
+            var runner = new[] { At(-22f, 20f) };
             var tuning = new CarTuning();
             var bot = Bot();
             bool backed = false;
