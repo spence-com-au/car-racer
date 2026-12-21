@@ -15,6 +15,12 @@ namespace CarRacer.Core.Net
         /// <summary>The colour chosen in the garage; the host gives the nearest free one if it's taken.</summary>
         public byte ColourIndex;
 
+        /// <summary>
+        /// The silly vehicle last picked in a lobby (<see cref="CarChoice.SillyVehicle"/>), or
+        /// <see cref="CarChoice.Dealt"/>.
+        /// </summary>
+        public byte SillyVehicle = CarChoice.Dealt;
+
         public MessageType Type => MessageType.JoinRequest;
 
         public void Write(NetWriter w)
@@ -23,16 +29,18 @@ namespace CarRacer.Core.Net
             w.WriteString(PlayerName);
             w.WriteByte(BodyIndex);
             w.WriteByte(ColourIndex);
+            w.WriteByte(SillyVehicle);
         }
 
         public static JoinRequestMessage Read(NetReader r)
         {
             // The version comes first, so a guest on another version is still told why it can't join.
             var message = new JoinRequestMessage { ProtocolVersion = r.ReadUShort(), PlayerName = r.ReadString() };
-            if (r.Remaining >= 2)
+            if (r.Remaining >= 3)
             {
                 message.BodyIndex = r.ReadByte();
                 message.ColourIndex = r.ReadByte();
+                message.SillyVehicle = r.ReadByte();
             }
 
             return message;

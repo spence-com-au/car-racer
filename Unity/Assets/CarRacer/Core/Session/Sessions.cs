@@ -72,7 +72,12 @@ namespace CarRacer.Core.Session
         private readonly ushort _protocolVersion;
         private readonly Dictionary<ulong, byte> _playerByConnection = new Dictionary<ulong, byte>();
 
-        public HostSession(ISessionTransport transport, string hostName, ushort protocolVersion, Func<long> clockMs, CarChoice car = default)
+        public HostSession(
+            ISessionTransport transport,
+            string hostName,
+            ushort protocolVersion,
+            Func<long> clockMs,
+            CarChoice? car = null)
         {
             _transport = transport;
             _protocolVersion = protocolVersion;
@@ -503,7 +508,8 @@ namespace CarRacer.Core.Session
                 return;
             }
 
-            var player = Roster.Add(join.PlayerName, car: new CarChoice(join.BodyIndex, join.ColourIndex));
+            var car = new CarChoice(join.BodyIndex, join.ColourIndex, join.SillyVehicle);
+            var player = Roster.Add(join.PlayerName, car: car);
             _playerByConnection[connection] = player.PlayerId;
             _joinOrder.Add(player.PlayerId);
             _lastHeardMs[player.PlayerId] = _clockMs();
@@ -638,11 +644,16 @@ namespace CarRacer.Core.Session
         /// <summary>…and after this long it gives up and goes back to the menu.</summary>
         public const long GiveUpAfterMs = 10_000;
 
-        public GuestSession(ISessionTransport transport, string playerName, ushort protocolVersion, Func<long> clockMs, CarChoice car = default)
+        public GuestSession(
+            ISessionTransport transport,
+            string playerName,
+            ushort protocolVersion,
+            Func<long> clockMs,
+            CarChoice? car = null)
         {
             _transport = transport;
             _playerName = playerName;
-            _car = car;
+            _car = car ?? new CarChoice(0, 0);
             _protocolVersion = protocolVersion;
             _clockMs = clockMs;
         }
@@ -685,7 +696,15 @@ namespace CarRacer.Core.Session
         public void OnConnected()
         {
             _lastHeardMs = _clockMs();
-            _transport.Send(HostConnection, new JoinRequestMessage { ProtocolVersion = _protocolVersion, PlayerName = LobbyRoster.CleanName(_playerName), BodyIndex = _car.Body, ColourIndex = _car.Colour }, reliable: true);
+            var join = new JoinRequestMessage
+            {
+                ProtocolVersion = _protocolVersion,
+                PlayerName = LobbyRoster.CleanName(_playerName),
+                BodyIndex = _car.Body,
+                ColourIndex = _car.Colour,
+                SillyVehicle = _car.SillyVehicle,
+            };
+            _transport.Send(HostConnection, join, reliable: true);
         }
 
         /// <summary>Joined, but nothing from the host for <see cref="ReconnectingAfterMs"/>: the Wi-Fi may have dropped.</summary>
