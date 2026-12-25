@@ -73,7 +73,11 @@ export PATH="$HOME/.dotnet:$HOME/go/bin:$PATH"
 - **Unity code can't be compiled outside CI here.** The `Build` workflow compiles it, runs the EditMode/PlayMode tests
   and builds a development APK on every PR that changes `Unity/`, `server/` or `build.yaml`; treat that check as the
   compile check for `Game`, `Editor` and Unity tests.
-- **Bump `DiscoveryConstants.ProtocolVersion`** whenever any network message format changes.
+- **Bump `DiscoveryConstants.ProtocolVersion`** whenever any network message format changes, and replace the branch name
+  commented at the end of its line with yours. Parallel PRs often take the same number, and the names make two such
+  bumps conflict where identical lines would merge silently, leaving two incompatible builds on one version. On that
+  conflict, take `master`'s number and go one past it. A new `EventRules` bit and a new `docs/design.md` §16 milestone
+  number clash too: resolve it by renumbering yours, never by keeping both on one number.
 
 ## Builds and devices
 
