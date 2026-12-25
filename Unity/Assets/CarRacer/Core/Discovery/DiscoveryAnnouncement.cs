@@ -7,11 +7,12 @@ namespace CarRacer.Core.Discovery
     public static class DiscoveryConstants
     {
         /// <summary>
-        /// Bump whenever any network message format changes, or a message's meaning does (e.g. a
-        /// new track index an older build doesn't have); mismatched hosts show as "Update this app
-        /// to join" or "Host needs updating", depending on which side is older.
+        /// Bump whenever any network message format changes, or a message's meaning does (e.g. a new track index an
+        /// older build doesn't have); mismatched hosts show as "Update this app to join" or "Host needs updating",
+        /// depending on which side is older. Each bump ends the line with its branch's name, so two PRs that take the
+        /// same number conflict here rather than merging silently.
         /// </summary>
-        public const ushort ProtocolVersion = 44;
+        public const ushort ProtocolVersion = 44; // claude/elegant-allen-3vvmca
 
         /// <summary>Administratively-scoped (site-local) multicast group used for lobby announcements.</summary>
         public static readonly IPAddress MulticastGroup = IPAddress.Parse("239.255.42.99");
