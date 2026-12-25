@@ -81,3 +81,31 @@ export PATH="$HOME/.dotnet:$HOME/go/bin:$PATH"
   release APKs are signed with the keystore in GitHub secrets (`release.yaml`, on `v*` tags). Never sign a release with
   the debug key.
 - Minimum Android 8.0 (API 26), ARM64. The Pixel 2 XL is the low-end performance baseline.
+
+## Screenshots
+
+A PR that changes what the game draws needs screenshots, as
+[`.claude/rules/org/pull-request.md`](.claude/rules/org/pull-request.md) says. Unity can't build here, but the `Build`
+workflow's `CarRacer-linux-server` artifact is the whole game for Linux, and it runs in a cloud session under Xvfb with
+software GL. Take the before shots from `master`'s latest green `Build` run and the after shots from the branch's: real
+frames, not mock-ups.
+
+```sh
+gh api -X POST 'repos/{owner}/{repo}/actions/workflows/build.yaml/dispatches' -f ref=<branch>  # a run by hand builds
+gh run download <run-id> -R spence-com-au/car-racer -n CarRacer-linux-server -D <dir>  # once Server Build finishes
+apt-get install -y xdotool
+Xvfb :99 -screen 0 1280x720x24 &
+(cd <dir> && HOME=<new empty dir> DISPLAY=:99 ./CarRacer -screen-width 1280 -screen-height 720 -screen-fullscreen 0 &)
+DISPLAY=:99 xdotool search --sync --name 'Car Racer' windowfocus --sync   # unfocused, the game draws only black
+DISPLAY=:99 import -window root shot.png
+ffmpeg -f x11grab -video_size 1280x720 -i :99 -t 5 -pix_fmt yuv420p clip.mp4   # a clip; browsers can't play yuv444p
+```
+
+- **Clicks drive the menus.** A new `HOME` opens at the name prompt, where Return does nothing: click Continue
+  (`xdotool mousemove 640 388 click 1` at 1280×720). Demo races bots with nobody driving, for cars on the move.
+- **Have the after shots up before opening the PR.** The review asks for missing screenshots and then looks again only
+  after the next push. If it already has, re-run its workflow run with
+  `gh api -X POST 'repos/{owner}/{repo}/actions/runs/<id>/rerun'`, the id from the `Review` check's details URL;
+  requesting `claude[bot]` as a reviewer does nothing.
+- **A change to how cars move** that stills can't show can use a clip, or a chart from a `Core` simulation captioned as
+  simulated.
